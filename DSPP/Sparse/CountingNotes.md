@@ -33,7 +33,9 @@ The entry points live in its `eth/proof` directory.
 | `rates/GeneralPieces/Num/PartA.lean` | `GeneralPieces.PartA.K_lt_le` |
 
 The textual transitive import closure of these entry points has 633 files and
-141 distinct imports outside the project. The scan includes `import all` edges.
+141 distinct imports outside the pinned project. The scan includes `import all`
+edges. The Lean 4.36 overlay for `ClauseBound.Part.Lower` explicitly imports
+`Mathlib.Analysis.PSeries`, bringing the replay's external import count to 142.
 The source link in Nguyen's
 reference [8] identifies the repository. Save the pinned source archive as
 `.counting/source.tar.gz`. Its SHA-256 is
@@ -85,8 +87,9 @@ a focused replay. To run a bridge check in the same import environment, use
 The guarded source check passed for 1,047 Lean inputs, including the 633 in
 the import closure. Focused replay checked `PaddedDescent.Col.Colouring`,
 `AppHalfPiecesStatement`, and `ClauseBound.ParityChecks.Approx` with their
-compatibility edits. The latest exclusive replay checked the first 73
-modules. Its window expired while checking `ClauseBound.Part.Bits`.
+compatibility edits. The latest exclusive replay checked the first 132 modules,
+including `ClauseBound.Part.Lower`, and reported the removed polynomial
+coefficient name in `GeneralPieces.GenF.Bra`.
 Resume with an exclusive compile window and reuse the private build keys.
 The five-entry-point audit is pending. Lean 4.33.1 is absent from the local
 toolchains, and the junction supplies the 4.36 cache.

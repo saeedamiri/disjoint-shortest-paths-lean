@@ -70,6 +70,27 @@ PRODUCT_ONE_PORT = {
     'Eight.SecCrossing_PiecesAC': ('8c4e4446d5d7db62dcf2916f086ebce170c065fc89972bf8e89ce9fc45b6a573', 1),
     'Groundwork.Cross.Bit': ('eaf29a3403e18fddd13878760bde32462c1a9559597ebf9c34fe58d1b2799853', 1),
 }
+EXACT_PORT = {
+    'AppHalfPiecesStatement': (
+        '92984acebeb2f2b82b38eadaebe733bb27583e00bb9ee9e11ba0dfe20b409514',
+        (
+            ('coeff (Multiset.toFinsupp μ) f', 'f.coeff (Multiset.toFinsupp μ)'),
+            ('coeff m a', 'a.coeff m'),
+            ('coeff m f', 'f.coeff m'),
+            ('coeff 0 (op a (-(h : ℤ)) b)', '(op a (-(h : ℤ)) b).coeff 0'),
+        ),
+    ),
+    'ClauseBound.Part.Lower': (
+        '72cb0c3037ed30aa67f83ce2d38b3319408080a3d1ac51bf6ce2faef2bbf8494',
+        (('public import ClauseBound.Part.Rec',
+          'public import ClauseBound.Part.Rec\nimport Mathlib.Analysis.PSeries'),),
+    ),
+    'PaddedDescent.Col.Colouring': (
+        'ef7cc38cd19afc746e80319b30988095d451f5d83f67a75d7c7d463d255ca6a1',
+        (('rw [← Real.exp_one_pow]', 'rw [show Real.exp (m : ℝ) = Real.exp 1 ^ m from by\n'
+                                    '    simpa only [mul_one] using Real.exp_nat_mul 1 m]'),),
+    ),
+}
 IMPORT = re.compile(r'^(?:(?:public|private|meta) )*import (?:all )?([\w.]+)', re.M)
 
 
@@ -130,44 +151,27 @@ def build_environment():
 def source_for_build(name, relative, original):
     family = 'GeneralPieces.GenF.'
     derivative = DERIVATIVE_PORT.get(name.removeprefix(family)) if name.startswith(family) else None
-    coefficient = name == 'AppHalfPiecesStatement'
-    patch = derivative or PRODUCT_PORT.get(name) or PRODUCT_ONE_PORT.get(name)
-    if coefficient:
-        patch = ('92984acebeb2f2b82b38eadaebe733bb27583e00bb9ee9e11ba0dfe20b409514', 4)
-    if patch is None:
+    pattern = derivative or PRODUCT_PORT.get(name) or PRODUCT_ONE_PORT.get(name)
+    exact = EXACT_PORT.get(name)
+    if pattern is None and exact is None:
         return UPSTREAM / relative, original
-    expected, count = patch
-    if hashlib.sha256(original).hexdigest() != expected:
+    digest = hashlib.sha256(original).hexdigest()
+    if (pattern and digest != pattern[0]) or (exact and digest != exact[0]):
         sys.exit(f'Pinned source checksum mismatch: {relative}')
+    patched = original
     if derivative:
         patched, changed = re.subn(rb'\bpderiv (A|R|S|Tv) ', rb'pderiv (R := \1) ', original)
-    elif coefficient:
-        replacements = {
-            'coeff (Multiset.toFinsupp μ) f': 'f.coeff (Multiset.toFinsupp μ)',
-            'coeff m a': 'a.coeff m',
-            'coeff m f': 'f.coeff m',
-            'coeff 0 (op a (-(h : ℤ)) b)': '(op a (-(h : ℤ)) b).coeff 0',
-        }
-        patched = original
-        changed = 0
-        for old, new in replacements.items():
-            if patched.count(old.encode()) != 1:
-                sys.exit(f'Unexpected polynomial coefficient match: {relative}')
-            patched = patched.replace(old.encode(), new.encode())
-            changed += 1
     elif name in PRODUCT_ONE_PORT:
         patched, changed = re.subn(rb'\bprod_le_one (?=\()', 'prod_le_one₀ '.encode(), original)
-    else:
+    elif name in PRODUCT_PORT:
         patched, changed = re.subn(rb'\bprod_le_prod (?=\()', 'prod_le_prod₀ '.encode(), original)
-    if changed != count:
+    if pattern and changed != pattern[1]:
         sys.exit(f'Unexpected compatibility match count: {relative}')
-    if name == 'PaddedDescent.Col.Colouring':
-        old = 'rw [← Real.exp_one_pow]'.encode()
-        new = ('rw [show Real.exp (m : ℝ) = Real.exp 1 ^ m from by\n'
-               '    simpa only [mul_one] using Real.exp_nat_mul 1 m]').encode()
-        if patched.count(old) != 1:
-            sys.exit(f'Unexpected exponential rewrite match: {relative}')
-        patched = patched.replace(old, new)
+    if exact:
+        for old, new in exact[1]:
+            if patched.count(old.encode()) != 1:
+                sys.exit(f'Unexpected exact compatibility match: {relative}: {old}')
+            patched = patched.replace(old.encode(), new.encode())
     target = PORT / relative
     target.parent.mkdir(parents=True, exist_ok=True)
     if not target.is_file() or target.read_bytes() != patched:
@@ -228,7 +232,7 @@ def build_order(ends, imports):
     order = tuple(graph.static_order())
     external = set().union(*(imports[x] for x in order)) - seen
     print(f'{len(order)} modules: {len(external)} external imports', flush=True)
-    if ends == tuple(ENTRY_POINTS) and (len(order), len(external)) != (633, 141):
+    if ends == tuple(ENTRY_POINTS) and (len(order), len(external)) != (633, 142):
         sys.exit('Unexpected import closure for the five entry points')
     return order
 
