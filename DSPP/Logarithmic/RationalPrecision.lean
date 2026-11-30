@@ -67,6 +67,12 @@ private theorem binaryDistance_bound (u v : Fin n) {d : ℕ}
     (B.normalized_boundedIntegralWeights src tgt s t) h'
 
 include complete in
+theorem binaryDistance_size (u v : Fin n) {d : ℕ}
+    (hd : getDistance (prepareBinary B src tgt s t index arcs).data.table u v = some d) :
+    d.size ≤ B.numeratorBits + B.denominatorBits + (n - 1).size :=
+  size_le_for_multiplier (binaryDistance_bound B src tgt s t index arcs complete u v hd)
+
+include complete in
 /-- Bound both additions on the actual successful match branch of `dagTest`,
 including sums for entries where the equality subsequently returns false. -/
 theorem binaryDAG_additions_size (u v a b : Fin n) {w x y : ℕ}

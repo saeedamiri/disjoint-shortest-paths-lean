@@ -27,4 +27,7 @@ import DSPP.ParallelArcs
 import DSPP.Extraction
 import DSPP.Waypoints
 import DSPP.Logarithmic.ExactRealWork
-import DSPP.Logarithmic.IndexedSolver
+import DSPP.Logarithmic.IndexedTrace
+import DSPP.Logarithmic.TraceBounds
+import DSPP.Logarithmic.ArithmeticTrace
+import DSPP.Logarithmic.RecordTrace

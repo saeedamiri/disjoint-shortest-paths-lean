@@ -1,6 +1,7 @@
 import DSPP.Logarithmic.IndexedTrace
 import DSPP.Logarithmic.PreprocessExamples
-import DSPP.Logarithmic.RationalPrecision
+import DSPP.Logarithmic.ArithmeticTrace
+import DSPP.Logarithmic.RecordTrace
 
 namespace DSPP.Logarithmic.Preprocess
 
@@ -88,6 +89,24 @@ private def centerDemand : Demand (DirectedInput.Vertex (Fin 1) 1) (DirectedInpu
 
 #guard ((entryTrace singletonTable 1 [{centerVertex}] [] {centerVertex} [centerDemand]).1.map
   (fun p => p centerDemand)) == some [centerVertex]
+
+private def centerRow : TableRow (DirectedInput.Vertex (Fin 1) 1) (DirectedInput.pairCount 1) :=
+  ⟨{centerVertex}, {centerDemand}, fun _ => [centerVertex]⟩
+
+#guard ((rowRecordTrace {centerVertex} {centerDemand} [centerRow]).1.map
+  (fun p => p centerDemand)) == some [centerVertex]
+#guard (rowRecordTrace {centerVertex} {centerDemand} [centerRow]).2 == 11
+
+private def singletonSortKeyTrace :=
+  let index := IndexedBinaryInput.normalizedIndex 1 1
+  let b := prepareBinary singleton.weights singleton.tails.get singleton.heads.get
+    singleton.sources.get singleton.targets.get index (List.finRange 0)
+  let j := DirectedInput.originalPair (0 : Fin 1)
+  sortKeyArithmetic b.data.table (index (DirectedInput.source j))
+    (index (DirectedInput.sink j)) (index (DirectedInput.sink j))
+
+#guard singletonSortKeyTrace.1 == 23
+#guard singletonSortKeyTrace.2.any (fun op => op.width == 6)
 
 private def lineTests : CellTests (Fin 2) 1 where
   coordinateLE _ u v := decide (u ≤ v)
