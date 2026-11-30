@@ -1,6 +1,6 @@
 import DSPP
 
-open DSPP.Logarithmic DSPP.Logarithmic.Preprocess DSPP.Logarithmic.DirectedInput
+open DSPP DSPP.Logarithmic DSPP.Logarithmic.Preprocess DSPP.Logarithmic.DirectedInput
 
 #print axioms DSPP.thm_main
 #print axioms ExactReal.realDSPP

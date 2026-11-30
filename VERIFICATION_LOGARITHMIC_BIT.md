@@ -55,4 +55,18 @@ revisions from the manifest and Lean compiler commit
 log are in `.heavy/harmonic-verification`. The pane contains no objects from
 any other build.
 
+## Focused checks
+
+Candidate-generated `IndexedSolver.c` builds `List.finRange m` before
+calling `solveRational`. The executable indexed guards at 256 arcs returned
+257 slots for zero pairs and 279 for conflicting pairs. Both branches
+gain 256 slots compared with their arc-free inputs, and the bit-front
+guard checks the additional padded range charge. The executable arithmetic
+guards observed the three DAG operations and the widened sort-key product.
+The retained labels recover `[(1, 1), (3, 2)]` for the parallel-arc fixture.
+Fourteen certificate declarations reported only `propext`,
+`Classical.choice` and `Quot.sound` in the preliminary run against existing
+objects. The staged fresh build will rerun the full audit, including the
+split fixture.
+
 Handoff: verify
