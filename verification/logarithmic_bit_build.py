@@ -27,12 +27,12 @@ lean = options.lean or Path.home() / ".elan/toolchains" / toolchain / "bin/lean.
 package_paths = []
 for package in manifest["packages"]:
     package_dir = (root / manifest["packagesDir"] / package["name"]).resolve()
-    revision = subprocess.check_output(
-        ["git", "-c", f"safe.directory={package_dir.as_posix()}", "-C", package_dir, "rev-parse", "HEAD"],
-        text=True,
-    ).strip()
+    git_package = ["git", "--no-optional-locks", "-c", f"safe.directory={package_dir.as_posix()}", "-C", package_dir]
+    revision = subprocess.check_output([*git_package, "rev-parse", "HEAD"], text=True).strip()
     if revision != package["rev"]:
         raise SystemExit(f"{package['name']}: got {revision}, expected {package['rev']}")
+    if subprocess.check_output([*git_package, "status", "--porcelain", "--untracked-files=no"]).strip():
+        raise SystemExit(f"{package['name']}: tracked sources differ from the pinned revision")
     print(f"package {package['name']}: {revision}", flush=True)
     cache = package_dir / ".lake/build/lib/lean"
     if cache.is_dir():
@@ -64,6 +64,7 @@ private.mkdir(parents=True, exist_ok=True)
 env = {**os.environ, "LEAN_PATH": os.pathsep.join(map(str, [library, *package_paths]))}
 version = subprocess.check_output([lean, "--version"], text=True).strip()
 print(version, flush=True)
+assert "commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9" in version, "Unexpected compiler revision"
 signature = {"lean": version, "manifest": hashlib.sha256(manifest_path.read_bytes()).hexdigest(),
              "sources": {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in modules.items()}}
 journal = private / "build.json"
@@ -80,7 +81,7 @@ for name, record in built.items():
     path = library / modules[name].with_suffix(".olean")
     assert hashlib.sha256(path.read_bytes()).hexdigest() == record["sha256"], f"Changed object: {name}"
 
-flags = ["-DautoImplicit=false", "-DrelaxedAutoImplicit=false", "--threads=1"]
+flags = ["-DautoImplicit=false", "-DrelaxedAutoImplicit=false", "-Dpp.unicode.fun=true", "--threads=1"]
 stage_start = time.monotonic()
 
 

@@ -59,6 +59,15 @@ private def j := originalPair (0 : Fin 1)
 #guard !prepared.data.inD j (index (core 0)) (index (core 2))
 #guard ArcScan.lookup index prepared.labels (core 0) (core 1) == some (baseArc 1)
 
+private def dagProbe := dagArithmetic prepared.weight prepared.data.table
+  (index (source j)) (index (sink j)) (index (core 0)) (index (core 1))
+private def keyProbe := sortKeyArithmetic prepared.data.table
+  (index (source j)) (index (sink j)) (index (sink j))
+
+#guard dagProbe.1 && (dagProbe.2.map ArithmeticStep.bitWork == [10, 10, 10])
+#guard keyProbe.1 == 5633
+#guard keyProbe.2.map ArithmeticStep.bitWork == [10, 10, 11, 196, 14]
+
 private def knownPath (i : Fin (pairCount 1)) : List (Vertex (Fin 3) 1) :=
   if i = j then [source i, core 0, core 1, core 2, sink i] else [source i, sink i]
 
