@@ -37,6 +37,22 @@ private def conflicting : IndexedBinaryInput 2 0 2 where
 #guard unreachable.solve.isNone
 #guard conflicting.solve.isNone
 
+private def exitWithArcs {k : ℕ} (sources targets : Vector (Fin 2) k) :
+    IndexedBinaryInput 2 256 k where
+  tails := Vector.replicate 256 0
+  heads := Vector.replicate 256 1
+  sources := sources
+  targets := targets
+  numerators := Vector.replicate 256 1
+  denominators := Vector.replicate 256 1
+  numerator_pos := by simp
+  denominator_pos := by simp
+
+#guard (exitWithArcs #v[] #v[]).solve.isSome
+#guard (exitWithArcs #v[] #v[]).slots == 257
+#guard (exitWithArcs #v[0, 1] #v[1, 1]).solve.isNone
+#guard (exitWithArcs #v[0, 1] #v[1, 1]).slots == 279
+
 private def lineTests : CellTests (Fin 2) 1 where
   coordinateLE _ u v := decide (u ≤ v)
   deviationLE c v i r :=

@@ -48,8 +48,10 @@ theorem solve_correct : B.solve.isSome = true ↔ B.graphInput.HasSolution := by
   exact solveRational_correct B.weights B.tails.get B.heads.get B.sources.get B.targets.get
     (normalizedIndex n k) (List.finRange m) List.mem_finRange
 
+/-- The indexed entry builds the dense arc list before dispatch and materializes
+the results in input pair order. Charge the arc list even on early exits. -/
 def slots : ℕ :=
-  rationalSlots B.weights B.tails.get B.heads.get B.sources.get B.targets.get
+  m + rationalSlots B.weights B.tails.get B.heads.get B.sources.get B.targets.get
     (normalizedIndex n k) (List.finRange m) List.mem_finRange + k
 
 theorem indexedRationalDSPP :
@@ -57,15 +59,16 @@ theorem indexedRationalDSPP :
     (∀ P, B.solve = some P →
       B.graphInput.graph.IsVertexSolution B.sources.get B.targets.get P.get) ∧
     B.slots ≤
-      1 + 5 * k ^ 2 + binaryPrepareVisits (n + (pairCount k + pairCount k)) k m +
+      m + (1 + 5 * k ^ 2 + binaryPrepareVisits (n + (pairCount k + pairCount k)) k m +
         (n + (pairCount k + pairCount k) + 1) ^ 2 +
         pairCount k * (n + (pairCount k + pairCount k) + solverWidth (pairCount k) + 1) +
-        originalCoefficient k * (n + 1) ^ originalExponent k + k := by
+        originalCoefficient k * (n + 1) ^ originalExponent k) + k := by
   refine ⟨B.solve_correct, fun _ => B.solve_sound, ?_⟩
   simpa only [slots, List.length_finRange, Fintype.card_fin] using
     Nat.add_le_add_right
-      (rationalSlots_le B.weights B.tails.get B.heads.get B.sources.get B.targets.get
-        (normalizedIndex n k) (List.finRange m) List.mem_finRange) k
+      (Nat.add_le_add_left
+        (rationalSlots_le B.weights B.tails.get B.heads.get B.sources.get B.targets.get
+          (normalizedIndex n k) (List.finRange m) List.mem_finRange) m) k
 
 /-- Each explicit vertex, arc and pair occupies a record in the input, in addition
 to the encoded weight fields. This is a lower bound on its ordinary bit length. -/
