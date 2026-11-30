@@ -1,6 +1,7 @@
 import DSPP.Sparse.CountingJoin
 import DSPP.Sparse.EncodedFactors
 import DSPP.Sparse.EncodedSlots
+import Batteries.Data.Vector.Lemmas
 
 namespace DSPP.Sparse
 

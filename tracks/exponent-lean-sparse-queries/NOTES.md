@@ -13,22 +13,23 @@
 - `EncodedTableRows` builds with the same flags and the focused 90-second
   runner. Row word equality is equivalent to equality of masks and demand
   sets, and insertion preserves the represented set of positive keys.
+- The focused runner built `EncodedEndpointQuery`, `EncodedTableFactors`,
+  `EncodedSlots`, `EncodedGroupQueries`, `EncodedAssignmentCount` and
+  `EncodedGroupCapacity`. It checks correspondence with ordinary child queries,
+  equality of network value and accepted assignment cardinality, and the
+  separator bound from endpoint incidence.
 
 ## Open
 
-- `EncodedTableFactors` and `EncodedGroupQueries` are source checkpoints
-  pending elaboration.
-- `6c95590` checkpoints the source proofs for the network cardinality,
-  separator capacity from endpoint incidence, and conditioned witness replay.
-  `EncodedLocalWork`, `EncodedWireQueries` and `EncodedWireWork` contain the
-  priced dispatcher and its value and cost proofs. These modules await Lean
-  elaboration. No proof needs the external counting recursion.
+- `EncodedRecovery` and the priced dispatcher remain under elaboration.
+  `EncodedLocalWork` initially failed on the natural list sum lemma and on
+  monotonicity lemmas absent from the local congruence database. The revised
+  proofs use the natural sum lemma and register their congruence rules locally.
+  No proof needs the external counting recursion.
 - `EncodedPreparation` separates the row, graph and group-plan preparation
   charges from the compiled callback and retains the plan under conditioning.
   `EncodedQueryChecks` contains executable fixtures and the axiom audit.
   Both modules await Lean elaboration.
-- No Lean process was launched after `f1c69ac`. The independent harmonic
-  check held the exclusive window when this source checkpoint was reached.
 
 ## Next steps
 
