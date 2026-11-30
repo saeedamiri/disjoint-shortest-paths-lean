@@ -1,5 +1,6 @@
 import DSPP.Sparse.EncodedPreparation
 import DSPP.Sparse.CountingLevels
+import DSPP.Sparse.CountingBounds
 
 namespace DSPP.Sparse
 

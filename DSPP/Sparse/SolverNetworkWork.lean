@@ -124,4 +124,73 @@ theorem wireQueryAnswer_work_valid {n k c x a g b P B : ℕ} {E : EncodedFactors
   exact (wireQueryAnswer_work hFit width w).trans (Nat.add_le_add hHeader (Nat.mul_le_mul hUnit hBit))
 
 end EncodedGroupPlan
+
+namespace PreparedQueries
+
+theorem counted_run_bounds {n k c x a : ℕ} (M : CountingMachine) (j : ℕ)
+    (e : ℕ → ℝ) (R : ℝ) (C₀ C₁ degree : ℕ) (hM : M.Counted e R C₀ C₁ degree)
+    (Q : PreparedQueries n k c x a (M.groups j)) (b encodingBits : ℕ) (hf : Q.plan.Fits Q.factors b)
+    (hv : (Q.plan.countingJoin Q.width Q.factors).network.Valid Q.budget 1) :
+    let N := (Q.plan.countingJoin Q.width Q.factors).network
+    let K := M.level j
+    let g := M.groups j
+    let P := Q.budget
+    let price := EncodedGroupPlan.pricedQueryBound g P b Q.width
+    let lam := CountingMachine.labelBits K g P N.totalCapacity
+    let outWidth := CountingMachine.cliqueBits K g P 1
+    let clique := CountingMachine.cliqueBound (e j) K C₀ lam outWidth
+    let out := Q.run M j b
+    (out.operations : ℝ) ≤ ((K : ℝ) ^ g + clique * (2 : ℝ) ^ (2 * (g : ℝ) * P / K) * price) *
+      ((g : ℝ) * (P + 1)) ^ C₁ ∧
+    (out.stateSize : ℝ) ≤ clique + ((g : ℝ) * (P + 1) + (2 * K).size + 1) ^ C₁ ∧
+    out.bitSteps ≤ degree * (out.operations + 1) *
+      ((CountingMachineInput.ofNetwork j P 1 N).bits + encodingBits + price + out.stateSize + 1) ^ degree := by
+  let g := M.groups j
+  let N := (Q.plan.countingJoin Q.width Q.factors).network
+  let price := EncodedGroupPlan.pricedQueryBound g Q.budget b Q.width
+  exact hM.work j Q.budget 1 price encodingBits N (Q.wire b) hv (Q.wire_value b)
+    (EncodedGroupPlan.pricedQueryBound_pos _ _ _ _)
+    (fun w hw => EncodedGroupPlan.wireQueryAnswer_work_valid hf Q.width hv w hw)
+
+end PreparedQueries
+
+namespace EncodedTable
+
+open Instance Logarithmic CrossingPattern
+
+variable {V : Type*} [Fintype V] [DecidableEq V] {n k g : ℕ} {G : Instance V k}
+
+theorem pattern_network_bounds (input : TableInput G) (index : V ≃ Fin n) (trie : EncodedRowTrie)
+    (ds : List (Demand V k)) (p : CrossingPattern V k) {cs : List (Finset V)} {width limit : ℕ}
+    (hg : 0 < g) (hn : cs.Nodup) (hm : p ∈ CrossingPattern.enumerate ds cs limit)
+    (hc : p.check ds cs width = true) :
+    let b := arcIdentifierBits input
+    let F := encode input index trie p ds cs
+    let f := groupAssignment hg F.childLoads
+    let Q := PreparedQueries.ofFactors F f b
+    let N := (Q.plan.countingJoin b F).network
+    N.Valid Q.budget 1 ∧ g * Q.budget ≤ g + b * (2 * limit + g * (2 * width)) ∧
+      N.totalCapacity ≤ 2 * limit * b := by
+  let F := encode input index trie p ds cs
+  let b := arcIdentifierBits input
+  let f := groupAssignment hg F.childLoads
+  let Q := PreparedQueries.ofFactors F f b
+  have hPorts (v : Fin p.length) : ∃ l r : Fin cs.length,
+      ∀ t : Fin cs.length, v ∈ (F.children.get t).ports ↔ t = l ∨ t = r := by
+    obtain ⟨l, r, _, hs⟩ := encode_port_endpoints input index trie ∅ p ds hn hm hc v
+    exact ⟨l, r, hs⟩
+  have hTotal : (List.ofFn F.childLoads).sum ≤ 2 * limit := by
+    have h := (query_port_bounds input ∅ p ds hn hm hc).2
+    simpa [EndpointQuery.totalPorts, List.finRange, List.map_ofFn, CrossingPattern.query,
+      F, EncodedFactors.childLoads, encode] using h
+  have hMax : ∀ t, F.childLoads t ≤ 2 * width := by
+    intro t
+    simpa [CrossingPattern.query, F, EncodedFactors.childLoads, encode] using
+      (query_port_bounds input ∅ p ds hn hm hc).1 t
+  refine ⟨Q.network_valid f rfl hPorts, ?_, ?_⟩
+  · exact (PreparedQueries.grouped_budget_mass F hg b (2 * width) hMax).trans
+      (Nat.add_le_add_left (Nat.mul_le_mul_left b (Nat.add_le_add_right hTotal _)) _)
+  · exact (PreparedQueries.grouped_totalCapacity F hg b hPorts).trans (Nat.mul_le_mul_right b hTotal)
+
+end EncodedTable
 end DSPP.Sparse

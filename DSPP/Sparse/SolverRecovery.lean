@@ -152,3 +152,82 @@ theorem recoverRoot_correct [NeZero k] (M : CountingMachine) (hM : M.Exact) (lev
   exact Sparse.recoverRoot_correct _ EndpointCounter.direct_exact input T hT width sparseLimit hW hS
 
 end DSPP.Sparse.EncodedTable
+
+namespace DSPP.Sparse.EncodedFactors
+
+private def countedFind? {α : Type*} (p : α → Bool) : List α → Option α × ℕ
+  | [] => (none, 0)
+  | a :: as =>
+    if p a then (some a, 1) else
+      let out := countedFind? p as
+      (out.1, out.2 + 1)
+
+private theorem countedFind?_spec {α : Type*} (p : α → Bool) (as : List α) :
+    (countedFind? p as).1 = as.find? p ∧ (countedFind? p as).2 ≤ as.length := by
+  induction as with
+  | nil => simp [countedFind?]
+  | cons a as ih =>
+    cases h : p a <;> simp [countedFind?, List.find?, h, ih.1, ih.2]
+
+variable {n k c x a : ℕ}
+
+/-- Count the actual calls made by recovery's prefix search. The final unconditioned
+    case verifies the positivity of the fully conditioned network. -/
+def selectValuesCounted (counter : EncodedFactors n k c x a → ℕ) (E : EncodedFactors n k c x a) :
+    List (Fin x) → Option (List (Fin a)) × ℕ
+  | [] => ((if 0 < counter E then some [] else none), 1)
+  | j :: js =>
+    let first := countedFind? (fun v => decide (0 < counter (E.fix j v))) (List.finRange a)
+    match first.1 with
+    | none => (none, first.2)
+    | some v =>
+      let out := selectValuesCounted counter (E.fix j v) js
+      (out.1.map (v :: ·), first.2 + out.2)
+
+theorem selectValuesCounted_spec (counter : EncodedFactors n k c x a → ℕ)
+    (E : EncodedFactors n k c x a) (js : List (Fin x)) :
+    (selectValuesCounted counter E js).1 = E.selectValues counter js ∧
+      (selectValuesCounted counter E js).2 ≤ a * js.length + 1 := by
+  induction js generalizing E with
+  | nil => simp [selectValuesCounted, selectValues]
+  | cons j js ih =>
+    let p : Fin a → Bool := fun v => decide (0 < counter (E.fix j v))
+    let first := countedFind? p (List.finRange a)
+    have hFirst := countedFind?_spec p (List.finRange a)
+    have hEq : first.1 = (List.finRange a).find? p := hFirst.1
+    have hNum : first.2 ≤ a := by simpa only [List.length_finRange] using hFirst.2
+    cases h : first.1 with
+    | none =>
+      have hNone : (List.finRange a).find? p = none := hEq.symm.trans h
+      have hOut : selectValuesCounted counter E (j :: js) = (none, first.2) := by
+        unfold selectValuesCounted
+        change (match first.1 with | none => (none, first.2) | some v => _) = _
+        rw [h]
+      have hOld : E.selectValues counter (j :: js) = none := by
+        unfold selectValues
+        change ((List.finRange a).find? p).bind _ = _
+        rw [hNone]
+        rfl
+      rw [hOut, hOld]
+      exact ⟨rfl, hNum.trans (by simp only [List.length_cons, Nat.mul_succ]; omega)⟩
+    | some v =>
+      have hSome : (List.finRange a).find? p = some v := hEq.symm.trans h
+      have hRest := ih (E.fix j v)
+      have hB : first.2 + (selectValuesCounted counter (E.fix j v) js).2 ≤ a * (j :: js).length + 1 := by
+        simp only [List.length_cons, Nat.mul_succ]
+        omega
+      have hOut : selectValuesCounted counter E (j :: js) =
+          ((selectValuesCounted counter (E.fix j v) js).1.map (v :: ·),
+            first.2 + (selectValuesCounted counter (E.fix j v) js).2) := by
+        unfold selectValuesCounted
+        change (match first.1 with | none => (none, first.2) | some v => _) = _
+        rw [h]
+      have hOld : E.selectValues counter (j :: js) = ((E.fix j v).selectValues counter js).map (v :: ·) := by
+        unfold selectValues
+        change ((List.finRange a).find? p).bind _ = _
+        rw [hSome]
+        cases (E.fix j v).selectValues counter js <;> rfl
+      rw [hOut, hOld]
+      exact ⟨congrArg (Option.map (v :: ·)) hRest.1, hB⟩
+
+end DSPP.Sparse.EncodedFactors
