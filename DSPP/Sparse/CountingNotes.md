@@ -1,8 +1,11 @@
 # Sparse join counting
 
 `CountingNetwork` gives the finite sum, its factorization contract, and an
-executable query dispatcher. `CountingJoin` turns the child acceptance bits and
-shared label comparisons into a valid integer network with bit budget one.
+executable query dispatcher. `CountingQuery.Wire` uses natural node indices
+and the four nested sum tags of `Printed.NetQuery`. `wireAnswer` checks the
+indices before dispatch, and `wireAnswer_encode` verifies the typed round trip.
+`CountingJoin` turns the child acceptance bits and shared label comparisons
+into a valid integer network with bit budget one.
 Its value is the cardinality of the accepted setting tuples, including for
 empty groups and zero-capacity pairs.
 
@@ -32,15 +35,29 @@ The entry points live in its `eth/proof` directory.
 The textual transitive import closure of these entry points has 627 files and
 142 distinct imports outside the project. Compile that closure in its library
 roots with the existing Mathlib package paths and direct Lean output in a
-private build directory. Preserve the upstream checkout and its licensing.
-An initial run on Lean 4.36 reached a read error on a Mathlib `.olean.private`
-file that a subsequent single-file check read successfully. The sequential
-closure run stopped at the 5 GB free-space floor. The full build and the axiom
-audit of the five upstream theorems are pending.
+private build directory. The source link in Nguyen's reference [8] identifies
+the repository. Its pinned source archive has SHA-256
+`1da67a2aff7f59a1b1489d1b18ff1079671dc70c11d9dfa93c39988fafa421ac`.
+Extract its `eth` subtree, preserve its license and notice, and keep the
+source unchanged. The local Lean 4.36 build uses Mathlib revision
+`fc4f59e577feb1a4956671bc04ac18aaaf8cd842`. The sequential closure run
+stopped at the 5 GB free-space floor before its first compilation. The full
+build and the axiom audit of the five upstream theorems are pending.
+
+The local runner uses `.upstream-counting/eth/proof` for read-only sources,
+`.counting/lib` for their compiled objects, and `lake env` for the package
+paths. It checks free space before each module. From this worktree, the
+replay and subsequent audit use the following commands, with `leanBin`
+pointing to the Lean 4.36 `bin` directory.
+
+```powershell
+python ~/agent-skills/cycle-router/heavy_slot.py run --need-gb 3 --name sparse-counting --log .heavy/counting.log -- python .counting/build.py
+python .counting/build.py --env "$leanBin/lean.exe" .counting/Audit.lean
+```
 
 To map `CountingNetwork` to the upstream network, take the settings from
 `CountingNetwork.settings`, the sizes from its metadata, and the query answers
-from `CountingNetwork.answer`. The upstream settings universe agrees with
+from `CountingNetwork.wireAnswer`. The upstream label universe agrees with
 `bitWords` by extensionality, since both membership tests characterize words
 of length `n`. The filters defining pairs with increasing indices also agree
 by extensionality. These equalities suffice for the value, total capacity,
@@ -65,11 +82,11 @@ budget to the hierarchy are subsequent proof obligations.
 
 `CountingChecks.lean` exercises level selection on each side of the cutoff,
 checks the empty label and a malformed label against a capacity of zero, and
-prints the kernel's axiom dependencies for the local theorems.
-
-The focused Lean 4.36 check compiled `CountingNetwork` and `CountingJoin`.
-The final aggregate check stopped while reading a core `.olean.private` file
-with the disk below the package's free-space floor. The updated level and
-arithmetic proofs and the aggregate axiom output still need that final check.
+exercises every query tag along with identical and invalid node indices.
+The focused Lean 4.36 run compiles `CountingNetwork`, `CountingJoin`,
+`CountingLevels` and `CountingBounds` to the local Lean library, then runs
+`CountingChecks` with `-DautoImplicit=false -DrelaxedAutoImplicit=false`.
+Every printed local dependency report contains only `propext`,
+`Classical.choice` and `Quot.sound`.
 
 [Nguyen, Proposition 3.1 and Appendix A](https://hexagonmath.org/pdf/2611.00004v1)

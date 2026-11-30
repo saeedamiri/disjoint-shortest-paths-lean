@@ -5,6 +5,7 @@ import DSPP.Sparse.CountingLevels
 namespace DSPP.Sparse
 
 #print axioms CountingNetwork.answer_factor
+#print axioms CountingNetwork.wireAnswer_encode
 #print axioms CountingJoin.network_valid
 #print axioms CountingJoin.value_pos_iff
 #print axioms select_countingLevel_spec
@@ -29,5 +30,12 @@ private def sharedEmpty : CountingJoin 2 where
 
 example : sharedEmpty.network.answer (.factor 0 1 [] []) = some 1 := by decide
 example : sharedEmpty.network.answer (.factor 0 1 [] [true]) = none := by decide
+example : sharedEmpty.network.wireAnswer (.inl (0, [])) = some 1 := by decide
+example : sharedEmpty.network.wireAnswer (.inr (.inl (1, []))) = some 1 := by decide
+example : sharedEmpty.network.wireAnswer (.inr (.inr (.inl ((0, 1), ([], []))))) = some 1 := by decide
+example : sharedEmpty.network.wireAnswer (.inr (.inr (.inl ((0, 0), ([], []))))) = none := by decide
+example : sharedEmpty.network.wireAnswer (.inr (.inr (.inr ((0, 1), ([], []))))) = some 1 := by decide
+example : sharedEmpty.network.wireAnswer (.inr (.inr (.inr ((0, 2), ([], []))))) = none := by decide
+example : sharedEmpty.network.wireAnswer (.inl (2, [])) = none := by decide
 
 end DSPP.Sparse

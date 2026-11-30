@@ -39,6 +39,41 @@ inductive CountingQuery (g : ℕ) where
   | interaction (a b : Fin g) (left right : List Bool)
   | factor (a b : Fin g) (word label : List Bool)
 
+namespace CountingQuery
+
+abbrev NodeFields := ℕ × List Bool
+abbrev PairFields := (ℕ × ℕ) × (List Bool × List Bool)
+
+/-- The four wire formats carry ordinary naturals as node indices. -/
+abbrev Wire := NodeFields ⊕ (NodeFields ⊕ (PairFields ⊕ PairFields))
+
+variable {g : ℕ}
+
+def encode : CountingQuery g → Wire
+  | .member a w => .inl (a.val, w)
+  | .weight a w => .inr (.inl (a.val, w))
+  | .interaction a b x y => .inr (.inr (.inl ((a.val, b.val), (x, y))))
+  | .factor a b w θ => .inr (.inr (.inr ((a.val, b.val), (w, θ))))
+
+def decode : Wire → Option (CountingQuery g)
+  | .inl (a, w) =>
+    if h : a < g then some (.member ⟨a, h⟩ w) else none
+  | .inr (.inl (a, w)) =>
+    if h : a < g then some (.weight ⟨a, h⟩ w) else none
+  | .inr (.inr (.inl ((a, b), (x, y)))) =>
+    if h : a < g ∧ b < g then some (.interaction ⟨a, h.1⟩ ⟨b, h.2⟩ x y) else none
+  | .inr (.inr (.inr ((a, b), (w, θ)))) =>
+    if h : a < g ∧ b < g then some (.factor ⟨a, h.1⟩ ⟨b, h.2⟩ w θ) else none
+
+@[simp] theorem decode_encode (q : CountingQuery g) : decode q.encode = some q := by
+  cases q with
+  | member a w => simp [encode, decode, a.isLt]
+  | weight a w => simp [encode, decode, a.isLt]
+  | interaction a b x y => simp [encode, decode, a.isLt, b.isLt]
+  | factor a b w θ => simp [encode, decode, a.isLt, b.isLt]
+
+end CountingQuery
+
 namespace CountingNetwork
 
 variable {g : ℕ} (N : CountingNetwork g)
@@ -66,6 +101,12 @@ def answer : CountingQuery g → Option ℤ
     if a ≠ b ∧ N.legalWord a x ∧ N.legalWord b y then some (N.interaction a b x y) else none
   | .factor a b w θ =>
     if a ≠ b ∧ N.legalWord a w ∧ θ.length = N.capacity a b then some (N.factor a b w θ) else none
+
+def wireAnswer (q : CountingQuery.Wire) : Option ℤ :=
+  (CountingQuery.decode q).bind N.answer
+
+@[simp] theorem wireAnswer_encode (q : CountingQuery g) : N.wireAnswer q.encode = N.answer q := by
+  simp [wireAnswer]
 
 theorem answer_member {a : Fin g} {w : List Bool} (h : w.length = N.length a) :
     N.answer (.member a w) = some (if w ∈ N.settings a then 1 else 0) := by
