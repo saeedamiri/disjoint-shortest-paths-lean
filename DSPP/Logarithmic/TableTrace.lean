@@ -1,4 +1,4 @@
-import DSPP.Logarithmic.EnumerationTrace
+import DSPP.Logarithmic.RecordTrace
 
 namespace DSPP.Logarithmic
 
@@ -259,5 +259,186 @@ theorem tableTraceAt_visits [NeZero k] (input : TableInput G) (W : Nat) (cells :
     (s t : Fin k → V) : (tableTraceAt input W cells s t).2 ≤ tableSlots input W cells := by
   simp only [tableTraceAt, input.length_vertices, earlierTrace_result, tableSlots]
   exact Nat.add_le_add (earlierTrace_visits input W cells _) (earlier_length_le input W cells _)
+
+private theorem rowProbeFactor_mono (n : Nat) {a b : Nat} (h : a ≤ b) :
+    rowProbeFactor n a ≤ rowProbeFactor n b := by
+  unfold rowProbeFactor
+  dsimp only
+  gcongr
+
+private theorem le_mul_factor (a f : Nat) (hf : 1 ≤ f) : a ≤ a * f := by
+  simpa only [Nat.mul_one] using Nat.mul_le_mul_left a hf
+
+private def recordEntryTrace (input : TableInput G) (W : Nat) (cells : List (Finset V))
+    (rows : List (TableRow V k)) (U : Finset V) (ds : List (Demand V k)) :
+    Option (TableWitness V k) × Nat :=
+  let leaf := input.leafTrace U ds
+  match leaf.1 with
+  | some R => (some R, leaf.2)
+  | none =>
+    let split := countedRecordSplits input W cells rows U ds
+    (split.1, leaf.2 + split.2)
+
+private theorem recordEntryTrace_result (input : TableInput G) (W : Nat) (cells : List (Finset V))
+    (rows : List (TableRow V k)) (U : Finset V) (ds : List (Demand V k)) :
+    (recordEntryTrace input W cells rows U ds).1 =
+      evaluateEntry input W cells (readRows rows) U ds := by
+  unfold recordEntryTrace
+  dsimp only
+  rw [TableInput.leafTrace_result]
+  split
+  · simp [evaluateEntry, *]
+  · exact countedRecordSplits_result input W cells rows U ds (by assumption)
+
+private theorem recordEntryTrace_visits [NeZero k] (input : TableInput G) (W : Nat)
+    (cells : List (Finset V)) (rows : List (TableRow V k)) (U : Finset V) {ds : List (Demand V k)}
+    (hds : ds.length ≤ W) (hr : rows.length ≤ cells.length * endpointBudget k (Fintype.card V) W)
+    (hrows : ∀ row ∈ rows, row.demands.card ≤ W) :
+    (recordEntryTrace input W cells rows U ds).2 ≤
+      entrySlots input W cells ds * rowProbeFactor (Fintype.card V) (max W k) := by
+  let n := Fintype.card V
+  let f := rowProbeFactor n (max W k)
+  have hf := rowProbeFactor_pos n (max W k)
+  have hf' : rowProbeFactor n W ≤ f := rowProbeFactor_mono n (le_max_left ..)
+  have hleaf := input.leafTrace_visits U hds
+  unfold recordEntryTrace entrySlots
+  dsimp only
+  split
+  · exact hleaf.trans ((Nat.le_add_right _ _).trans ((Nat.le_add_right _ _).trans
+      (le_mul_factor _ f hf)))
+  · have hs := countedRecordSplits_work input W cells rows hrows U hds
+    have hsplit : splitSlots cells.length (rows.length * rowProbeFactor n W)
+          (boundedTuples (taggedAlphabet input ds) (2 * W)).length ≤
+        splitSlots cells.length (cells.length * endpointBudget k n W)
+          (boundedTuples (taggedAlphabet input ds) (2 * W)).length * f := by
+      apply le_trans _ (splitSlots_refine _ _ _ _ hf)
+      unfold splitSlots
+      gcongr
+    rw [Nat.add_mul, Nat.add_mul, Nat.add_assoc]
+    apply Nat.add_le_add (hleaf.trans (le_mul_factor _ f hf))
+    exact hs.trans (Nat.add_le_add (le_mul_factor _ f hf) hsplit)
+
+private def recordCellTrace (input : TableInput G) (W : Nat) (cells : List (Finset V))
+    (rows : List (TableRow V k)) (U : Finset V) : List (TableRow V k) × Nat :=
+  let demands := demandTrace input W U
+  let entries := filterTrace (fun ds =>
+    let entry := recordEntryTrace input W cells rows U ds
+    (entry.1.map fun R => ⟨U, ds.toFinset, storePaths ds R⟩, entry.2)) demands.1
+  (entries.1, demands.2 + entries.2)
+
+private theorem recordCellTrace_result (input : TableInput G) (W : Nat) (cells : List (Finset V))
+    (rows : List (TableRow V k)) (U : Finset V) :
+    (recordCellTrace input W cells rows U).1 = evaluateCell input W cells (readRows rows) U := by
+  simp only [recordCellTrace, demandTrace_result, filterTrace_result, recordEntryTrace_result, evaluateCell]
+
+private theorem sum_map_mul_right {α : Type*} (xs : List α) (w : α → Nat) (f : Nat) :
+    (xs.map (fun x => w x * f)).sum = (xs.map w).sum * f := by
+  induction xs with
+  | nil => simp
+  | cons x xs ih => simp only [List.map_cons, List.sum_cons, Nat.add_mul, ih]
+
+private theorem recordCellTrace_visits [NeZero k] (input : TableInput G) (W : Nat)
+    (cells : List (Finset V)) (rows : List (TableRow V k)) (U : Finset V)
+    (hr : rows.length ≤ cells.length * endpointBudget k (Fintype.card V) W)
+    (hrows : ∀ row ∈ rows, row.demands.card ≤ W) :
+    (recordCellTrace input W cells rows U).2 ≤
+      cellSlots input W cells U * rowProbeFactor (Fintype.card V) (max W k) := by
+  let f := rowProbeFactor (Fintype.card V) (max W k)
+  have hf := rowProbeFactor_pos (Fintype.card V) (max W k)
+  unfold recordCellTrace cellSlots
+  simp only [demandTrace_result]
+  rw [Nat.add_mul, ← sum_map_mul_right]
+  apply Nat.add_le_add ((demandTrace_visits input W U).trans (le_mul_factor _ f hf))
+  apply filterTrace_visits
+  intro ds hm
+  exact recordEntryTrace_visits input W cells rows U (demandLists_spec input hm).2.1 hr hrows
+
+private def recordEarlierTrace (input : TableInput G) (W : Nat) (cells : List (Finset V)) :
+    Nat → List (TableRow V k) × Nat
+  | 0 => ([], 0)
+  | stage + 1 =>
+    let old := recordEarlierTrace input W cells stage
+    let run := flatTrace (recordCellTrace input W cells old.1)
+      (cells.filter fun U => decide (U.card = stage))
+    (old.1 ++ run.1, old.2 + cells.length + old.1.length + run.2)
+
+private theorem recordEarlierTrace_result (input : TableInput G) (W : Nat) (cells : List (Finset V))
+    (stage : Nat) :
+    (recordEarlierTrace input W cells stage).1 = earlier input W cells stage := by
+  induction stage with
+  | zero => rfl
+  | succ stage ih => simp only [recordEarlierTrace, earlier, ih, flatTrace_result, recordCellTrace_result]
+
+private theorem recordEarlierTrace_visits [NeZero k] (input : TableInput G) (W : Nat)
+    (cells : List (Finset V)) (stage : Nat) :
+    let n := Fintype.card V
+    let S := endpointBudget k n W
+    let f := rowProbeFactor n (max W k)
+    (recordEarlierTrace input W cells stage).2 ≤
+      (stage * cells.length * (S + 1) +
+        (∑ r ∈ Finset.range stage,
+          (((cells.filter fun U => decide (U.card = r)).map (cellSlots input W cells)).sum))) * f := by
+  let n := Fintype.card V
+  let S := endpointBudget k n W
+  let f := rowProbeFactor n (max W k)
+  change _ ≤ (stage * cells.length * (S + 1) + _) * f
+  induction stage with
+  | zero => simp [recordEarlierTrace]
+  | succ stage ih =>
+    simp only [recordEarlierTrace, recordEarlierTrace_result, Finset.sum_range_succ]
+    have hr := earlier_length_le input W cells stage
+    have hrows := earlier_row_demands_le input W cells stage
+    have hf := flatTrace_visits (recordCellTrace input W cells (earlier input W cells stage))
+      (cells.filter fun U => decide (U.card = stage)) (fun U => cellSlots input W cells U * f)
+      (fun U _ => recordCellTrace_visits input W cells _ U hr hrows)
+    rw [sum_map_mul_right] at hf
+    have hcopy : cells.length + (earlier input W cells stage).length ≤ cells.length * (S + 1) := by
+      rw [Nat.mul_add, Nat.mul_one, Nat.add_comm cells.length]
+      exact Nat.add_le_add_right hr _
+    have hsched := hcopy.trans (le_mul_factor _ f (rowProbeFactor_pos n (max W k)))
+    let prior := ∑ r ∈ Finset.range stage,
+      (((cells.filter fun U => decide (U.card = r)).map (cellSlots input W cells)).sum)
+    let bucket := (((cells.filter fun U => decide (U.card = stage)).map (cellSlots input W cells)).sum)
+    change (recordEarlierTrace input W cells stage).2 ≤ (stage * cells.length * (S + 1) + prior) * f at ih
+    change _ ≤ ((stage + 1) * cells.length * (S + 1) + (prior + bucket)) * f
+    change _ ≤ bucket * f at hf
+    calc
+      _ ≤ (stage * cells.length * (S + 1) + prior) * f + cells.length * (S + 1) * f +
+          bucket * f := by omega
+      _ = _ := by ring
+
+/-- Run the cardinality passes and perform the root query using the same
+record probes as the child queries. -/
+def tableRecordTraceAt (input : TableInput G) (W : Nat) (cells : List (Finset V))
+    (s t : Fin k → V) : Option (Fin k → List V) × Nat :=
+  let old := recordEarlierTrace input W cells (input.vertices.length + 1)
+  let roots := ((List.finRange k).map fun i => (i, s i, t i)).toFinset
+  let root := rowRecordTrace Finset.univ roots old.1
+  (root.1.map (fun R i => R (i, s i, t i)), old.2 + root.2)
+
+theorem tableRecordTraceAt_result (input : TableInput G) (W : Nat) (cells : List (Finset V))
+    (s t : Fin k → V) : (tableRecordTraceAt input W cells s t).1 = solveTableAt input W cells s t := by
+  simp only [tableRecordTraceAt, recordEarlierTrace_result, rowRecordTrace_result, solveTableAt]
+
+theorem tableRecordTraceAt_visits [NeZero k] (input : TableInput G) (W : Nat) (cells : List (Finset V))
+    (s t : Fin k → V) : (tableRecordTraceAt input W cells s t).2 ≤
+      tableSlots input W cells * rowProbeFactor (Fintype.card V) (max W k) := by
+  simp only [tableRecordTraceAt, input.length_vertices, recordEarlierTrace_result, tableSlots]
+  rw [Nat.add_mul]
+  apply Nat.add_le_add (recordEarlierTrace_visits input W cells (Fintype.card V + 1))
+  let rows := earlier input W cells (Fintype.card V + 1)
+  let roots := ((List.finRange k).map fun i => (i, s i, t i)).toFinset
+  let D := max W k * (2 * max W k + 1)
+  have hD : max W k ≤ D := Nat.le_mul_of_pos_right _ (Nat.succ_pos _)
+  have hk : roots.card ≤ k := by
+    exact (List.toFinset_card_le (l := (List.finRange k).map fun i => (i, s i, t i))).trans
+      (by simp)
+  have hrows (row : TableRow V k) (hm : row ∈ rows) :
+      row.cell.card ≤ Fintype.card V ∧ row.demands.card ≤ D :=
+    ⟨Finset.card_le_univ _, (earlier_row_demands_le input W cells _ row hm).trans
+      ((le_max_left ..).trans hD)⟩
+  exact (rowRecordTrace_visits Finset.univ roots rows (Finset.card_le_univ _)
+    (hk.trans ((le_max_right ..).trans hD)) hrows).trans
+      (Nat.mul_le_mul_right _ (earlier_length_le input W cells _))
 
 end DSPP.Logarithmic
