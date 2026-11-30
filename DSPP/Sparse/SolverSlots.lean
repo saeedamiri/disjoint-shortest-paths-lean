@@ -56,8 +56,9 @@ theorem candidatePatterns_le (input : TableInput G) (T : Comparisons V k) (width
   refine (flatMap_length_le _ _ _ (fun children hm => ?_)).trans ?_
   · have hm' := List.mem_filter.mp hm
     have hArity : children.card ≤ 2 * k + 1 := of_decide_eq_true hm'.2
-    have hp : Partition U children := (partitionTest_correct U children).mp
-      ((Bool.and_eq_true.mp (Finset.mem_filter.mp ((mem_orderedSplits input T U children).mp hm'.1)).2).1)
+    have hTest := (Finset.mem_filter.mp ((mem_orderedSplits input T U children).mp hm'.1)).2
+    rw [Bool.and_eq_true] at hTest
+    have hp : Partition U children := (partitionTest_correct U children).mp hTest.1
     have hLimit : joinLimit children.card width sparseLimit ≤ max (2 * width) sparseLimit := by
       unfold joinLimit
       split

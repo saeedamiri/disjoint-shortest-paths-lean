@@ -43,7 +43,8 @@ theorem solverWidth_bounds (k : ℕ) [NeZero k] :
     simpa using Real.sqrt_le_sqrt hH
   constructor
   · unfold widthBound geometryBudget radialBound τ solverWidth
-    have h := Nat.mul_le_mul_left (2000 * k) (show ⌈Real.sqrt (harmonicReal k)⌉₊ + 2 ≤ _ by omega)
+    have h := Nat.mul_le_mul_left (2000 * k)
+      (show ⌈Real.sqrt (harmonicReal k)⌉₊ + 2 ≤ (heightFloor k).sqrt + 3 by omega)
     calc
       _ = 2000 * k * (⌈Real.sqrt (harmonicReal k)⌉₊ + 2) := by ring
       _ ≤ _ := h
@@ -63,11 +64,12 @@ theorem solverCrossings_bounds (k : ℕ) [NeZero k] :
     rw [heightFloor_eq]
     exact (Nat.lt_floor_add_one _).le
   constructor
-  · apply Nat.cast_le.mp (α := ℝ)
-    refine (crossing_le_harmonic k).trans ?_
-    unfold solverCrossings
-    push_cast
-    gcongr
+  · have h : (sparseCrossingBound k : ℝ) ≤ (solverCrossings k : ℝ) := by
+      refine (crossing_le_harmonic k).trans ?_
+      unfold solverCrossings
+      push_cast
+      gcongr
+    exact_mod_cast h
   · unfold solverCrossings
     push_cast
     have h := mul_le_mul_of_nonneg_left (show (heightFloor k : ℝ) + 1 ≤ 2 * harmonicReal k by linarith)
@@ -83,7 +85,8 @@ theorem selectedLevel_bounds (M : CountingMachine) (hSeed : 1 ≤ M.seed) (k : �
   constructor
   · change selectCountingLevel (boundedCountingLevel M.seed) (heightFloor k) = none ↔ _
     rw [hn, heightFloor_eq]
-    simpa only [CountingMachine.level, Nat.cast_pow] using (Nat.floor_lt hH).symm
+    simpa only [CountingMachine.level, Nat.cast_pow] using
+      (Nat.floor_lt (n := countingLevel M.seed 0 ^ 32) hH)
   · intro j hj
     obtain ⟨hfit, hfail⟩ := hs j hj
     rw [heightFloor_eq k] at hfit hfail
@@ -108,12 +111,25 @@ def cappedComparisons (D : Distances n) (index : V ≃ Fin n) (s t : Fin k → V
 
 variable [Fintype V] [DecidableEq V]
 
+private theorem capped_getDistance_getD {G : Instance V k} {index : V ≃ Fin n} {weight : Weights n}
+    (repr : Represents G index weight) (u v : V) :
+    (((getDistance (distances weight) (index u) (index v)).getD 0 : ℕ) : ℝ) = G.dist u v := by
+  cases h : getDistance (distances weight) (index u) (index v) with
+  | some d => exact (getDistance_some repr h).2
+  | none =>
+    have hUnreachable : ¬ G.Reach u v := by simpa [h] using getDistance_correct repr u v
+    have hEmpty : {a | ∃ R, G.IsWalk R u v ∧ G.wlen R = a} = ∅ := by
+      ext a
+      simp only [Set.mem_ofPred_eq, Set.mem_empty_iff_false, iff_false]
+      exact fun ⟨R, hR, _⟩ => hUnreachable ⟨R, hR⟩
+    simp [Instance.dist, hEmpty]
+
 theorem cappedDistance_correct {G : Instance V k} {index : V ≃ Fin n} {weight : Weights n}
     (repr : Represents G index weight) (j : Fin k) (v : V) :
     (cappedDistance (distances weight) (index (G.s j)) (index (G.t j)) (index v) : ℝ) = capped G v j := by
   classical
   have hd : (((getDistance (distances weight) (index (G.s j)) (index (G.t j))).getD 0 : ℕ) : ℝ) =
-      G.d j := getDistance_getD repr _ _
+      G.d j := capped_getDistance_getD repr _ _
   cases h : getDistance (distances weight) (index (G.s j)) (index v) with
   | none =>
     have hr : ¬ G.Reach (G.s j) v := by simpa [h] using getDistance_correct repr (G.s j) v
@@ -145,10 +161,12 @@ def solveSparseRational : Option (StepFamily V E k) :=
       (ArcScan.recoverWithTable index b.labels)
   else none
 
+set_option maxHeartbeats 450000 in
 theorem solveSparseRational_sound (hM : M.Exact) {P : StepFamily V E k}
     (h : solveSparseRational M B src tgt s t index arcs complete = some P) :
     (B.input src tgt s t).graph.IsVertexSolution s t P := by
   unfold solveSparseRational at h
+  dsimp only at h
   split at h
   · obtain ⟨Q, hQ, rfl⟩ := Option.map_eq_some_iff.mp h
     apply (B.integerInput_solution_iff src tgt s t _).mp
@@ -159,6 +177,7 @@ theorem solveSparseRational_sound (hM : M.Exact) {P : StepFamily V E k}
       index (augmentedArcList arcs) (mem_augmentedArcList complete) hs
   · contradiction
 
+set_option maxHeartbeats 450000 in
 theorem solveSparseRational_correct (hM : M.Exact) :
     (solveSparseRational M B src tgt s t index arcs complete).isSome = true ↔ (B.input src tgt s t).HasSolution := by
   constructor
@@ -170,7 +189,7 @@ theorem solveSparseRational_correct (hM : M.Exact) :
     let G := binaryModel B src tgt s t index arcs complete b rfl
     let input := binaryTableInput B src tgt s t index arcs complete b rfl
     let T := cappedComparisons b.data.table index source sink
-    letI : NeZero (pairCount k) := ⟨by have := two_le_pairCount k; omega⟩
+    let : NeZero (pairCount k) := ⟨by have := two_le_pairCount k; omega⟩
     have hNorm : G.HasSolution := by
       unfold G
       rw [binaryModel_eq]
@@ -184,15 +203,11 @@ theorem solveSparseRational_correct (hM : M.Exact) :
       unfold G
       rw [binaryModel_eq]
       exact prepareBinary_represents B src tgt s t index arcs complete
-    have hT : T.Correct (capped G) := cappedComparisons_correct repr
-    change (if b.data.reachable then
-      (EncodedTable.recoverRoot M (selectedLevel M (pairCount k)) input index T
-        (Sparse.solverWidth (pairCount k)) (Sparse.solverCrossings (pairCount k)) G.s G.t).map
-        (ArcScan.recoverWithTable index b.labels)
-      else none).isSome = true
-    rw [if_pos hr, Option.isSome_map]
-    exact (EncodedTable.recoverRoot_correct M hM _ input index T hT _ _
+    have hT : T.Correct (capped G) := cappedComparisons_correct (G := G) repr
+    have hResult := (EncodedTable.recoverRoot_correct M hM _ input index T hT _ _
       (solverWidth_bounds (pairCount k)).1 (solverCrossings_bounds (pairCount k)).1).mpr hNorm
+    unfold solveSparseRational
+    simpa only [hr, ↓reduceIte, Option.isSome_map] using hResult
 
 end Rational
 

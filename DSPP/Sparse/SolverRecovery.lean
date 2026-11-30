@@ -35,7 +35,7 @@ theorem traceJoin_eq (M : CountingMachine) (hM : M.Exact) (level : Option ℕ)
   let chosenLevel := joinLevel level children.card
   let pool := CrossingPattern.enumerate ds cs (joinLimit children.card width sparseLimit)
   let C : EndpointCounter := fun Q => if children.card ≤ 2 then EndpointCounter.direct Q else EndpointCounter.direct Q
-  have hC : C = EndpointCounter.direct := by
+  have hC : @C = @EndpointCounter.direct := by
     funext a b c Q
     simp [C]
   let pEncoded := fun p => patternTest M chosenLevel input index trie ds cs width p
@@ -59,7 +59,10 @@ theorem traceJoin_eq (M : CountingMachine) (hM : M.Exact) (level : Option ℕ)
   | none => rfl
   | some p =>
     have hm := List.mem_of_find?_eq_some he
-    have hc : p.check ds cs width = true := (Bool.and_eq_true.mp (List.find?_some he)).1
+    have hTest := List.find?_some he
+    change (p.check ds cs width && _) = true at hTest
+    rw [Bool.and_eq_true] at hTest
+    have hc := hTest.1
     simp only
     rw [EncodedFactors.recoverAssignment_eq _ _
       (patternCounter_exact M hM chosenLevel input index trie p ds (listedChildren_nodup input children) hm hc),
@@ -119,8 +122,10 @@ theorem recoverEntry_eq (M : CountingMachine) (hM : M.Exact) (level : Option ℕ
       tryJoin_eq M hM level input index trie rows hr ds cs width sparseLimit
     have ht (ds : List (Demand V k)) (cs : Finset (Finset V)) :=
       traceJoin_eq M hM level input index trie rows hr ds cs width sparseLimit
+    dsimp only [trie, rows] at he hj ht
     rw [recoverEntry, Sparse.recoverEntry]
-    simp only [chosenEntry, chosenSplit, he, hj, ht, ih] <;> rfl
+    simp only [chosenEntry, chosenSplit, he, hj, ht, ih]
+    rfl
 
 def recoverRoot (M : CountingMachine) (level : Option ℕ) (input : TableInput G) (index : V ≃ Fin n)
     (T : Comparisons V k) (width sparseLimit : ℕ) (s t : Fin k → V) : Option (Fin k → List V) :=
@@ -141,6 +146,7 @@ theorem recoverRoot_sound (M : CountingMachine) (hM : M.Exact) (level : Option �
     (input : TableInput G) (index : V ≃ Fin n) (T : Comparisons V k) (width sparseLimit : ℕ)
     {R : Fin k → List V} (h : recoverRoot M level input index T width sparseLimit G.s G.t = some R) :
     G.IsSolution R := by
+  let : NeZero k := ⟨by have := G.two_le_k; omega⟩
   rw [recoverRoot_eq M hM] at h
   exact Sparse.recoverRoot_sound _ EndpointCounter.direct_exact input T width sparseLimit h
 
@@ -219,14 +225,14 @@ theorem selectValuesCounted_spec (counter : EncodedFactors n k c x a → ℕ)
       have hOut : selectValuesCounted counter E (j :: js) =
           ((selectValuesCounted counter (E.fix j v) js).1.map (v :: ·),
             first.2 + (selectValuesCounted counter (E.fix j v) js).2) := by
-        unfold selectValuesCounted
+        rw [selectValuesCounted]
         change (match first.1 with | none => (none, first.2) | some v => _) = _
         rw [h]
       have hOld : E.selectValues counter (j :: js) = ((E.fix j v).selectValues counter js).map (v :: ·) := by
-        unfold selectValues
+        rw [selectValues]
         change ((List.finRange a).find? p).bind _ = _
-        rw [hSome]
-        cases (E.fix j v).selectValues counter js <;> rfl
+        rw [hSome, Option.bind_some]
+        exact Option.map_eq_bind.symm
       rw [hOut, hOld]
       exact ⟨congrArg (Option.map (v :: ·)) hRest.1, hB⟩
 

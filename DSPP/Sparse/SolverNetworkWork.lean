@@ -14,7 +14,9 @@ theorem capacity_le (hv : N.Valid P B) {i j : Fin g} (hne : i ≠ j) : N.capacit
 
 private theorem settingLen_of_legal {i : Fin g} {w : List Bool}
     (h : (decide (w.length = N.length i) && N.legal i w) = true) : w.length = N.length i :=
-  of_decide_eq_true (Bool.and_eq_true.mp h).1
+  by
+    rw [Bool.and_eq_true] at h
+    exact of_decide_eq_true h.1
 
 theorem queryPayload_le (hv : N.Valid P B) (q : CountingQuery g) (hq : (N.answer q).isSome = true) :
     EncodedGroupPlan.queryPayload q ≤ 2 * P := by
