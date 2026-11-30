@@ -278,4 +278,30 @@ theorem recoverWithTable_correct [Fintype V] [DecidableEq V] [Fintype E]
 
 end NormalizedRecovery
 
+section ExplicitComparison
+
+variable {A W : Type*} [LinearOrder W] {m : ℕ}
+
+/-- Scan using an explicit exact test for strict improvement. -/
+def insertBy (slot : A → Fin (m * m)) (less : A → A → Bool) (a : Table A m) (e : A) :
+    Table A m :=
+  match get a (slot e) with
+  | none => set a (slot e) e
+  | some d => if less e d then set a (slot e) e else a
+
+def scanBy (slot : A → Fin (m * m)) (less : A → A → Bool) (L : List A) : Table A m :=
+  L.foldl (insertBy slot less) empty
+
+theorem scanBy_eq_scan (slot : A → Fin (m * m)) (less : A → A → Bool) (weight : A → W)
+    (hs : ∀ e d, less e d = true ↔ weight e < weight d) (L : List A) :
+    scanBy slot less L = scan slot weight L := by
+  have h : insertBy slot less = insert slot weight := by
+    funext a e
+    unfold insertBy insert
+    cases get a (slot e) <;> simp [hs]
+  simp [scanBy, scan, h]
+
+end ExplicitComparison
+
+
 end DSPP.Logarithmic.ArcScan
