@@ -27,6 +27,13 @@ private theorem andThen_work (a : Bool × Nat) (b : Unit → Bool × Nat) :
   unfold andThen
   split <;> simp
 
+private theorem andThen_work_left (a : Bool × Nat) (b : Unit → Bool × Nat) :
+    a.2 ≤ (andThen a b).2 := by
+  unfold andThen
+  split
+  · exact Nat.le_add_right _ _
+  · exact le_rfl
+
 private def allWithWork {α : Type*} (field : Nat) (test : α → Bool × Nat) : List α → Bool × Nat
   | [] => (true, field)
   | x :: xs =>
@@ -108,6 +115,12 @@ def cellTestWithWork (D : CellIndex V k) (v : V) : Bool × Nat :=
         andThen upper fun _ =>
           let code := codeWithWork run field c r σ v coordinates
           (decide (signedIndex p ≤ code.1 ∧ code.1 ≤ signedIndex q), code.2 + 6 * field)
+
+theorem cellTestWithWork_setup_le (D : CellIndex V k) (v : V) :
+    (6 * k + 1) * field ≤ (cellTestWithWork run field D v).2 := by
+  unfold cellTestWithWork
+  dsimp only
+  exact ((Nat.le_add_left _ _).trans (Nat.le_add_right _ _)).trans (andThen_work_left ..)
 
 theorem cellTestWithWork_result (T : CellTests V k)
     (h : ∀ q, (run q).1 = q.answer T) (D : CellIndex V k) (v : V) :

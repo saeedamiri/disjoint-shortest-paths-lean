@@ -38,8 +38,12 @@ private def radiusProbe (hi : CutIndex (Fin 2) 32) (want : Bool) (queries : Nat)
 
 #guard radiusProbe none false 2
 #guard radiusProbe (some (1, 0)) true 35
-#guard tests.firstOutside (fun _ => 0) none (Equiv.swap 0 1) 1 == some 0
 #guard tests.firstOutside (fun _ => 0) none (Equiv.swap 0 1) 0 == none
+
+private def selective := { tests with deviationLE := fun _ _ j _ => j != 1 }
+
+#guard selective.firstOutside (fun _ => 0) none (Equiv.refl _) 1 == some 1
+#guard selective.firstOutside (fun _ => 0) none (Equiv.swap 0 1) 1 == some 0
 
 private def unreachable : Distances 2 := Vector.replicate 2 (Vector.replicate 2 none)
 private def reachable : Distances 2 := Vector.replicate 2 (Vector.replicate 2 (some 0))

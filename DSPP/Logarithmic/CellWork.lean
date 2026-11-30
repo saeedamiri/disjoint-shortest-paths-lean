@@ -57,8 +57,7 @@ theorem test_of_agreeing_on_queryPlan {T T' : CellTests V k} (D : CellIndex V k)
       | none => rfl
       | some b => simpa [CellQuery.answer, he] using hu
     rw [hl', hu']
-  rw [CellTests.test_eq]
-  rw [hb]
+  rw [CellTests.test_eq T, CellTests.test_eq T', hb]
   rcases D with ⟨B, _ | ⟨c, ⟨lo, hi⟩, r, σ, p, q⟩⟩
   · rfl
   · simp only [Option.elim_some]
