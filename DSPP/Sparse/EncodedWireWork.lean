@@ -4,6 +4,8 @@ namespace DSPP.Sparse.EncodedGroupPlan
 
 variable {n k c x a g : ℕ}
 
+attribute [local gcongr] Nat.add_le_add Nat.mul_le_mul Nat.pow_le_pow_left
+
 /-- Dimensions of the prepared arrays and ordinary lists touched by a query.
 The number of stored positive rows is independent of these bounds. -/
 structure Fits (E : EncodedFactors n k c x a) (P : EncodedGroupPlan c x g) (b : ℕ) : Prop where
@@ -66,12 +68,11 @@ theorem queryAnswer_work {E : EncodedFactors n k c x a} {P : EncodedGroupPlan c 
   | weight i w =>
     have hw := nodeWork_mono (h.scope i) (Nat.le_refl w.length)
     simp only [queryAnswer, queryPayload, queryUnitBound]
-    cases hd : (P.nodeAnswer width a i w).join with
-    | none => rw [hd]; omega
+    cases (P.nodeAnswer width a i w).join with
+    | none => dsimp only; omega
     | some vs =>
       have hChildren := (childrenAnswer_work h i vs (P.members.get i)).trans
         (Nat.add_le_add_left (Nat.mul_le_mul_right _ (h.members i)) 1)
-      rw [hd]
       dsimp only
       omega
   | interaction i j w v =>
@@ -79,11 +80,11 @@ theorem queryAnswer_work {E : EncodedFactors n k c x a} {P : EncodedGroupPlan c 
     have hv := nodeWork_mono (h.scope j) (Nat.le_add_left v.length w.length)
     simp only [queryAnswer, queryPayload, queryUnitBound]
     by_cases hij : i = j
-    · simp only [hij, if_true] at *
+    · simp only [ite_eq_left hij]
       omega
-    · simp only [hij, if_false]
-      cases hd : (P.nodeAnswer width a i w).join <;> cases he : (P.nodeAnswer width a j v).join
-      all_goals simp only [hd, he]
+    · simp only [ite_eq_right hij]
+      cases (P.nodeAnswer width a i w).join <;> cases (P.nodeAnswer width a j v).join
+      all_goals dsimp only
       all_goals try omega
       rename_i vs us
       have hl := (P.extractLabel_length width i j vs).trans (Nat.mul_le_mul_right width (h.shared i j))
@@ -96,12 +97,11 @@ theorem queryAnswer_work {E : EncodedFactors n k c x a} {P : EncodedGroupPlan c 
     simp only [queryAnswer, queryPayload, queryUnitBound]
     split
     · omega
-    · cases hd : (P.nodeAnswer width a i w).join with
-      | none => rw [hd]; omega
+    · cases (P.nodeAnswer width a i w).join with
+      | none => dsimp only; omega
       | some vs =>
         have hl := (P.extractLabel_length width i j vs).trans (Nat.mul_le_mul_right width (h.shared i j))
         have hwl := separatorWork_mono (width := width) (h.scope i) (h.shared i j)
-        rw [hd]
         dsimp only
         omega
 
@@ -118,8 +118,18 @@ def wireIndices : CountingQuery.Wire → ℕ
 theorem decode_payload {wire : CountingQuery.Wire} {q : CountingQuery g} (h : CountingQuery.decode wire = some q) :
     queryPayload q = wirePayload wire := by
   rcases wire with ⟨i, w⟩ | (⟨i, w⟩ | (⟨⟨i, j⟩, w, v⟩ | ⟨⟨i, j⟩, w, v⟩))
-  all_goals unfold CountingQuery.decode at h
-  all_goals split at h <;> (first | contradiction | cases h; rfl)
+  · by_cases hi : i < g <;> simp [CountingQuery.decode, hi] at h
+    subst q
+    rfl
+  · by_cases hi : i < g <;> simp [CountingQuery.decode, hi] at h
+    subst q
+    rfl
+  · by_cases hij : i < g ∧ j < g <;> simp [CountingQuery.decode, hij] at h
+    subst q
+    rfl
+  · by_cases hij : i < g ∧ j < g <;> simp [CountingQuery.decode, hij] at h
+    subst q
+    rfl
 
 def headerWork (groups : ℕ) (wire : CountingQuery.Wire) : ℕ :=
   5 + wirePayload wire + 2 * indexBits groups + wireIndices wire

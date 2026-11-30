@@ -96,6 +96,7 @@ theorem queryAnswer_value (E : EncodedFactors n k c x a) (P : EncodedGroupPlan c
       by_cases hv : v.length = (P.scope.get j).length * width <;>
       cases hd : P.decode (a := a) width i w <;> cases he : P.decode (a := a) width j v <;>
       simp [queryAnswer, nodeAnswer, legal, extractLabel, label, hij, hw, hv, hd, he]
+      rfl
   | factor i j w θ =>
     change (P.queryAnswer E width (.factor i j w θ)).1 =
       (if i ≠ j ∧ P.legal width a i w ∧ θ.length = ((P.shared.get i).get j).length * width then
@@ -106,5 +107,6 @@ theorem queryAnswer_value (E : EncodedFactors n k c x a) (P : EncodedGroupPlan c
       by_cases hw : w.length = (P.scope.get i).length * width <;>
       cases hd : P.decode (a := a) width i w <;>
       simp [queryAnswer, nodeAnswer, legal, extractLabel, label, hij, hθ, hw, hd]
+      rfl
 
 end DSPP.Sparse.EncodedGroupPlan
