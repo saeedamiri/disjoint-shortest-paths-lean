@@ -30,7 +30,6 @@ end CountingMachineInput
 
 structure CountingMachineResult where
   value : ℤ
-  queries : List CountingQuery.Wire
   operations : ℕ
   stateSize : ℕ
   bitSteps : ℕ
@@ -79,7 +78,7 @@ structure Counted (M : CountingMachine) (e : ℕ → ℝ) (R : ℝ) (C₀ C₁ d
   work : ∀ (j P B queryBound encodingBits : ℕ) (N : CountingNetwork (M.groups j))
       (query : CountingQuery.Wire → Option ℤ × ℕ),
     N.Valid P B → (∀ w, (query w).1 = N.wireAnswer w) → 1 ≤ queryBound →
-    (∀ w ∈ (M.run (.ofNetwork j P B N) query).queries, (query w).2 ≤ queryBound) →
+    (∀ w, (N.wireAnswer w).isSome = true → (query w).2 ≤ queryBound) →
     let K := M.level j
     let g := M.groups j
     let lam := labelBits K g P N.totalCapacity
