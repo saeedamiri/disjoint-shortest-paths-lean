@@ -297,3 +297,31 @@ sufficient. The main theorem (`DSPP.thm_main`) and the table (`Instance.Tab`) fo
 
 - cor:edgedisjoint for pairs with `s_i = t_i`. The paper's statement assumes `s_i ≠ t_i` for
   every `i`, and so does Lean. Terminals of different pairs may coincide in both (item 25).
+
+## Logarithmic-exponent continuation
+
+The normalized interface uses dense indexed arc weights. The directed
+multigraph implementation augments each pair with private terminals and adds
+isolated dummy pairs to reach two pairs when needed. It rejects shared
+terminals and unreachable pairs, selects a minimum-weight label at each
+ordered vertex pair, and removes loops. Recovery uses retained labels and
+erases the private steps. A shared endpoint within a single pair requires the
+singleton path. Zero pairs return the empty solution.
+
+The cell family uses observed threshold values or explicit absent bounds.
+The executable generator enumerates these descriptors in a fixed list order
+and deduplicates the masks. The harmonic bound proves that a computable
+logarithmic width suffices everywhere in the witness hierarchy. The evaluator
+uses table rows in cardinality order and searches crossing tuples with a
+parent-demand tag at each crossing. The tag subsequences determine chain
+orders and incidence. Successful entries store their paths for later reads.
+
+The unit-cost arithmetic model uses an exact order-comparison primitive on the
+reals. Binary rationals instead use scaled natural weights and signed integer
+coordinates. The work theorems count the nested enumeration, sweep, split,
+row-probe and preprocessing slots independently of the magnitudes of the arc
+weights. A mask contains at most the vertices of the graph. Row probes compare
+one mask and one bounded demand set. Chain incidence uses tuples of length at
+most twice the width, and stored witnesses have at most one record per used
+vertex. These operations add polynomial factors in the record sizes. The precision theorems apply to the actual binary data and
+intermediate relaxation candidates. These bounds apply to the algorithmic cost model.

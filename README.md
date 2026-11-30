@@ -35,6 +35,31 @@ theorem is named after its label in the paper, which its docstring also gives.
 `DEVIATIONS.md` records where a Lean statement differs in form from the paper, and what is
 not formalized (only a machine model for the preprocessing).
 
+## Logarithmic exponent
+
+The endpoint table for Theorem 6.1 of the logarithmic-exponent continuation is
+in `DSPP/Logarithmic`. It retains a minimum-length arc per ordered pair for preprocessing,
+generates cells from input comparisons, and materializes path witnesses in the
+table.
+
+- `DSPP.Logarithmic.ExactReal.normalizedRealDSPP` certifies the indexed normalized
+  solver in the exact-real arithmetic model. It obtains the DAG and centered
+  coordinates by bounded relaxation on the input weights.
+- `DSPP.Logarithmic.ExactReal.realDSPP` applies to positive real lengths with
+  an exact scalar comparison primitive. It covers directed multigraphs and
+  returns original arc labels.
+- `DSPP.Logarithmic.Preprocess.IndexedBinaryInput.indexedRationalDSPP` certifies
+  the executable solver on explicit binary rationals. Its witness is a vector
+  of lists of original arc labels and vertices. The precision lemmas
+  `prepareBinary_round_bits`, `rational_candidate_size`,
+  `rational_deviation_size` and `centeredPrecision_le` cover arithmetic and
+  coordinate comparisons in the binary implementation.
+
+The work bounds count arithmetic and comparison visits and table loop slots.
+The exponent is a constant times `k * log2 (k + 1)`. The coefficients depend
+only on the pair count. The preprocessing terms are polynomial.
+
+
 ## Building
 
 Requires `elan`. Then run:

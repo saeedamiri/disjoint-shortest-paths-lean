@@ -26,3 +26,5 @@ import DSPP.EdgeDisjointCor
 import DSPP.ParallelArcs
 import DSPP.Extraction
 import DSPP.Waypoints
+import DSPP.Logarithmic.ExactRealWork
+import DSPP.Logarithmic.IndexedSolver
