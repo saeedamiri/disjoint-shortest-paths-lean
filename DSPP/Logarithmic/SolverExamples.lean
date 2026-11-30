@@ -1,4 +1,4 @@
-import DSPP.Logarithmic.IndexedSolver
+import DSPP.Logarithmic.IndexedTrace
 import DSPP.Logarithmic.PreprocessExamples
 import DSPP.Logarithmic.RationalPrecision
 
@@ -53,6 +53,11 @@ private def exitWithArcs {k : ℕ} (sources targets : Vector (Fin 2) k) :
 #guard (exitWithArcs #v[] #v[]).slots == 257
 #guard (exitWithArcs #v[0, 1] #v[1, 1]).solve.isNone
 #guard (exitWithArcs #v[0, 1] #v[1, 1]).slots == 279
+#guard (exitWithArcs #v[] #v[]).trace.1.isSome
+#guard (exitWithArcs #v[] #v[]).trace.2 == 257
+#guard (exitWithArcs #v[0, 1] #v[1, 1]).trace.1.isNone
+#guard (exitWithArcs #v[0, 1] #v[1, 1]).trace.2 == 279
+#guard unreachable.trace.1.isNone
 
 private def singleton : IndexedBinaryInput 1 0 1 where
   tails := #v[]
@@ -76,6 +81,13 @@ private def singletonTable :=
 example : (singletonTable.rank (DirectedInput.sink (DirectedInput.originalPair (0 : Fin 1)))).size ≤
     singleton.weights.numeratorBits + singleton.weights.denominatorBits + (45 : ℕ).size :=
   binarySortKey_size _ _ _ _ _ _ _ List.mem_finRange _
+
+private def centerVertex : DirectedInput.Vertex (Fin 1) 1 := DirectedInput.core 0
+private def centerDemand : Demand (DirectedInput.Vertex (Fin 1) 1) (DirectedInput.pairCount 1) :=
+  (DirectedInput.originalPair 0, centerVertex, centerVertex)
+
+#guard ((entryTrace singletonTable 1 [{centerVertex}] [] {centerVertex} [centerDemand]).1.map
+  (fun p => p centerDemand)) == some [centerVertex]
 
 private def lineTests : CellTests (Fin 2) 1 where
   coordinateLE _ u v := decide (u ≤ v)
