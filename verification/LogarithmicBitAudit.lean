@@ -95,12 +95,22 @@ private def dummy : IndexedBinaryInput 0 0 0 where
 
 private abbrev DV := Vertex (Fin 0) 0
 private def dummyTable := dummy.preparedTableForInput dummy.preparedForInput rfl
-private def dummyCells : List (Finset DV) :=
-  [{source 0}, {sink 0}, {source 1}, {sink 1}, {source 0, sink 0}, {source 1, sink 1}, Finset.univ]
+private def j₀ : Fin (pairCount 0) := ⟨0, by decide⟩
+private def ss (i : Fin (pairCount 0)) : DV := source i
+private def tt (i : Fin (pairCount 0)) : DV := sink i
+private def left : Finset DV := {ss j₀}
+private def right : Finset DV := {tt j₀}
+private def both : Finset DV := {ss j₀, tt j₀}
+private def forward : Demand DV (pairCount 0) := (j₀, ss j₀, tt j₀)
+private def backward : Demand DV (pairCount 0) := (j₀, tt j₀, ss j₀)
+private def dummyRows : List (TableRow DV (pairCount 0)) :=
+  [⟨left, {(j₀, ss j₀, ss j₀)}, fun _ => [ss j₀]⟩,
+   ⟨right, {(j₀, tt j₀, tt j₀)}, fun _ => [tt j₀]⟩]
 
-private def tableProbe := tableWithBitWork dummyTable 2 7 dummyCells source sink
+private def splitProbe := countedRecordSplits dummyTable 1 [left, right, both] dummyRows both [forward]
+private def tableProbe := tableWithBitWork dummyTable 1 7 [Finset.univ] ss tt
 
-#guard tableProbe.1.map (fun p => (p 0, p 1)) ==
-  some ([source 0, sink 0], [source 1, sink 1])
-#guard (tableWithBitWork dummyTable 2 7 dummyCells source (fun _ => sink 0)).1.isNone
-#eval tableProbe.2
+#guard splitProbe.1.map (fun p => p forward) == some [ss j₀, tt j₀]
+#guard (countedRecordSplits dummyTable 1 [left, right, both] dummyRows both [backward]).1.isNone
+#guard tableProbe.1.isNone && tableProbe.2 > 0
+#eval (splitProbe.2, tableProbe.2)

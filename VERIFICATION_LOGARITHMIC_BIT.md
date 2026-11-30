@@ -43,7 +43,7 @@ python C:/Users/Saeed/agent-skills/cycle-router/heavy_slot.py run --need-gb 5 --
 ```
 
 The audit imports the root and probes dispatch, a rational shortest path
-with parallel tied labels, and a width-2 split table. It also checks the
+with parallel tied labels, and width-1 table and split traces. It also checks the
 generated indexed solver C and the audited theorem axiom dependencies.
 
 Handoff: verify
