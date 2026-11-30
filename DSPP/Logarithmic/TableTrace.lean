@@ -1,4 +1,4 @@
-import DSPP.Logarithmic.TableWork
+import DSPP.Logarithmic.EnumerationTrace
 
 namespace DSPP.Logarithmic
 
@@ -13,20 +13,25 @@ def trace (scan : List V) (states : List (History p V)) : List (History p V) × 
   match scan with
   | [] => (states, states.length * p)
   | v :: vs =>
-    let rest := trace vs (step E a b v states)
-    (rest.1, 1 + states.length * (p + 1) + dedupProbes key (states.flatMap (moves E a b v)) + rest.2)
+    let batch := states.flatMap (moves E a b v)
+    let kept := dedupTrace key batch
+    let rest := trace vs kept.1
+    (rest.1, 1 + states.length * (p + 1) + kept.2 + rest.2)
 
 theorem trace_result (scan : List V) (states : List (History p V)) :
     (trace E a b scan states).1 = sweepFrom E a b scan states := by
   induction scan generalizing states with
   | nil => rfl
-  | cons v vs ih => exact ih _
+  | cons v vs ih =>
+    simpa only [trace, sweepFrom, step, dedupTrace_result] using ih (step E a b v states)
 
 theorem trace_visits (scan : List V) (states : List (History p V)) :
-    (trace E a b scan states).2 = iterationsFrom E a b scan states := by
+    (trace E a b scan states).2 ≤ iterationsFrom E a b scan states := by
   induction scan generalizing states with
-  | nil => rfl
-  | cons v vs ih => simp only [trace, iterationsFrom, ih]
+  | nil => exact le_rfl
+  | cons v vs ih =>
+    simp only [trace, iterationsFrom, dedupTrace_result, step]
+    exact Nat.add_le_add (Nat.add_le_add_left (dedupTrace_visits _ _) _) (ih _)
 
 end Sweep
 
@@ -70,8 +75,9 @@ theorem leafTrace_visits [NeZero k] (input : TableInput G) (U : Finset V) {W : N
   | cons d ds =>
     simp only [leafTrace]
     split
-    · rw [Sweep.trace_visits]
-      exact Nat.add_le_add_left (leaf_scan_iterations input hds U d.2.1 _ _ _) _
+    · apply Nat.add_le_add_left
+      exact (Sweep.trace_visits _ _ _ _ _).trans
+        (leaf_scan_iterations input hds U d.2.1 _ _ _)
     · exact Nat.zero_le _
 
 end TableInput
@@ -135,26 +141,46 @@ private theorem filterTrace_visits {α β : Type*} (run : α → Option β × Na
     simpa only [filterTrace, List.map_cons, List.sum_cons] using
       Nat.add_le_add (h x (by simp)) (ih fun x hx => h x (by simp [hx]))
 
+private def demandTrace (input : TableInput G) (W : Nat) (U : Finset V) :
+    List (List (Demand V k)) × Nat :=
+  let raw := tuplesWithWork input.alphabet W
+  let candidates := raw.1.filter fun ds =>
+    decide ds.Nodup && ds.all fun d => decide (d.2.1 ∈ U ∧ d.2.2 ∈ U)
+  let kept := dedupTrace List.toFinset candidates
+  (kept.1, raw.2.2 + raw.2.1 + kept.2)
+
+private theorem demandTrace_result (input : TableInput G) (W : Nat) (U : Finset V) :
+    (demandTrace input W U).1 = demandLists input W U := by
+  simp only [demandTrace, tuplesWithWork_eq, dedupTrace_result, demandLists]
+
+private theorem demandTrace_visits (input : TableInput G) (W : Nat) (U : Finset V) :
+    (demandTrace input W U).2 ≤ tupleRecords input.alphabet W +
+      (boundedTuples input.alphabet W).length + (boundedTuples input.alphabet W).length ^ 2 := by
+  simp only [demandTrace, tuplesWithWork_eq]
+  apply Nat.add_le_add_left
+  exact (dedupTrace_visits _ _).trans
+    ((dedupProbes_le _ _).trans (Nat.pow_le_pow_left (List.length_filter_le _ _) 2))
+
 def cellTrace (input : TableInput G) (W : Nat) (cells : List (Finset V))
     (rows : List (TableRow V k)) (U : Finset V) : List (TableRow V k) × Nat :=
-  let raw := boundedTuples input.alphabet W
+  let demands := demandTrace input W U
   let entries := filterTrace (fun ds =>
     let entry := entryTrace input W cells rows U ds
-    (entry.1.map fun R => ⟨U, ds.toFinset, storePaths ds R⟩, entry.2)) (demandLists input W U)
-  (entries.1, tupleRecords input.alphabet W + raw.length + raw.length ^ 2 + entries.2)
+    (entry.1.map fun R => ⟨U, ds.toFinset, storePaths ds R⟩, entry.2)) demands.1
+  (entries.1, demands.2 + entries.2)
 
 theorem cellTrace_result (input : TableInput G) (W : Nat) (cells : List (Finset V))
     (rows : List (TableRow V k)) (U : Finset V) :
     (cellTrace input W cells rows U).1 = evaluateCell input W cells (readRows rows) U := by
-  simp only [cellTrace, filterTrace_result, entryTrace_result, evaluateCell]
+  simp only [cellTrace, demandTrace_result, filterTrace_result, entryTrace_result, evaluateCell]
 
 theorem cellTrace_visits [NeZero k] (input : TableInput G) (W : Nat) (cells : List (Finset V))
     (rows : List (TableRow V k)) (U : Finset V)
     (hr : rows.length ≤ cells.length * endpointBudget k (Fintype.card V) W) :
     (cellTrace input W cells rows U).2 ≤ cellSlots input W cells U := by
   unfold cellTrace cellSlots
-  dsimp only
-  apply Nat.add_le_add_left
+  simp only [demandTrace_result]
+  apply Nat.add_le_add (demandTrace_visits input W U)
   apply filterTrace_visits
   intro ds hm
   exact entryTrace_visits input W cells rows U (demandLists_spec input hm).2.1 hr
