@@ -42,6 +42,7 @@ theorem length_taggedAlphabet (input : TableInput G) (ds : List (Demand V k)) :
 def assignedArcs (code : List (ArcDemand V k)) (d : Demand V k) : List (V × V) :=
   code.filterMap fun e => if e.2 = d then some e.1 else none
 
+omit [Fintype V] in
 theorem mem_assignedArcs {code : List (ArcDemand V k)} {d : Demand V k} {e : V × V} :
     e ∈ assignedArcs code d ↔ (e, d) ∈ code := by
   simp only [assignedArcs, List.mem_filterMap]
@@ -192,4 +193,3 @@ theorem trySplit_complete (input : TableInput G) (lookup : TableLookup V k)
   simp [trySplit, hpart, hvalid, hRA, hRB]
 
 end DSPP.Logarithmic
-

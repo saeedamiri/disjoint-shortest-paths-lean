@@ -22,7 +22,7 @@ def pathsByDemand (ds : List (Demand V k)) (P : Sweep.History ds.length V) :
     Demand V k → List V :=
   fun d => if h : ds.idxOf d < ds.length then P ⟨ds.idxOf d, h⟩ else []
 
-omit [NeZero k] in
+omit [NeZero k] [Fintype V] in
 theorem pathsByDemand_of_mem {ds : List (Demand V k)} {P : Sweep.History ds.length V}
     {d : Demand V k} (hd : d ∈ ds) :
     pathsByDemand ds P d = P ⟨ds.idxOf d, List.idxOf_lt_length_iff.mpr hd⟩ := by
@@ -41,6 +41,7 @@ def leaf (input : TableInput G) (U : Finset V) :
         (input.classScan U d.2.1)).map (pathsByDemand demands)
     else none
 
+omit [NeZero k] in
 theorem leaf_sound (input : TableInput G) {U : Finset V} {ds : List (Demand V k)}
     {R : Demand V k → List V} (h : input.leaf U ds = some R) :
     G.SemBy U ds.toFinset R := by
@@ -82,6 +83,7 @@ theorem leaf_sound (input : TableInput G) {U : Finset V} {ds : List (Demand V k)
       exact hs.2 _ _ (fun hh => hn ((hidx he).symm.trans ((congrArg atIndex hh).trans (hidx he'))))
         w hw hw'
 
+omit [NeZero k] in
 private theorem path_class {U : Finset V} {δ : Demand V k} {R : List V}
     (hR : G.IsDemandPath U δ R) {c : V}
     (hc : G.SameClass c δ.2.1) (hc' : G.SameClass c δ.2.2) :
@@ -144,8 +146,8 @@ theorem leaf_complete (input : TableInput G) {U : Finset V} {ds : List (Demand V
       have hsubset : P i ⊆ input.classScan U d.2.1 := fun v hv =>
         (input.mem_classScan U d.2.1 v).2 ⟨hm v hv, hs v hv⟩
       let r := fun u v => input.rank u < input.rank v
-      haveI : Std.Antisymm r := ⟨fun _ _ h1 h2 => (lt_asymm h1 h2).elim⟩
-      haveI : Trans r r r := ⟨fun h1 h2 => lt_trans h1 h2⟩
+      have : Std.Antisymm r := ⟨fun _ _ h1 h2 => (lt_asymm h1 h2).elim⟩
+      have : Trans r r r := ⟨fun h1 h2 => lt_trans h1 h2⟩
       have hchain := chain_strengthen (G.SameClass d.2.1) (G.inD (atIndex i).1) _ he hs
       apply List.sublist_of_subperm_of_pairwise (List.subperm_of_subset hn hsubset)
         (List.isChain_iff_pairwise.mp (hchain.imp fun u v h =>
@@ -159,4 +161,3 @@ theorem leaf_complete (input : TableInput G) {U : Finset V} {ds : List (Demand V
 end TableInput
 
 end DSPP.Logarithmic
-

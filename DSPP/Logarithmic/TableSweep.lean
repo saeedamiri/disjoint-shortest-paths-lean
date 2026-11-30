@@ -306,4 +306,3 @@ theorem solve_complete {scan : List V} {P : History p V}
 end Sweep
 
 end DSPP.Logarithmic
-

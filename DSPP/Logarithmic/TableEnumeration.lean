@@ -194,4 +194,3 @@ theorem BoundedWitnessTree.width {P : Fin k → List V} {F : List (Finset V)}
 
 
 end DSPP.Logarithmic
-
