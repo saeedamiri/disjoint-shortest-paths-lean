@@ -180,4 +180,3 @@ theorem cellMarks_univ_le [Fintype V] (R : Fin k → List V) :
 end
 
 end DSPP.Logarithmic
-
