@@ -14,6 +14,7 @@ def mask (index : V ≃ Fin n) (A : Finset V) : Vector Bool n :=
 def demand (index : V ≃ Fin n) (d : Demand V k) : EncodedDemand n k :=
   (d.1, index d.2.1, index d.2.2)
 
+omit [DecidableEq V] in
 theorem demand_injective (index : V ≃ Fin n) :
     Function.Injective (demand (k := k) index) := by
   intro ⟨i, u, v⟩ ⟨j, x, y⟩ h
@@ -49,7 +50,10 @@ theorem key_injective (index : V ≃ Fin n) (A B : Finset V) (ds es : List (Dema
     congr 1
     apply (map_eq_iff _ _ _).mpr
     intro d _
-    simp only [decide_eq_decide, List.mem_map, ← List.mem_toFinset, h]
+    simp only [decide_eq_decide, List.mem_map]
+    have hmem (t : Demand V k) : t ∈ ds ↔ t ∈ es := by
+      rw [← List.mem_toFinset, h, List.mem_toFinset]
+    exact exists_congr fun t => and_congr (hmem t) Iff.rfl
 
 /-- A row is keyed by its vertex mask and demand set. Multiplicity and ordering
 are checked separately by the child factor before it reads the row. -/

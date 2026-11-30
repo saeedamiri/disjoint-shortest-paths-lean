@@ -10,14 +10,14 @@
   The trie proves that one lookup visits at most the key length plus one nodes
   regardless of the number of positive rows. The word proofs cover zero-width
   slots, exact consumption and rejection of values outside the alphabet.
+- `EncodedTableRows` builds with the same flags and the focused 90-second
+  runner. Row word equality is equivalent to equality of masks and demand
+  sets, and insertion preserves the represented set of positive keys.
 
 ## Open
 
-- `EncodedTableRows`, `EncodedTableFactors` and `EncodedGroupQueries` are
-  source checkpoints pending elaboration. The exclusive check timed out at
-  40 seconds on `EncodedTableRows`. Its dependency was subsequently narrowed
-  from `TableFactors` to `Demands` and its insertion proof now uses explicit
-  rewrites. The run did not reach the later modules.
+- `EncodedTableFactors` and `EncodedGroupQueries` are source checkpoints
+  pending elaboration.
 - `6c95590` checkpoints the source proofs for the network cardinality,
   separator capacity from endpoint incidence, and conditioned witness replay.
   `EncodedLocalWork`, `EncodedWireQueries` and `EncodedWireWork` contain the
