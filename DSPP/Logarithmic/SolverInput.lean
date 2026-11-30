@@ -14,7 +14,8 @@ variable (index : Vertex V k ≃ Fin n) (arcs : List E) (complete : ∀ e, e ∈
 
 /-- Check the endpoints without constructing a real-valued graph at runtime. -/
 def conflictingTerminals (s t : Fin k → V) : Bool :=
-  (List.finRange k).any fun i => (List.finRange k).any fun j =>
+  let pairs := List.finRange k
+  pairs.any fun i => pairs.any fun j =>
     decide (i ≠ j) && (decide (s i = s j) || decide (s i = t j) ||
       decide (t i = s j) || decide (t i = t j))
 

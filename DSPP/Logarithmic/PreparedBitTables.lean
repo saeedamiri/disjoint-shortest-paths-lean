@@ -225,18 +225,19 @@ theorem preparedAll_work {α : Type*} (p : α → PreparedBitRun Bool) (access :
 
 def preparedReachability (access : Nat) (table : Distances n) (s t : Fin k → Fin n) :
     PreparedBitRun Bool :=
-  preparedAll (fun i => ((getDistance table (s i) (t i)).isSome, 8 * access))
+  let check := preparedAll (fun i => ((getDistance table (s i) (t i)).isSome, 8 * access))
     access (List.finRange k)
+  (check.1, check.2 + (6 * k + 1) * access)
 
 theorem preparedReachability_result (access : Nat) (table : Distances n) (s t : Fin k → Fin n) :
     (preparedReachability access table s t).1 = terminalReachable table s t := by
   simp [preparedReachability, preparedAll_result, terminalReachable]
 
 theorem preparedReachability_work (access : Nat) (table : Distances n) (s t : Fin k → Fin n) :
-    (preparedReachability access table s t).2 ≤ k * (11 * access) + access := by
-  simpa only [preparedReachability, List.length_finRange, show 8 * access + 3 * access =
-    11 * access by omega] using
-    preparedAll_work (fun i => ((getDistance table (s i) (t i)).isSome, 8 * access))
-      access (List.finRange k) (8 * access) (fun _ => le_rfl)
+    (preparedReachability access table s t).2 ≤ k * (17 * access) + 2 * access := by
+  have h := preparedAll_work (fun i => ((getDistance table (s i) (t i)).isSome, 8 * access))
+    access (List.finRange k) (8 * access) (fun _ => le_rfl)
+  rw [List.length_finRange] at h
+  exact (Nat.add_le_add_right h _).trans_eq (by ring)
 
 end DSPP.Logarithmic.Preprocess

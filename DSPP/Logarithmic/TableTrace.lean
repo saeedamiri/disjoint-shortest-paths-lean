@@ -40,7 +40,7 @@ namespace TableInput
 variable {V : Type*} [Fintype V] [DecidableEq V] {k : Nat} {G : Instance V k}
 
 /-- The class test and ordered scan are those used by `leaf`. Replays include
-the final test on the retained histories. -/
+the class check on rejection and the final test on the retained histories. -/
 def leafTrace (input : TableInput G) (U : Finset V) :
     List (Demand V k) → Option (TableWitness V k) × Nat
   | [] => (some (fun _ => []), 0)
@@ -54,7 +54,7 @@ def leafTrace (input : TableInput G) (U : Finset V) :
       let finished := (sweep.1.find? (Sweep.finished (fun j => (atIndex j).2.2))).map
         (fun h j => (h j).reverse)
       (finished.map (pathsByDemand demands), Fintype.card V + sweep.2)
-    else (none, 0)
+    else (none, 1)
 
 theorem leafTrace_result (input : TableInput G) (U : Finset V) (ds : List (Demand V k)) :
     (input.leafTrace U ds).1 = input.leaf U ds := by
@@ -78,7 +78,8 @@ theorem leafTrace_visits [NeZero k] (input : TableInput G) (U : Finset V) {W : N
     · apply Nat.add_le_add_left
       exact (Sweep.trace_visits _ _ _ _ _).trans
         (leaf_scan_iterations input hds U d.2.1 _ _ _)
-    · exact Nat.zero_le _
+    · have hV : 1 ≤ Fintype.card V := Fintype.card_pos_iff.mpr ⟨d.2.1⟩
+      exact hV.trans (Nat.le_add_right _ _)
 
 end TableInput
 

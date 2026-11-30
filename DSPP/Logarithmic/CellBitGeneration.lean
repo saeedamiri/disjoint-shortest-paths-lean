@@ -27,26 +27,29 @@ private theorem andThen_work (a : Bool × Nat) (b : Unit → Bool × Nat) :
   unfold andThen
   split <;> simp
 
-private def allWithWork {α : Type*} (test : α → Bool × Nat) : List α → Bool × Nat
-  | [] => (true, 0)
-  | x :: xs => andThen (test x) (fun _ => allWithWork test xs)
+private def allWithWork {α : Type*} (field : Nat) (test : α → Bool × Nat) : List α → Bool × Nat
+  | [] => (true, field)
+  | x :: xs =>
+    let step := test x
+    andThen (step.1, step.2 + 3 * field) (fun _ => allWithWork field test xs)
 
-private theorem allWithWork_result {α : Type*} (test : α → Bool × Nat) (xs : List α) :
-    (allWithWork test xs).1 = xs.all (fun a => (test a).1) := by
+private theorem allWithWork_result {α : Type*} (field : Nat) (test : α → Bool × Nat) (xs : List α) :
+    (allWithWork field test xs).1 = xs.all (fun a => (test a).1) := by
   induction xs with
   | nil => rfl
   | cons a xs ih => simp only [allWithWork, andThen_result, List.all_cons, ih]
 
-private theorem allWithWork_work {α : Type*} (test : α → Bool × Nat) (xs : List α)
+private theorem allWithWork_work {α : Type*} (field : Nat) (test : α → Bool × Nat) (xs : List α)
     (bound : Nat) (h : ∀ a ∈ xs, (test a).2 ≤ bound) :
-    (allWithWork test xs).2 ≤ xs.length * bound := by
+    (allWithWork field test xs).2 ≤ xs.length * (bound + 3 * field) + field := by
   induction xs with
   | nil => simp [allWithWork]
   | cons a xs ih =>
     refine (andThen_work ..).trans ?_
-    rw [List.length_cons, Nat.succ_mul]
-    exact (Nat.add_le_add (h a (by simp)) (ih fun b hb => h b (by simp [hb]))).trans_eq
-      (Nat.add_comm _ _)
+    have ha := h a (by simp)
+    have ht := ih (fun b hb => h b (by simp [hb]))
+    simp only [List.length_cons, Nat.succ_mul]
+    omega
 
 private def optionalQuery (o : Option V) (query : V → CellQuery V k) : Bool × Nat :=
   match o with
@@ -56,55 +59,26 @@ private def optionalQuery (o : Option V) (query : V → CellQuery V k) : Bool ×
 -- REVIEW [P1]: Eager construction of the coordinate range is absent from the
 -- short-circuit charge. `lake env lean --run verification/CellMembershipSetup.lean`
 -- reports 514 bits for a branch that writes at least 2048 bits of range nodes.
-private def boxWithWork (D : BoxIndex V k) (v : V) : Bool × Nat :=
-  allWithWork (fun j => andThen (optionalQuery run field (D.1 j) fun a => .coordinate j a v)
-    (fun _ => optionalQuery run field (D.2 j) fun b => .coordinate j v b)) (List.finRange k)
+private def boxWithWork (D : BoxIndex V k) (v : V) (coordinates : List (Fin k)) : Bool × Nat :=
+  allWithWork field (fun j => andThen (optionalQuery run field (D.1 j) fun a => .coordinate j a v)
+    (fun _ => optionalQuery run field (D.2 j) fun b => .coordinate j v b)) coordinates
 
-private def radiusWithWork (c : Fin k → V) (r : CutIndex V k) (v : V) : Bool × Nat :=
-  allWithWork (fun j =>
+private def radiusWithWork (c : Fin k → V) (r : CutIndex V k) (v : V)
+    (coordinates : List (Fin k)) : Bool × Nat :=
+  allWithWork field (fun j =>
     let step := run (.deviation c v j r)
-    (step.1, field + step.2)) (List.finRange k)
+    (step.1, field + step.2)) coordinates
 
 private def outsideWithWork (c : Fin k → V) (r : CutIndex V k)
-    (σ : Equiv.Perm (Fin k)) (v : V) : Option (Fin k) × Nat :=
-  countedSearch (fun i =>
+    (σ : Equiv.Perm (Fin k)) (v : V) (coordinates : List (Fin k)) : Option (Fin k) × Nat :=
+  let first := countedSearch (fun i =>
     let step := run (.deviation c v (σ.symm i) r)
-    (if step.1 then none else some i, field + step.2)) (List.finRange k)
-
-private theorem findFin_eq (f : Fin k → Bool) :
-    (List.finRange k).findSome? (fun i => if f i then some i else none) = Fin.find? f := by
-  cases h : Fin.find? f with
-  | none =>
-    apply List.findSome?_eq_none_iff.mpr
-    intro i _
-    have hi : f i = false := by
-      by_contra hn
-      have hh : ∃ j, f j := ⟨i, by cases hf : f i <;> simp_all⟩
-      rw [Fin.find?_eq_some_find_of_exists hh] at h
-      contradiction
-    simp [hi]
-  | some i =>
-    have hi : i ∈ Fin.find? f := by simp [h]
-    obtain ⟨hf, hmin⟩ := Fin.mem_find?_iff.mp hi
-    apply List.findSome?_eq_some_iff.mpr
-    refine ⟨(List.finRange k).take i.val, i, (List.finRange k).drop (i.val + 1), ?_, by simp [hf], ?_⟩
-    · have hlt : i.val < (List.finRange k).length := by simp
-      have he := List.take_append_drop i.val (List.finRange k)
-      rw [List.drop_eq_getElem_cons hlt] at he
-      simpa using he.symm
-    · intro j hj
-      have hlt : j < i := by
-        obtain ⟨a, ha, he⟩ := List.mem_iff_getElem.mp hj
-        have ha' : a < i.val := by simpa [List.length_take, i.isLt.le] using ha
-        rw [List.getElem_take, List.getElem_finRange] at he
-        exact he ▸ ha'
-      by_cases hj : f j = true
-      · exact (hmin j hlt hj).elim
-      · simp [hj]
+    (Option.guard (fun _ => !step.1) i, 4 * field + step.2)) coordinates
+  (first.1, first.2 + field)
 
 private def codeWithWork (c : Fin k → V) (r : CutIndex V k)
-    (σ : Equiv.Perm (Fin k)) (v : V) : ℤ × Nat :=
-  let first := outsideWithWork run field c r σ v
+    (σ : Equiv.Perm (Fin k)) (v : V) (coordinates : List (Fin k)) : ℤ × Nat :=
+  let first := outsideWithWork run field c r σ v coordinates
   match first.1 with
   | none => (0, first.2)
   | some i =>
@@ -113,46 +87,52 @@ private def codeWithWork (c : Fin k → V) (r : CutIndex V k)
     let w : ℤ := (k : ℤ) - (i : ℕ)
     (if sign.1 then w else -w, first.2 + sign.2 + 5 * field)
 
-/-- Replay the membership test on the supplied comparisons. The fixed field
-operations account for option tags, coordinate indices and signed-code bounds. -/
+/-- Replay membership using one shared coordinate range. Its setup pays for
+the counter, both list-node fields and control, even on first-coordinate
+rejection. Each reached scan also pays for reading its list and testing tags. -/
 def cellTestWithWork (D : CellIndex V k) (v : V) : Bool × Nat :=
-  let box := boxWithWork run field D.1 v
-  andThen (box.1, box.2 + field) fun _ =>
+  let coordinates := List.finRange k
+  let setup := (6 * k + 1) * field
+  let box := boxWithWork run field D.1 v coordinates
+  andThen (box.1, box.2 + setup + field) fun _ =>
     match D.2 with
     | none => (true, field)
     | some (c, (lo, hi), r, σ, p, q) =>
       let lower := lo.elim (true, field) fun a =>
-        let check := radiusWithWork run field c a v
+        let check := radiusWithWork run field c a v coordinates
         (!check.1, check.2 + field)
       andThen lower fun _ =>
         let upper := hi.elim (true, field) fun a =>
-          let check := radiusWithWork run field c a v
+          let check := radiusWithWork run field c a v coordinates
           (check.1, check.2 + field)
         andThen upper fun _ =>
-          let code := codeWithWork run field c r σ v
+          let code := codeWithWork run field c r σ v coordinates
           (decide (signedIndex p ≤ code.1 ∧ code.1 ≤ signedIndex q), code.2 + 6 * field)
 
 theorem cellTestWithWork_result (T : CellTests V k)
     (h : ∀ q, (run q).1 = q.answer T) (D : CellIndex V k) (v : V) :
     (cellTestWithWork run field D v).1 = T.test D v := by
-  have box : (boxWithWork run field D.1 v).1 = T.inBox D.1 v := by
-    simp only [boxWithWork, allWithWork_result, CellTests.inBox, andThen_result]
+  have box : (boxWithWork run field D.1 v (List.finRange k)).1 = T.inBox D.1 v := by
+    simp only [boxWithWork, allWithWork_result, CellTests.inBox, CellTests.inBoxOn, andThen_result]
     congr 1
     funext j
     cases D.1.1 j <;> cases D.1.2 j <;> simp [optionalQuery, CellQuery.answer, *]
-  have radius (c) (r) : (radiusWithWork run field c r v).1 = T.withinRadius c r v := by
-    simp only [radiusWithWork, allWithWork_result, CellTests.withinRadius, h, CellQuery.answer]
-  have code (c) (r) (σ) : (codeWithWork run field c r σ v).1 = T.signedCode c r σ v := by
-    unfold codeWithWork CellTests.signedCode
+  have radius (c) (r) : (radiusWithWork run field c r v (List.finRange k)).1 =
+      T.withinRadius c r v := by
+    simp only [radiusWithWork, allWithWork_result, CellTests.withinRadius,
+      CellTests.withinRadiusOn, h, CellQuery.answer]
+  have code (c) (r) (σ) : (codeWithWork run field c r σ v (List.finRange k)).1 =
+      T.signedCode c r σ v := by
+    rw [CellTests.signedCode_eq]
+    unfold codeWithWork
     dsimp only
-    have first : (outsideWithWork run field c r σ v).1 = T.firstOutside c r σ v := by
-      simp only [outsideWithWork, countedSearch_result, h, CellQuery.answer, CellTests.firstOutside]
-      convert findFin_eq (fun i => !(T.deviationLE c v (σ.symm i) r)) using 2
-      funext i
-      cases T.deviationLE c v (σ.symm i) r <;> rfl
+    have first : (outsideWithWork run field c r σ v (List.finRange k)).1 =
+        T.firstOutside c r σ v := by
+      simp only [outsideWithWork, countedSearch_result, h, CellQuery.answer,
+        CellTests.firstOutside, CellTests.firstOutsideOn, List.find?_eq_findSome?_guard] <;> rfl
     rw [first]
     cases T.firstOutside c r σ v <;> simp [h, CellQuery.answer]
-  simp only [cellTestWithWork, andThen_result, CellTests.test, box]
+  simp only [cellTestWithWork, andThen_result, CellTests.test_eq, box]
   rcases D with ⟨b, _ | ⟨c, ⟨lo, hi⟩, r, σ, p, q⟩⟩
   · rfl
   · cases lo <;> cases hi <;>
@@ -164,25 +144,29 @@ theorem cellTestWithWork_work {query : Nat} (h : ∀ q, (run q).2 ≤ query)
     (cellTestWithWork run field D v).2 ≤ (6 * k + 1) * (query + 20 * (field + 1)) := by
   have ho (x) (f) : (optionalQuery run field x f).2 ≤ field + query := by
     cases x <;> simp [optionalQuery, h]
-  have hb : (boxWithWork run field D.1 v).2 ≤ k * (2 * (field + query)) := by
+  have hb : (boxWithWork run field D.1 v (List.finRange k)).2 ≤
+      k * (2 * (field + query) + 3 * field) + field := by
     unfold boxWithWork
-    refine (allWithWork_work _ _ (2 * (field + query)) ?_).trans_eq (by simp)
+    refine (allWithWork_work field _ _ (2 * (field + query)) ?_).trans_eq (by simp)
     intro j _
     exact (andThen_work ..).trans (by have := ho (D.1.1 j) (fun a => .coordinate j a v)
                                       have := ho (D.1.2 j) (fun b => .coordinate j v b)
                                       omega)
-  have hr (c) (r) : (radiusWithWork run field c r v).2 ≤ k * (field + query) := by
+  have hr (c) (r) : (radiusWithWork run field c r v (List.finRange k)).2 ≤
+      k * (field + query + 3 * field) + field := by
     unfold radiusWithWork
-    refine (allWithWork_work _ _ (field + query) ?_).trans_eq (by simp)
+    refine (allWithWork_work field _ _ (field + query) ?_).trans_eq (by simp)
     intro j _
     exact Nat.add_le_add_left (h _) _
-  have hf (c) (r) (σ) : (outsideWithWork run field c r σ v).2 ≤ k * (field + query + 1) := by
+  have hf (c) (r) (σ) : (outsideWithWork run field c r σ v (List.finRange k)).2 ≤
+      k * (4 * field + query + 1) + field := by
     unfold outsideWithWork
-    refine (countedSearch_work _ _ (field + query) ?_).trans_eq (by simp)
+    apply Nat.add_le_add_right
+    refine (countedSearch_work _ _ (4 * field + query) ?_).trans_eq (by simp)
     intro i _
     exact Nat.add_le_add_left (h _) _
-  have hc (c) (r) (σ) : (codeWithWork run field c r σ v).2 ≤
-      k * (field + query + 1) + query + 5 * field := by
+  have hc (c) (r) (σ) : (codeWithWork run field c r σ v (List.finRange k)).2 ≤
+      k * (4 * field + query + 1) + field + query + 5 * field := by
     unfold codeWithWork
     dsimp only
     split
@@ -202,13 +186,17 @@ theorem cellTestWithWork_work {query : Nat} (h : ∀ q, (run q).2 ≤ query)
     refine (Nat.add_le_add_left ((andThen_work ..).trans
       (Nat.add_le_add_left (andThen_work ..) _)) _).trans ?_
     have hl : (lo.elim (true, field) fun a =>
-        let check := radiusWithWork run field c a v
-        (!check.1, check.2 + field)).2 ≤ k * (field + query) + field := by
-      cases lo <;> simp [hr]
+        let check := radiusWithWork run field c a v (List.finRange k)
+        (!check.1, check.2 + field)).2 ≤ k * (field + query + 3 * field) + field + field := by
+      cases lo with
+      | none => exact Nat.le_add_left _ _
+      | some a => exact Nat.add_le_add_right (hr c a) field
     have hu : (hi.elim (true, field) fun a =>
-        let check := radiusWithWork run field c a v
-        (check.1, check.2 + field)).2 ≤ k * (field + query) + field := by
-      cases hi <;> simp [hr]
+        let check := radiusWithWork run field c a v (List.finRange k)
+        (check.1, check.2 + field)).2 ≤ k * (field + query + 3 * field) + field + field := by
+      cases hi with
+      | none => exact Nat.le_add_left _ _
+      | some a => exact Nat.add_le_add_right (hr c a) field
     have := hc c r σ
     nlinarith
 

@@ -30,7 +30,10 @@ Scans over the exponential list of cells, rows or histories consume one
 block per visited record. Only the small structures attached to a visit
 are padded.
 
-The coordinate class predicate reads two prepared arrays of length k.
+Each leaf class check receives a block even on rejection. A block covers
+up to twice W coordinate class tests, including their eager index ranges
+and reads of two prepared arrays of length k per test. The final sweep
+tests budget a full index range for every retained history.
 A child key has up to W * (2 * W + 1) demands. Its duplicate checks
 are quadratic in that length. Witness joins dispatch each subpath by a
 linear lookup over W demands and copy at most n vertex records in total.

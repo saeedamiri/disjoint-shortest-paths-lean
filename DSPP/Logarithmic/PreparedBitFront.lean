@@ -121,9 +121,11 @@ private theorem preparedConflictPair_work (i j : Fin k) :
 
 def preparedConflict : PreparedBitRun Bool :=
   let a := I.preparedAccess
-  preparedAny (fun i =>
-    let row := preparedAny (I.preparedConflictPair i) a (List.finRange k)
-    (row.1, row.2 + (k + 2) * a)) a (List.finRange k)
+  let pairs := List.finRange k
+  let result := preparedAny (fun i =>
+    let row := preparedAny (I.preparedConflictPair i) a pairs
+    (row.1, row.2 + 2 * a)) a pairs
+  (result.1, (6 * k + 1) * a + result.2)
 
 theorem preparedConflict_result : I.preparedConflict.1 =
     conflictingTerminals I.sources.get I.targets.get := by
@@ -133,10 +135,13 @@ theorem preparedConflict_polynomial :
     I.preparedConflict.2 ≤ 1100 * I.dimensionBound ^ 4 := by
   let x := I.dimensionBound
   let a := I.preparedAccess
-  have hx : 1 ≤ x := I.dimensions_le.1
+  have hx : 2 ≤ x := (two_le_pairCount k).trans
+    ((Nat.le_add_right _ _).trans I.dimensions_le.2.2.2.2.1)
   have hk : k ≤ x := (Nat.le_add_right _ _).trans I.dimensions_le.2.2.2.1
   have h24 : x ^ 2 ≤ x ^ 4 := Nat.pow_le_pow_right (by omega) (by decide)
-  have h34 : x ^ 3 ≤ x ^ 4 := Nat.pow_le_pow_right (by omega) (by decide)
+  have h34 : 2 * x ^ 3 ≤ x ^ 4 := by
+    rw [show x ^ 4 = x * x ^ 3 by ring]
+    exact Nat.mul_le_mul_right _ hx
   have hrow (i : Fin k) :
       (preparedAny (I.preparedConflictPair i) a (List.finRange k)).2 ≤
         k * (23 * a) + 2 * a := by
@@ -144,15 +149,18 @@ theorem preparedConflict_polynomial :
       preparedAny_work (I.preparedConflictPair i) a (List.finRange k) (20 * a)
         (I.preparedConflictPair_work i)
   calc
-    _ ≤ k * ((k * (23 * a) + 2 * a + (k + 2) * a) + 3 * a) + 2 * a := by
-      have hb (i : Fin k) := Nat.add_le_add_right (hrow i) ((k + 2) * a)
-      simpa only [preparedConflict, List.length_finRange] using preparedAny_work
+    _ ≤ (6 * k + 1) * a + (k * ((k * (23 * a) + 2 * a + 2 * a) + 3 * a) + 2 * a) := by
+      have hb (i : Fin k) := Nat.add_le_add_right (hrow i) (2 * a)
+      have hr := preparedAny_work
         (fun i : Fin k =>
           let r := preparedAny (I.preparedConflictPair i) a (List.finRange k)
-          (r.1, r.2 + (k + 2) * a)) a (List.finRange k)
-        (k * (23 * a) + 2 * a + (k + 2) * a) hb
-    _ ≤ x * ((x * (23 * a) + 2 * a + (x + 2) * a) + 3 * a) + 2 * a := by gcongr
-    _ = 768 * x ^ 4 + 224 * x ^ 3 + 64 * x ^ 2 := by unfold a preparedAccess; ring
+          (r.1, r.2 + 2 * a)) a (List.finRange k)
+        (k * (23 * a) + 2 * a + 2 * a) hb
+      simpa only [preparedConflict, List.length_finRange] using
+        Nat.add_le_add_left hr ((6 * k + 1) * a)
+    _ ≤ (6 * x + 1) * a + (x * ((x * (23 * a) + 2 * a + 2 * a) + 3 * a) + 2 * a) := by
+      gcongr
+    _ = 736 * x ^ 4 + 416 * x ^ 3 + 96 * x ^ 2 := by unfold a preparedAccess; ring
     _ ≤ _ := by change _ ≤ 1100 * x ^ 4; omega
 
 /-- Prepare the table stage's input after dispatch. The sorted vertex list is

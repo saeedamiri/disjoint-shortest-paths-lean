@@ -365,11 +365,11 @@ theorem preparedBitData_polynomial :
     rw [weightTrace_result, preparedScan_result]
     rfl
   rw [hread]
-  have hmono : q₀ * (11 * I.preparedAccess) + I.preparedAccess ≤ 384 * x^3 := by
+  have hmono : q₀ * (17 * I.preparedAccess) + 2 * I.preparedAccess ≤ 608 * x^3 := by
     calc
-      _ ≤ x * (11 * (32 * x^2)) + 32 * x^2 :=
+      _ ≤ x * (17 * (32 * x^2)) + 2 * (32 * x^2) :=
         Nat.add_le_add_right (Nat.mul_le_mul_right _ hq) _
-      _ = 352 * x^3 + 32 * x^2 := by ring
+      _ = 544 * x^3 + 64 * x^2 := by ring
       _ ≤ _ := by
         have h := preparedPower_le x hx (show 2 ≤ 3 by decide)
         omega
@@ -380,7 +380,7 @@ theorem preparedBitData_polynomial :
     (Nat.add_le_add (Nat.add_le_add hf hscan) hdist) hdag) hpos) (hReach.trans hmono)) hPad
   apply ht.trans
   change 200 * x^3 + 6000 * x^5 + 2000 * x^8 + 1200 * x^8 + 1000 * x^8 +
-    384 * x^3 + 512 * x^2 ≤ 12000 * x^8
+    608 * x^3 + 512 * x^2 ≤ 12000 * x^8
   omega
 
 end IndexedBinaryInput

@@ -41,7 +41,7 @@ theorem test_of_agreeing_on_queryPlan {T T' : CellTests V k} (D : CellIndex V k)
       q.answer T = q.answer T' :=
     h q (List.mem_flatMap.mpr ⟨j, List.mem_finRange j, hq⟩)
   have hb : T.inBox D.1 v = T'.inBox D.1 v := by
-    unfold CellTests.inBox
+    unfold CellTests.inBox CellTests.inBoxOn
     congr 1
     funext j
     have hl := in_plan j (.coordinate j ((D.1.1 j).getD v) v) (by simp)
@@ -57,7 +57,7 @@ theorem test_of_agreeing_on_queryPlan {T T' : CellTests V k} (D : CellIndex V k)
       | none => rfl
       | some b => simpa [CellQuery.answer, he] using hu
     rw [hl', hu']
-  unfold CellTests.test
+  rw [CellTests.test_eq]
   rw [hb]
   rcases D with ⟨B, _ | ⟨c, ⟨lo, hi⟩, r, σ, p, q⟩⟩
   · rfl
@@ -72,7 +72,7 @@ theorem test_of_agreeing_on_queryPlan {T T' : CellTests V k} (D : CellIndex V k)
       | none => rfl
       | some a =>
         change T.withinRadius c a v = T'.withinRadius c a v
-        unfold CellTests.withinRadius
+        unfold CellTests.withinRadius CellTests.withinRadiusOn
         congr 1
         funext j
         exact h₁ j
@@ -82,17 +82,17 @@ theorem test_of_agreeing_on_queryPlan {T T' : CellTests V k} (D : CellIndex V k)
       | none => rfl
       | some b =>
         change T.withinRadius c b v = T'.withinRadius c b v
-        unfold CellTests.withinRadius
+        unfold CellTests.withinRadius CellTests.withinRadiusOn
         congr 1
         funext j
         exact h₂ j
     have hF : T.firstOutside c r σ v = T'.firstOutside c r σ v := by
-      unfold CellTests.firstOutside
+      unfold CellTests.firstOutside CellTests.firstOutsideOn
       congr 1
       funext i
       exact congrArg Bool.not (h₃ (σ.symm i))
     have hC : T.signedCode c r σ v = T'.signedCode c r σ v := by
-      unfold CellTests.signedCode
+      simp only [CellTests.signedCode_eq]
       rw [hF]
       split
       · rfl

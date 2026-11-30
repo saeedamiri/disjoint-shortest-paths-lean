@@ -42,32 +42,66 @@ def Correct (T : CellTests V k) (x : V → Fin k → ℝ) : Prop :=
   (∀ c v j r, T.deviationLE c v j r = true ↔
     |x v j - x (c j) j| ≤ r.value x (fun i => x (c i) i))
 
-def inBox (T : CellTests V k) (D : BoxIndex V k) (v : V) : Bool :=
-  (List.finRange k).all fun j => (D.1 j).elim true (fun a => T.coordinateLE j a v) &&
+@[inline] def inBoxOn (T : CellTests V k) (D : BoxIndex V k) (v : V)
+    (coordinates : List (Fin k)) : Bool :=
+  coordinates.all fun j => (D.1 j).elim true (fun a => T.coordinateLE j a v) &&
     (D.2 j).elim true (fun b => T.coordinateLE j v b)
 
+def inBox (T : CellTests V k) (D : BoxIndex V k) (v : V) : Bool :=
+  T.inBoxOn D v (List.finRange k)
+
+@[inline] def withinRadiusOn (T : CellTests V k) (c : Fin k → V)
+    (r : CutIndex V k) (v : V) (coordinates : List (Fin k)) : Bool :=
+  coordinates.all fun j => T.deviationLE c v j r
+
 def withinRadius (T : CellTests V k) (c : Fin k → V) (r : CutIndex V k) (v : V) : Bool :=
-  (List.finRange k).all fun j => T.deviationLE c v j r
+  T.withinRadiusOn c r v (List.finRange k)
+
+@[inline] def firstOutsideOn (T : CellTests V k) (c : Fin k → V) (r : CutIndex V k)
+    (σ : Equiv.Perm (Fin k)) (v : V) (coordinates : List (Fin k)) : Option (Fin k) :=
+  coordinates.find? fun i => !(T.deviationLE c v (σ.symm i) r)
 
 def firstOutside (T : CellTests V k) (c : Fin k → V) (r : CutIndex V k)
     (σ : Equiv.Perm (Fin k)) (v : V) : Option (Fin k) :=
-  Fin.find? fun i => !(T.deviationLE c v (σ.symm i) r)
+  T.firstOutsideOn c r σ v (List.finRange k)
 
-def signedCode (T : CellTests V k) (c : Fin k → V) (r : CutIndex V k)
-    (σ : Equiv.Perm (Fin k)) (v : V) : ℤ :=
-  match T.firstOutside c r σ v with
+@[inline] private def signedCodeOn (T : CellTests V k) (c : Fin k → V) (r : CutIndex V k)
+    (σ : Equiv.Perm (Fin k)) (v : V) (coordinates : List (Fin k)) : ℤ :=
+  match T.firstOutsideOn c r σ v coordinates with
   | none => 0
   | some i =>
     let j := σ.symm i
     let w : ℤ := (k : ℤ) - (i : ℕ)
     if T.coordinateLE j (c j) v then w else -w
 
+def signedCode (T : CellTests V k) (c : Fin k → V) (r : CutIndex V k)
+    (σ : Equiv.Perm (Fin k)) (v : V) : ℤ :=
+  T.signedCodeOn c r σ v (List.finRange k)
+
+theorem signedCode_eq (T : CellTests V k) (c : Fin k → V) (r : CutIndex V k)
+    (σ : Equiv.Perm (Fin k)) (v : V) :
+    T.signedCode c r σ v = match T.firstOutside c r σ v with
+      | none => 0
+      | some i =>
+        let j := σ.symm i
+        let w : ℤ := (k : ℤ) - (i : ℕ)
+        if T.coordinateLE j (c j) v then w else -w := rfl
+
+/-- Share the coordinate range across all scans reached by a membership test. -/
 def test (T : CellTests V k) (D : CellIndex V k) (v : V) : Bool :=
-  T.inBox D.1 v && D.2.elim true fun (c, (lo, hi), r, σ, p, q) =>
-    !(lo.elim false (fun a => T.withinRadius c a v)) &&
-      hi.elim true (fun b => T.withinRadius c b v) &&
-      let s := T.signedCode c r σ v
+  let coordinates := List.finRange k
+  T.inBoxOn D.1 v coordinates && D.2.elim true fun (c, (lo, hi), r, σ, p, q) =>
+    !(lo.elim false (fun a => T.withinRadiusOn c a v coordinates)) &&
+      hi.elim true (fun b => T.withinRadiusOn c b v coordinates) &&
+      let s := T.signedCodeOn c r σ v coordinates
       decide (signedIndex p ≤ s ∧ s ≤ signedIndex q)
+
+theorem test_eq (T : CellTests V k) (D : CellIndex V k) (v : V) :
+    T.test D v = (T.inBox D.1 v && D.2.elim true fun (c, (lo, hi), r, σ, p, q) =>
+      !(lo.elim false (fun a => T.withinRadius c a v)) &&
+        hi.elim true (fun b => T.withinRadius c b v) &&
+        let s := T.signedCode c r σ v
+        decide (signedIndex p ≤ s ∧ s ≤ signedIndex q)) := rfl
 
 def mask [Fintype V] (T : CellTests V k) (D : CellIndex V k) : Finset V :=
   Finset.univ.filter fun v => T.test D v
@@ -154,7 +188,8 @@ theorem CellTests.inBox_correct {T : CellTests V k} {x : V → Fin k → ℝ} (h
     (D : BoxIndex V k) (v : V) : T.inBox D v = true ↔
       ∀ j, (D.1 j).elim True (fun a => x a j ≤ x v j) ∧
         (D.2 j).elim True (fun b => x v j ≤ x b j) := by
-  simp only [CellTests.inBox, List.all_eq_true, List.mem_finRange, true_implies, Bool.and_eq_true]
+  simp only [CellTests.inBox, CellTests.inBoxOn, List.all_eq_true, List.mem_finRange, true_implies,
+    Bool.and_eq_true]
   apply forall_congr'
   intro j
   cases D.1 j <;> cases D.2 j <;> simp [hT.1]
@@ -165,7 +200,7 @@ theorem CellTests.withinRadius_correct {T : CellTests V k} {x : V → Fin k → 
     T.withinRadius c r v = true ↔ radius x (fun j => x (c j) j) v ≤
       r.value x (fun j => x (c j) j) := by
   rw [radius_le_iff]
-  simp [CellTests.withinRadius, hT.2]
+  simp [CellTests.withinRadius, CellTests.withinRadiusOn, hT.2]
 
 theorem ternary_of_abs (z : ℝ) {r : ℝ} (hr : 0 ≤ r) :
     ternary r z = if |z| ≤ r then 0 else if 0 ≤ z then 1 else -1 := by
@@ -193,10 +228,11 @@ theorem CellTests.signedCode_correct {T : CellTests V k} {x : V → Fin k → �
     rw [mem_activeAt]
     exact (bool_not_eq_true _).trans
       ((hT.2 c v (σ.symm i) r).not.trans (ternary_zero_iff ht).symm.not)
-  change (match Fin.find? active with
+  change (match (List.finRange k).find? active with
     | none => 0
     | some i => if T.coordinateLE (σ.symm i) (c (σ.symm i)) v
         then (k : ℤ) - (i : ℕ) else -((k : ℤ) - (i : ℕ))) = code z t σ
+  rw [← Fin.find?_eq_find?_finRange]
   split
   · rename_i he
     have hn : ¬ (activeAt z t).Nonempty := by
@@ -283,7 +319,7 @@ private theorem CellTests.test_composite {T : CellTests V k} {x : V → Fin k �
   have hh : (hi.elim true (fun a => T.withinRadius c a v)) = true ↔
       (hi.map (CutIndex.value x b)).elim True (fun a => ρ ≤ a) := by
     cases hi <;> simp [CellTests.withinRadius_correct hT, ρ, b]
-  simp only [CellTests.test, Option.elim_some, Bool.and_eq_true, hD, hl, hh, decide_eq_true_eq,
+  simp only [CellTests.test_eq, Option.elim_some, Bool.and_eq_true, hD, hl, hh, decide_eq_true_eq,
     CellTests.signedCode_correct hT, composite, mem_codeInterval, mem_band, InBand]
   tauto
 
@@ -296,7 +332,7 @@ theorem CellTests.realizes {T : CellTests V k} {x : V → Fin k → ℝ} (hT : T
   · obtain ⟨D, hD⟩ := exists_boxIndex x hbox hn
     apply insert_mask (D, none)
     ext v
-    simp [CellTests.mask, CellTests.test, CellTests.inBox_correct hT, hD]
+    simp [CellTests.mask, CellTests.test_eq, CellTests.inBox_correct hT, hD]
   · have hun : U.Nonempty := hn.mono ((codeInterval_subset _ _ _ _).trans (band_subset _ _ _ _))
     obtain ⟨D, hD⟩ := exists_boxIndex x hU hun
     choose c hc using hb
