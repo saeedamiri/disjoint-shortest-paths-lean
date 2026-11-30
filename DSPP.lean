@@ -31,3 +31,6 @@ import DSPP.Logarithmic.IndexedTrace
 import DSPP.Logarithmic.TraceBounds
 import DSPP.Logarithmic.ArithmeticTrace
 import DSPP.Logarithmic.RecordTrace
+import DSPP.Logarithmic.IndexedRecordTrace
+import DSPP.Logarithmic.RelaxationTrace
+import DSPP.Logarithmic.WeightTrace

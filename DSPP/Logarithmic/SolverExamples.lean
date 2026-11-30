@@ -1,7 +1,6 @@
-import DSPP.Logarithmic.IndexedTrace
+import DSPP.Logarithmic.IndexedRecordTrace
 import DSPP.Logarithmic.PreprocessExamples
-import DSPP.Logarithmic.ArithmeticTrace
-import DSPP.Logarithmic.RecordTrace
+import DSPP.Logarithmic.RelaxationTrace
 
 namespace DSPP.Logarithmic.Preprocess
 
@@ -59,6 +58,14 @@ private def exitWithArcs {k : ℕ} (sources targets : Vector (Fin 2) k) :
 #guard (exitWithArcs #v[0, 1] #v[1, 1]).trace.1.isNone
 #guard (exitWithArcs #v[0, 1] #v[1, 1]).trace.2 == 279
 #guard unreachable.trace.1.isNone
+#guard (exitWithArcs #v[] #v[]).recordTrace.1.isSome
+#guard (exitWithArcs #v[] #v[]).recordTrace.2 == 257
+#guard (exitWithArcs #v[0, 1] #v[1, 1]).recordTrace.1.isNone
+#guard unreachable.recordTrace.1.isNone
+
+#guard (relaxArithmetic (some 1) (some 7) (some 9)).1 == some 1
+#guard (relaxArithmetic (some 1) (some 7) (some 9)).2.length == 2
+#guard (relaxArithmetic (some 1) none (some 9)).2.isEmpty
 
 private def singleton : IndexedBinaryInput 1 0 1 where
   tails := #v[]
