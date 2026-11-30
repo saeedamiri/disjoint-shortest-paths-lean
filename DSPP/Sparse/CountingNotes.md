@@ -51,7 +51,10 @@ The runner checks the archive digest and the extracted Lean sources, license
 and notice against the archive. It adapts uses of `MvPowerSeries.pderiv` in
 `GeneralPieces.GenF` to the Lean 4.36 Mathlib API by supplying the ring as the
 named argument `R`. The nine input files have individual digest and match
-count guards. The modified copies go in `.counting/port`.
+count guards. The two-hypothesis product comparison is now named
+`Finset.prod_le_prod₀`. For `Real.exp_one_pow`, the overlay uses the same
+identity obtained from `Real.exp_nat_mul` at one. Those edits have the
+same digest and match count guards. The modified copies go in `.counting/port`.
 
 Use the Lean 4.36.0 Elan toolchain and a precompiled `.lake/packages` junction
 with Mathlib `fc4f59e577feb1a4956671bc04ac18aaaf8cd842`. The runner reads the
@@ -63,7 +66,7 @@ ends with the five axiom checks in `.counting/Audit.lean`.
 
 ```powershell
 python .counting/build.py --check-source
-python "$env:USERPROFILE/agent-skills/cycle-router/heavy_slot.py" run --need-gb 8 --floor-gb 4 --name sparse-counting-replay --log .heavy/counting-replay.log -- python .counting/build.py --time-limit 14400
+python -X utf8 "$env:USERPROFILE/agent-skills/cycle-router/heavy_slot.py" run --need-gb 8 --floor-gb 4 --name sparse-counting-replay --log .heavy/counting-replay.log -- python .counting/build.py --time-limit 14400
 ```
 
 Run the full replay with a fresh project watchdog heartbeat and one Lean
@@ -72,6 +75,15 @@ each module and caps each module at fifteen minutes. Use `--audit` to repeat
 the audit against a complete cache, or `--only` followed by module names for
 a focused replay. To run a bridge check in the same import environment, use
 `python .counting/build.py --env <Lean 4.36 executable> <file>`.
+
+The guarded source check passed for 1,047 Lean inputs, including the 627 in
+the import closure. The first exclusive serial replay reached 20/627 and
+reported the product and exponential API changes in
+`PaddedDescent.Col.Colouring`. The resulting overlay passes the source
+checks. The Lean replay of that adaptation and the audit of the five entry
+points are pending. Two overlapping attempts hit the disk floor. Resume with
+an exclusive compile window and reuse the private build keys. Lean 4.33.1 is
+absent from the local toolchains, and the junction supplies the 4.36 cache.
 
 To map `CountingNetwork` to the upstream network, take the settings from
 `CountingNetwork.settings`, the sizes from its metadata, and the query answers

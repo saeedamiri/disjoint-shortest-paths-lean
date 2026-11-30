@@ -47,6 +47,18 @@ DERIVATIVE_PORT = {
     'Y2': ('e79cd644ca83e75e84621a1f7f4247c45670fb1705ccb61927f7d6a9a4ae013b', 11),
     'YY': ('05c28be1a36822eae36c4aba06746cd68bcf8e8db7e684f16334e64530231d4d', 3),
 }
+PRODUCT_PORT = {
+    'ClauseBound.Alg.Level': ('4f81200d7d7afa06b6262b94b304c77272baacd443d2563001d045445ffee470', 3),
+    'ClauseBound.Grid.Size': ('6020126e9d4dd0c914a3e2096da4c726f36d9a70b7bec0dfda531d8b5c9b73bf', 2),
+    'CountedRecursion.CliqueReads': ('1cae574d8282bf369cc47eeccfdcc77424b9d84fa864587fa74cb75c918160d5', 3),
+    'CountedRecursion.PatternIs': ('7f2b23c0ff5a41b366bbcecceba6b466ab875c92f016eb6abad6e2100e629dfd', 1),
+    'ExplicitCost.GroupingCall': ('2a257a05d873a0c72336a285d2550c96d9c8316a547e8a3411e0253d76de74ca', 1),
+    'GeneralPieces.Group.Lemma': ('30f67fdcc8197495627ae0391f4083d0108977b5b9380e4095e96795f6e0fa0d', 1),
+    'Groundwork.Grid.Size': ('5fdc8ac5f57b65e3ea8bb74807bf048b56a7ea2c0135f56c578bc4c130705fa1', 2),
+    'PaddedDescent.Col.Colouring': ('ef7cc38cd19afc746e80319b30988095d451f5d83f67a75d7c7d463d255ca6a1', 1),
+    'Printed.GroupingEntry': ('8e535824a4206caafcd467fdf10d09dd464c969b9ff101319fa72b485191a9eb', 2),
+    'StepMachines.Prog.GridLoop': ('583d25f4b191778710955969a37998f8555ad0691e8216f04e2cfdea67eb1d61', 3),
+}
 
 
 def build_environment():
@@ -58,12 +70,13 @@ def build_environment():
     if not any(p['name'] == 'mathlib' and p['rev'] == MATHLIB_REVISION for p in packages):
         sys.exit(f'Expected Mathlib {MATHLIB_REVISION} in lake-manifest.json')
     lib_dirs = []
+    git_env = dict(os.environ, GIT_NO_LAZY_FETCH='1', GIT_OPTIONAL_LOCKS='0')
     for package in reversed(packages):
         directory = (ROOT / manifest['packagesDir'] / package['name']).resolve()
         actual = subprocess.check_output([
             'git', '-c', f'safe.directory={directory.as_posix()}', '-C', directory,
             'rev-parse', 'HEAD',
-        ], text=True).strip()
+        ], env=git_env, text=True).strip()
         if actual != package['rev']:
             sys.exit(f'Package revision mismatch: {directory} ({actual})')
         lib_dirs.append(directory / '.lake/build/lib/lean')
@@ -74,15 +87,26 @@ def build_environment():
 
 def source_for_build(name, relative, original):
     family = 'GeneralPieces.GenF.'
-    patch = DERIVATIVE_PORT.get(name.removeprefix(family)) if name.startswith(family) else None
+    derivative = DERIVATIVE_PORT.get(name.removeprefix(family)) if name.startswith(family) else None
+    patch = derivative or PRODUCT_PORT.get(name)
     if patch is None:
         return UPSTREAM / relative, original
     expected, count = patch
     if hashlib.sha256(original).hexdigest() != expected:
         sys.exit(f'Pinned source checksum mismatch: {relative}')
-    patched, changed = re.subn(rb'\bpderiv (A|R|S|Tv) ', rb'pderiv (R := \1) ', original)
+    if derivative:
+        patched, changed = re.subn(rb'\bpderiv (A|R|S|Tv) ', rb'pderiv (R := \1) ', original)
+    else:
+        patched, changed = re.subn(rb'\bprod_le_prod (?=\()', 'prod_le_prod₀ '.encode(), original)
     if changed != count:
-        sys.exit(f'Unexpected derivative calls: {relative}')
+        sys.exit(f'Unexpected compatibility match count: {relative}')
+    if name == 'PaddedDescent.Col.Colouring':
+        old = 'rw [← Real.exp_one_pow]'.encode()
+        new = ('rw [show Real.exp (m : ℝ) = Real.exp 1 ^ m from by\n'
+               '    simpa only [mul_one] using Real.exp_nat_mul 1 m]').encode()
+        if patched.count(old) != 1:
+            sys.exit(f'Unexpected exponential rewrite match: {relative}')
+        patched = patched.replace(old, new)
     target = PORT / relative
     target.parent.mkdir(parents=True, exist_ok=True)
     if not target.is_file() or target.read_bytes() != patched:
