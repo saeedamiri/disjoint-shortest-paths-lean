@@ -40,11 +40,11 @@ theorem nodup_of_endpoints {ds : List (Demand V k)} (h : (ds.flatMap endpointLis
   exact hd _ ((mem_endpointList d _).mpr (Or.inl rfl))
     _ ((mem_endpointList d _).mpr (Or.inl rfl)) rfl
 
-theorem singletonEntry_sound {U : Finset V} {ds : List (Demand V k)}
+theorem singletonEntry_selected {U : Finset V} {ds : List (Demand V k)}
     (hv : validEndpoints U ds = true) (hs : ∀ d ∈ ds, d.2.1 = d.2.2) :
-    G.Sem U ds.toFinset := by
+    G.SemBy U ds.toFinset (fun d => [d.2.1]) := by
   obtain ⟨hn, hu⟩ := validEndpoints_spec.mp hv
-  refine ⟨fun d => [d.2.1], ?_, ?_⟩
+  refine ⟨?_, ?_⟩
   · intro d hd
     rw [List.mem_toFinset] at hd
     simp [IsDemandPath, hs d hd, (hu d hd).2]
@@ -55,6 +55,11 @@ theorem singletonEntry_sound {U : Finset V} {ds : List (Demand V k)}
     exact (List.pairwise_flatMap.mp hn).2.forall hd he hne v
       ((mem_endpointList d v).mpr (Or.inl (List.mem_singleton.mp hv)))
       v ((mem_endpointList e v).mpr (Or.inl (List.mem_singleton.mp he'))) rfl
+
+theorem singletonEntry_sound {U : Finset V} {ds : List (Demand V k)}
+    (hv : validEndpoints U ds = true) (hs : ∀ d ∈ ds, d.2.1 = d.2.2) :
+    G.Sem U ds.toFinset :=
+  ⟨_, singletonEntry_selected hv hs⟩
 
 theorem validEndpoints_of_sem [NeZero k] {U : Finset V} {ds : List (Demand V k)}
     (hn : ds.Nodup) (hs : G.Sem U ds.toFinset) : validEndpoints U ds = true := by
@@ -100,30 +105,16 @@ theorem nodup_of_childPieces {children : Finset (Finset V)} {subs : List (Demand
       exact (List.nodup_cons.mp h').1 (mem_childPieces.mpr ⟨hd, hAd⟩)
     · exact (hn B hB).sublist (List.Sublist.filter _ (List.sublist_cons_self _ _))
 
-/-- Glue the ordered subchains using true entries from an arbitrary proper partition. -/
-theorem multiJoin_sound [NeZero k] {U : Finset V} {children : Finset (Finset V)}
+/-- Glue the ordered subchains using a selected witness from each child. -/
+theorem multiJoin_selected {U : Finset V} {children : Finset (Finset V)}
     {ds : List (Demand V k)} {code : List (ArcDemand V k)}
     (hp : Partition U children) (hn : (allChains code ds).Nodup)
     (hArc : ∀ e ∈ code, G.inD e.2.1 e.1.1 e.1.2)
-    (hCover : ∀ d ∈ allChains code ds, d.2.1 ∈ U)
-    (hChild : ∀ A ∈ children, G.Sem A (childPieces A (allChains code ds)).toFinset) :
-    G.Sem U ds.toFinset := by
-  classical
-  have hA (d : Demand V k) (hd : d ∈ allChains code ds) :
-      ∃ A ∈ children, d.2.1 ∈ A := by
-    simpa only [← hp.cover, Finset.mem_biUnion, id_eq] using hCover d hd
-  let R (A : Finset V) : TableWitness V k :=
-    if h : A ∈ children then Classical.choose ((G.sem_iff_semBy A _).mp (hChild A h))
-    else fun _ => []
-  have hR (A : Finset V) (h : A ∈ children) :
-      G.SemBy A (childPieces A (allChains code ds)).toFinset (R A) := by
-    simpa only [R, dite_eq_left h] using Classical.choose_spec ((G.sem_iff_semBy A _).mp (hChild A h))
-  let Rs (d : Demand V k) : List V :=
-    if hd : d ∈ allChains code ds then R (Classical.choose (hA d hd)) d else []
-  have hWhere (d : Demand V k) (hd : d ∈ allChains code ds) :
-      ∃ A ∈ children, d ∈ (childPieces A (allChains code ds)).toFinset ∧ Rs d = R A d := by
-    have h := Classical.choose_spec (hA d hd)
-    exact ⟨_, h.1, List.mem_toFinset.mpr (mem_childPieces.mpr ⟨hd, h.2⟩), by simp [Rs, hd]⟩
+    (R : Finset V → TableWitness V k) (Rs : TableWitness V k)
+    (hR : ∀ A ∈ children, G.SemBy A (childPieces A (allChains code ds)).toFinset (R A))
+    (hWhere : ∀ d ∈ allChains code ds,
+      ∃ A ∈ children, d ∈ (childPieces A (allChains code ds)).toFinset ∧ Rs d = R A d) :
+    G.SemBy U ds.toFinset (fun d => (subChain code d).flatMap Rs) := by
   have hPath (d : Demand V k) (hd : d ∈ allChains code ds) : G.IsDemandPath U d (Rs d) := by
     obtain ⟨A, hAc, hAd, he⟩ := hWhere d hd
     rw [he]
@@ -143,7 +134,7 @@ theorem multiJoin_sound [NeZero k] {U : Finset V} {children : Finset (Finset V)}
   have hsub {d σ : Demand V k} (hd : d ∈ ds) (hσ : σ ∈ subChain code d) :
       σ ∈ allChains code ds := List.mem_flatMap.mpr ⟨d, hd, hσ⟩
   obtain ⟨hOne, hDistinct⟩ := List.pairwise_flatMap.mp hn
-  refine ⟨fun d => (subChain code d).flatMap Rs, ?_, ?_⟩
+  refine ⟨?_, ?_⟩
   · intro d hd
     rw [List.mem_toFinset] at hd
     obtain ⟨ha, hb, hc⟩ := flatten_chainL (G.inD d.1) d.1 Rs d.2.1 (assignedArcs code d) d.2.2
@@ -171,5 +162,28 @@ theorem multiJoin_sound [NeZero k] {U : Finset V} {children : Finset (Finset V)}
         ∀ σ ∈ subChain code d, ∀ τ ∈ subChain code e, σ ≠ τ) :=
       ⟨fun _ _ h a ha b hb => (h b hb a ha).symm⟩
     exact hDis σ τ (hsub hd hσ) (hsub he hτ) (hDistinct.forall hd he hne σ hσ τ hτ) v hvσ hvτ
+
+theorem multiJoin_sound [NeZero k] {U : Finset V} {children : Finset (Finset V)}
+    {ds : List (Demand V k)} {code : List (ArcDemand V k)}
+    (hp : Partition U children) (hn : (allChains code ds).Nodup)
+    (hArc : ∀ e ∈ code, G.inD e.2.1 e.1.1 e.1.2)
+    (hCover : ∀ d ∈ allChains code ds, d.2.1 ∈ U)
+    (hChild : ∀ A ∈ children, G.Sem A (childPieces A (allChains code ds)).toFinset) :
+    G.Sem U ds.toFinset := by
+  classical
+  have hA (d : Demand V k) (hd : d ∈ allChains code ds) :
+      ∃ A ∈ children, d.2.1 ∈ A := by
+    simpa only [← hp.cover, Finset.mem_biUnion, id_eq] using hCover d hd
+  let R (A : Finset V) : TableWitness V k :=
+    if h : A ∈ children then Classical.choose ((G.sem_iff_semBy A _).mp (hChild A h))
+    else fun _ => []
+  have hR (A : Finset V) (h : A ∈ children) :
+      G.SemBy A (childPieces A (allChains code ds)).toFinset (R A) := by
+    simpa only [R, dite_eq_left h] using Classical.choose_spec ((G.sem_iff_semBy A _).mp (hChild A h))
+  let Rs (d : Demand V k) : List V :=
+    if hd : d ∈ allChains code ds then R (Classical.choose (hA d hd)) d else []
+  refine ⟨_, multiJoin_selected hp hn hArc R Rs hR (fun d hd => ?_)⟩
+  have h := Classical.choose_spec (hA d hd)
+  exact ⟨_, h.1, List.mem_toFinset.mpr (mem_childPieces.mpr ⟨hd, h.2⟩), by simp [Rs, hd]⟩
 
 end DSPP.Sparse
