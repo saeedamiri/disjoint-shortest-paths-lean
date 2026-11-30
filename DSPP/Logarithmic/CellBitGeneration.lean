@@ -55,8 +55,8 @@ private theorem allWithWork_work {α : Type*} (field : Nat) (test : α → Bool 
     refine (andThen_work ..).trans ?_
     have ha := h a (by simp)
     have ht := ih (fun b hb => h b (by simp [hb]))
-    simp only [List.length_cons, Nat.succ_mul]
-    omega
+    rw [List.length_cons, Nat.succ_mul xs.length (bound + 3 * field)]
+    exact (Nat.add_le_add (Nat.add_le_add_right ha (3 * field)) ht).trans_eq (by ac_rfl)
 
 private def optionalQuery (o : Option V) (query : V → CellQuery V k) : Bool × Nat :=
   match o with
@@ -120,7 +120,8 @@ theorem cellTestWithWork_setup_le (D : CellIndex V k) (v : V) :
     (6 * k + 1) * field ≤ (cellTestWithWork run field D v).2 := by
   unfold cellTestWithWork
   dsimp only
-  exact ((Nat.le_add_left _ _).trans (Nat.le_add_right _ _)).trans (andThen_work_left ..)
+  refine le_trans ?_ (andThen_work_left _ _)
+  exact Nat.le_add_right_of_le (Nat.le_add_left _ _)
 
 theorem cellTestWithWork_result (T : CellTests V k)
     (h : ∀ q, (run q).1 = q.answer T) (D : CellIndex V k) (v : V) :
@@ -142,7 +143,8 @@ theorem cellTestWithWork_result (T : CellTests V k)
     have first : (outsideWithWork run field c r σ v (List.finRange k)).1 =
         T.firstOutside c r σ v := by
       simp only [outsideWithWork, countedSearch_result, h, CellQuery.answer,
-        CellTests.firstOutside, CellTests.firstOutsideOn, List.find?_eq_findSome?_guard] <;> rfl
+        CellTests.firstOutside, CellTests.firstOutsideOn, List.find?_eq_findSome?_guard]
+      rfl
     rw [first]
     cases T.firstOutside c r σ v <;> simp [h, CellQuery.answer]
   simp only [cellTestWithWork, andThen_result, CellTests.test_eq, box]

@@ -98,7 +98,6 @@ theorem test_of_agreeing_on_queryPlan {T T' : CellTests V k} (D : CellIndex V k)
       · rename_i i _
         have he : T.coordinateLE (σ.symm i) (c (σ.symm i)) v =
             T'.coordinateLE (σ.symm i) (c (σ.symm i)) v := h₄ _
-        dsimp only
         rw [he]
     rw [hL, hU, hC]
 
