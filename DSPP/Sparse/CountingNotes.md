@@ -40,9 +40,15 @@ the repository. Its pinned source archive has SHA-256
 `1da67a2aff7f59a1b1489d1b18ff1079671dc70c11d9dfa93c39988fafa421ac`.
 Extract its `eth` subtree, preserve its license and notice, and keep the
 source unchanged. The local Lean 4.36 build uses Mathlib revision
-`fc4f59e577feb1a4956671bc04ac18aaaf8cd842`. The sequential closure run
-stopped at the 5 GB free-space floor before its first compilation. The full
-build and the axiom audit of the five upstream theorems are pending.
+`fc4f59e577feb1a4956671bc04ac18aaaf8cd842`. An initial replay stopped at the
+5 GB free-space floor. The next replay compiled eight modules and hit the
+changed `MvPowerSeries.pderiv` argument in `GeneralPieces.GenF.PDeriv`.
+The runner checks that source file's SHA-256, then creates a local copy with
+its twenty `pderiv A` calls written `pderiv (R := A)`. The patched module and
+its two local imports compile on Lean 4.36. The next full replay verified nine
+modules and stopped on another call to the older API in
+`GeneralPieces.GenF.Coeff`. The full build and the axiom audit of the five
+upstream theorems are pending.
 
 The local runner uses `.upstream-counting/eth/proof` for read-only sources,
 `.counting/lib` for their compiled objects, and `lake env` for the package
@@ -51,7 +57,7 @@ replay and subsequent audit use the following commands, with `leanBin`
 pointing to the Lean 4.36 `bin` directory.
 
 ```powershell
-python ~/agent-skills/cycle-router/heavy_slot.py run --need-gb 3 --name sparse-counting --log .heavy/counting.log -- python .counting/build.py
+python "$env:USERPROFILE/agent-skills/cycle-router/heavy_slot.py" run --need-gb 3 --name sparse-counting --log .heavy/counting.log -- python .counting/build.py
 python .counting/build.py --env "$leanBin/lean.exe" .counting/Audit.lean
 ```
 
