@@ -11,7 +11,7 @@ abbrev TableWitness (V : Type*) (k : Nat) := Demand V k → List V
 abbrev TableLookup (V : Type*) (k : Nat) :=
   Finset V → Finset (Demand V k) → Option (TableWitness V k)
 
-def crosses (A B : Finset V) (e : V × V) : Bool :=
+def crossesPartition (A B : Finset V) (e : V × V) : Bool :=
   decide (e.1 ∈ A ∧ e.2 ∈ B ∨ e.1 ∈ B ∧ e.2 ∈ A)
 
 /-- A crossing tuple tags each arc with its parent demand. The subsequence for a
@@ -69,13 +69,13 @@ def rightDemands (A : Finset V) (subs : List (Demand V k)) : Finset (Demand V k)
 
 def validCode (input : TableInput G) (A B : Finset V) (ds : List (Demand V k))
     (code : List (ArcDemand V k)) : Bool :=
-  code.all (fun e => decide (e.2 ∈ ds) && crosses A B e.1 && input.edge e.2.1 e.1.1 e.1.2) &&
+  code.all (fun e => decide (e.2 ∈ ds) && crossesPartition A B e.1 && input.edge e.2.1 e.1.1 e.1.2) &&
     decide (allChains code ds).Nodup
 
 theorem validCode_spec (input : TableInput G) (A B : Finset V) (ds : List (Demand V k))
     (code : List (ArcDemand V k)) :
     validCode input A B ds code = true ↔
-      (∀ e ∈ code, (e.2 ∈ ds ∧ crosses A B e.1 = true) ∧ G.inD e.2.1 e.1.1 e.1.2) ∧
+      (∀ e ∈ code, (e.2 ∈ ds ∧ crossesPartition A B e.1 = true) ∧ G.inD e.2.1 e.1.1 e.1.2) ∧
       (allChains code ds).Nodup := by
   simp [validCode, List.all_eq_true, input.edge_spec, and_assoc]
 

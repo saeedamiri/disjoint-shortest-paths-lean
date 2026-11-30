@@ -92,7 +92,7 @@ theorem restriction (input : TableInput G) {P : Fin k → List V} (hP : G.IsSolu
     simp only [pieceFor, d0, dite_eq_left h]
     exact Classical.choose_spec h
   let arcsFor : Demand V k → List (V × V) := fun d =>
-    (arcs (pieceFor d)).filter (crosses A B)
+    (arcs (pieceFor d)).filter (crossesPartition A B)
   let code := tagged arcsFor ds
   have hassign (d : Demand V k) (hd : d ∈ ds) :
       assignedArcs code d = arcsFor d := assignedArcs_tagged arcsFor hds hd
@@ -106,15 +106,15 @@ theorem restriction (input : TableInput G) {P : Fin k → List V} (hP : G.IsSolu
     have he : pieceFor (dem i d0 r) = r :=
       (piece_eq_of_dem hP hp.1 hr hp.2).2
     obtain ⟨hne, hm, _⟩ := piece_props hP hr
-    have hArc : assignedArcs code (dem i d0 r) = (arcs r).filter (crosses A B) := by
+    have hArc : assignedArcs code (dem i d0 r) = (arcs r).filter (crossesPartition A B) := by
       rw [hassign _ hd]
-      change (arcs (pieceFor (dem i d0 r))).filter (crosses A B) = _
+      change (arcs (pieceFor (dem i d0 r))).filter (crossesPartition A B) = _
       rw [he]
     change (chainL i (r.headD d0) (assignedArcs code (dem i d0 r)) (r.getLastD d0) :
       Multiset (Demand V k)) = _
     rw [hArc]
-    exact chainL_pieces i d0 (crosses A B) hsep
-      (fun _ _ _ _ => by simp [crosses]) hne (fun v hv => Finset.mem_union.mp (hUnion ▸ hm v hv))
+    exact chainL_pieces i d0 (crossesPartition A B) hsep
+      (fun _ _ _ _ => by simp [crossesPartition]) hne (fun v hv => Finset.mem_union.mp (hUnion ▸ hm v hv))
   have hCoerce : (ds : Multiset (Demand V k)) = G.PiM P U := by
     have hval := congrArg Finset.val hParent
     change (ds : Multiset (Demand V k)).dedup = (G.PiOf P U).val at hval

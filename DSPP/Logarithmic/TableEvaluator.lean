@@ -242,18 +242,22 @@ theorem earlier_complete (input : TableInput G) {W : Nat} {cells : List (Finset 
       (demandLists_spec input hds).1 hKey treeA.width treeB.width (ihA hpart.1) (ihB hpart.2.1)
 
 /-- The root is queried against the table produced from the enumerated masks. -/
+def solveTableAt (input : TableInput G) (W : Nat) (cells : List (Finset V))
+    (s t : Fin k → V) : Option (Fin k → List V) :=
+  let rows := earlier input W cells (input.vertices.length + 1)
+  let roots := ((List.finRange k).map fun i => (i, s i, t i)).toFinset
+  (readRows rows Finset.univ roots).map (fun R i => R (i, s i, t i))
+
 def solveTable (input : TableInput G) (W : Nat) (cells : List (Finset V)) :
     Option (Fin k → List V) :=
-  let rows := earlier input W cells (input.vertices.length + 1)
-  let roots := ((List.finRange k).map fun i => (i, G.s i, G.t i)).toFinset
-  (readRows rows Finset.univ roots).map (fun R i => R (i, G.s i, G.t i))
+  solveTableAt input W cells G.s G.t
 
 theorem solveTable_sound (input : TableInput G) {W : Nat} {cells : List (Finset V)}
     {P : Fin k → List V} (h : solveTable input W cells = some P) : G.IsSolution P := by
   have hRoots : ((List.finRange k).map fun i => (i, G.s i, G.t i)).toFinset = G.Pi0 := by
     ext δ
     simp [Instance.Pi0]
-  unfold solveTable at h
+  unfold solveTable solveTableAt at h
   simp only [hRoots, Option.map_eq_some_iff] at h
   obtain ⟨R, hR, rfl⟩ := h
   obtain ⟨e, he, heU, heD, heP⟩ := readRows_some hR
@@ -270,7 +274,7 @@ theorem solveTable_complete (input : TableInput G) {W : Nat} {cells : List (Fins
     simp [Instance.Pi0]
   have h := earlier_complete input hP tree (m := Fintype.card V + 1) (by simp)
   rw [PiOf_univ hP] at h
-  simpa [solveTable, hRoots, input.length_vertices, Option.isSome_map] using h
+  simpa [solveTable, solveTableAt, hRoots, input.length_vertices, Option.isSome_map] using h
 
 /-- Geometry supplies a bounded witness tree for each solution. -/
 theorem solveTable_correct (input : TableInput G) {W : Nat} {cells : List (Finset V)}
