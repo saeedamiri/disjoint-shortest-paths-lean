@@ -34,6 +34,8 @@ ENTRY_POINTS = {
     'GeneralPieces.Num.PartA': 'GeneralPieces.PartA.K_lt_le',
 }
 STANDARD_AXIOMS = {'propext', 'Classical.choice', 'Quot.sound'}
+FREE_SPACE_FLOOR = (5 << 30) + 25_000_000
+MODULE_TIMEOUT = 900
 DERIVATIVE_PORT = {
     'Borel': ('125465bdfc9351ae76165ee7e94b0cdbe9002a3f760e4ab4fac0b61344ff559e', 11),
     'Bra': ('216bb98423620a2dc92ebd611ee148af16f5b2d2fb20bbdb65ab9956ac3a6941', 2),
@@ -188,14 +190,15 @@ def replay(order, sources, imports, env, identity, deadline, audit_only):
             sys.exit(f'Run the replay before auditing (missing or stale {name})')
         available = shutil.disk_usage(ROOT).free
         remaining = deadline - time.monotonic()
-        if available < 5_025_000_000 or remaining <= 0:
+        if available < FREE_SPACE_FLOOR or remaining <= 0:
             sys.exit(f'Stopped at {index - 1}/{len(order)} modules with {available:,} free bytes '
                      f'and {max(remaining, 0):.0f} seconds remaining')
         stamp.unlink(missing_ok=True)
+        timeout = min(MODULE_TIMEOUT, remaining)
         try:
-            result = compile_module(path, target, env, remaining)
+            result = compile_module(path, target, env, timeout)
         except subprocess.TimeoutExpired:
-            sys.exit(f'Replay reached the time limit while building {name}')
+            sys.exit(f'Compilation of {name} exceeded its {timeout:.0f}-second limit')
         output = result.stdout + result.stderr
         if result.returncode:
             print(f'FAILED: {name}\n{output}', flush=True)
@@ -210,6 +213,8 @@ def replay(order, sources, imports, env, identity, deadline, audit_only):
 
 def main():
     if sys.argv[1:2] == ['--env']:
+        if len(sys.argv) <= 2:
+            sys.exit('Pass the command to run after --env')
         env, _ = build_environment()
         env['LEAN_PATH'] += os.pathsep + str(ROOT / '.lake/build/lib/lean')
         return subprocess.call(sys.argv[2:], cwd=ROOT, env=env)
@@ -218,7 +223,7 @@ def main():
     mode.add_argument('--only', nargs='+', metavar='MODULE')
     mode.add_argument('--check-source', action='store_true')
     mode.add_argument('--audit', action='store_true')
-    parser.add_argument('--time-limit', type=int, default=5400, metavar='SECONDS')
+    parser.add_argument('--time-limit', type=int, default=14400, metavar='SECONDS')
     args = parser.parse_args()
     if args.time_limit < 1:
         parser.error('--time-limit must be positive')

@@ -63,14 +63,15 @@ ends with the five axiom checks in `.counting/Audit.lean`.
 
 ```powershell
 python .counting/build.py --check-source
-python "$env:USERPROFILE/agent-skills/cycle-router/heavy_slot.py" run --need-gb 8 --floor-gb 4 --name sparse-counting-replay --log .heavy/counting-replay.log -- python .counting/build.py --time-limit 5400
+python "$env:USERPROFILE/agent-skills/cycle-router/heavy_slot.py" run --need-gb 8 --floor-gb 4 --name sparse-counting-replay --log .heavy/counting-replay.log -- python .counting/build.py --time-limit 14400
 ```
 
-Run the full replay with a fresh project watchdog heartbeat. The runner
-checks the 5 GB disk floor before compiling each module. Use `--audit` to
-repeat the audit against a complete cache, or `--only` followed by module
-names for a focused replay. To run a bridge check in the same import
-environment, use `python .counting/build.py --env <Lean 4.36 executable> <file>`.
+Run the full replay with a fresh project watchdog heartbeat and one Lean
+process at a time. The runner checks the 5 GiB disk floor before compiling
+each module and caps each module at fifteen minutes. Use `--audit` to repeat
+the audit against a complete cache, or `--only` followed by module names for
+a focused replay. To run a bridge check in the same import environment, use
+`python .counting/build.py --env <Lean 4.36 executable> <file>`.
 
 To map `CountingNetwork` to the upstream network, take the settings from
 `CountingNetwork.settings`, the sizes from its metadata, and the query answers
