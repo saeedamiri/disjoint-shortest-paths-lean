@@ -183,8 +183,10 @@ theorem pattern_network_bounds (input : TableInput G) (index : V ≃ Fin n) (tri
     exact ⟨l, r, hs⟩
   have hTotal : (List.ofFn F.childLoads).sum ≤ 2 * limit := by
     have h := (query_port_bounds input ∅ p ds hn hm hc).2
-    simpa [EndpointQuery.totalPorts, List.finRange, List.map_ofFn, CrossingPattern.query,
-      F, EncodedFactors.childLoads, encode] using h
+    unfold EndpointQuery.totalPorts at h
+    rw [← List.ofFn_eq_map] at h
+    change (List.ofFn fun i : Fin cs.length => (F.children.get i).ports.length).sum ≤ _
+    simpa only [CrossingPattern.query, F, encode, Vector.get_ofFn] using h
   have hMax : ∀ t, F.childLoads t ≤ 2 * width := by
     intro t
     simpa [CrossingPattern.query, F, EncodedFactors.childLoads, encode] using

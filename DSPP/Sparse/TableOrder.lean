@@ -53,4 +53,8 @@ theorem mem_orderedSplits (input : TableInput G) (T : Comparisons V k) (U : Fins
     (children : Finset (Finset V)) : children ∈ orderedSplits input T U ↔ children ∈ T.inputSplits U :=
   mem_sortOn _ _ _ _
 
+theorem orderedSplits_length (input : TableInput G) (T : Comparisons V k) (U : Finset V) :
+    (orderedSplits input T U).length = (T.inputSplits U).card := by
+  simp only [orderedSplits, sortOn, sortOnCertified, Finset.length_sort]
+
 end DSPP.Sparse

@@ -85,8 +85,9 @@ theorem selectedLevel_bounds (M : CountingMachine) (hSeed : 1 ≤ M.seed) (k : �
   constructor
   · change selectCountingLevel (boundedCountingLevel M.seed) (heightFloor k) = none ↔ _
     rw [hn, heightFloor_eq]
-    simpa only [CountingMachine.level, Nat.cast_pow] using
-      (Nat.floor_lt (n := countingLevel M.seed 0 ^ 32) hH)
+    change ⌊harmonicReal k⌋₊ < M.level 0 ^ 32 ↔ harmonicReal k < (M.level 0 : ℝ) ^ 32
+    rw [← Nat.cast_pow]
+    exact Nat.floor_lt hH
   · intro j hj
     obtain ⟨hfit, hfail⟩ := hs j hj
     rw [heightFloor_eq k] at hfit hfail
@@ -194,7 +195,7 @@ theorem solveSparseRational_correct (hM : M.Exact) :
       unfold G
       rw [binaryModel_eq]
       exact (B.integerNormalized_hasSolution_iff src tgt s t).mpr h
-    have hr : b.data.reachable = true :=
+    have hr : (prepareBinary B src tgt s t index arcs).data.reachable = true :=
       (prepareBinary_reachable B src tgt s t index arcs complete).mpr
         ((B.integerInput src tgt s t).allReachable_of_hasSolution
           ((B.integerInput src tgt s t).normalize_hasSolution_iff.mp
@@ -204,10 +205,11 @@ theorem solveSparseRational_correct (hM : M.Exact) :
       rw [binaryModel_eq]
       exact prepareBinary_represents B src tgt s t index arcs complete
     have hT : T.Correct (capped G) := cappedComparisons_correct (G := G) repr
-    have hResult := (EncodedTable.recoverRoot_correct M hM _ input index T hT _ _
+    have hResult := (EncodedTable.recoverRoot_correct M hM (selectedLevel M (pairCount k)) input index T hT _ _
       (solverWidth_bounds (pairCount k)).1 (solverCrossings_bounds (pairCount k)).1).mpr hNorm
     unfold solveSparseRational
-    simpa only [hr, ↓reduceIte, Option.isSome_map] using hResult
+    simp only [hr, ↓reduceIte, Option.isSome_map]
+    exact hResult
 
 end Rational
 

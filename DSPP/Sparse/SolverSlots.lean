@@ -32,17 +32,20 @@ private theorem flatMap_length_le {α β : Type*} (xs : List α) (f : α → Lis
 
 theorem candidateRows_le (input : TableInput G) (T : Comparisons V k) (width : ℕ) :
     (candidateRows input T width).length ≤ rowSlots (Fintype.card V) k width := by
-  refine (flatMap_length_le _ _ _ (fun U _ => ?_)).trans ?_
+  refine (flatMap_length_le _ _ ((k * Fintype.card V ^ 2 + 1) ^ width) (fun U _ => ?_)).trans ?_
   · simpa only [List.length_map] using entry_slots input width U
   · rw [orderedCells_length, rowSlots]
     apply Nat.mul_le_mul_right
     rw [← cellDescription_card]
     exact cells_bound T
 
-theorem orderedSplits_length (input : TableInput G) (T : Comparisons V k) (U : Finset V) :
-    (orderedSplits input T U).length = (T.inputSplits U).card := by
-  unfold orderedSplits
-  exact Finset.length_sort _
+private theorem candidateRows_demands_le (input : TableInput G) (T : Comparisons V k) (width : ℕ)
+    {U : Finset V} {ds : List (Demand V k)} (h : (U, ds) ∈ candidateRows input T width) : ds.length ≤ width := by
+  unfold candidateRows at h
+  obtain ⟨_, _, hLists⟩ := List.mem_flatMap.mp h
+  obtain ⟨es, he, heq⟩ := List.mem_map.mp hLists
+  rw [← congrArg Prod.snd heq]
+  exact (demandLists_spec input he).2.1
 
 def candidatePatterns (input : TableInput G) (T : Comparisons V k) (width sparseLimit : ℕ)
     (U : Finset V) (ds : List (Demand V k)) : List (CrossingPattern V k) :=
@@ -53,7 +56,8 @@ theorem candidatePatterns_le (input : TableInput G) (T : Comparisons V k) (width
     (U : Finset V) (ds : List (Demand V k)) (hD : ds.length ≤ width) :
     (candidatePatterns input T width sparseLimit U ds).length ≤
       splitSlots (Fintype.card V) k * (width * (2 * k + 1) ^ 2 + 1) ^ (max (2 * width) sparseLimit) := by
-  refine (flatMap_length_le _ _ _ (fun children hm => ?_)).trans ?_
+  refine (flatMap_length_le _ _ ((width * (2 * k + 1) ^ 2 + 1) ^ (max (2 * width) sparseLimit))
+    (fun children hm => ?_)).trans ?_
   · have hm' := List.mem_filter.mp hm
     have hArity : children.card ≤ 2 * k + 1 := of_decide_eq_true hm'.2
     have hTest := (Finset.mem_filter.mp ((mem_orderedSplits input T U children).mp hm'.1)).2
@@ -77,7 +81,8 @@ def allCandidatePatterns (input : TableInput G) (T : Comparisons V k) (width spa
 
 theorem allCandidatePatterns_le (input : TableInput G) (T : Comparisons V k) (width sparseLimit : ℕ) :
     (allCandidatePatterns input T width sparseLimit).length ≤ totalPatternSlots (Fintype.card V) k width sparseLimit := by
-  refine (flatMap_length_le _ _ _ (fun row hm => ?_)).trans ?_
+  refine (flatMap_length_le _ _ (splitSlots (Fintype.card V) k *
+    (width * (2 * k + 1) ^ 2 + 1) ^ (max (2 * width) sparseLimit)) (fun row hm => ?_)).trans ?_
   · obtain ⟨U, ds⟩ := row
     simp only [candidateRows, List.mem_flatMap, List.mem_map, Prod.mk.injEq] at hm
     obtain ⟨A, _, es, hs, rfl, rfl⟩ := hm
@@ -88,7 +93,7 @@ theorem allCandidatePatterns_le (input : TableInput G) (T : Comparisons V k) (wi
     exact Nat.mul_le_mul_right _ (candidateRows_le input T width)
 
 def templateSlots (input : TableInput G) (T : Comparisons V k) (width sparseLimit : ℕ) : ℕ :=
-  ((allCandidatePatterns input T width sparseLimit).map fun (ds, p) => (p.templates ds).length).sum
+  ((allCandidatePatterns input T width sparseLimit).map fun row => (row.2.templates row.1).length).sum
 
 theorem templateSlots_le (input : TableInput G) (T : Comparisons V k) (width sparseLimit : ℕ) :
     templateSlots input T width sparseLimit ≤ totalPatternSlots (Fintype.card V) k width sparseLimit *
@@ -96,19 +101,20 @@ theorem templateSlots_le (input : TableInput G) (T : Comparisons V k) (width spa
   let bound := width * (max (2 * width) sparseLimit + 1)
   have hUnit : ∀ row ∈ allCandidatePatterns input T width sparseLimit, (row.2.templates row.1).length ≤ bound := by
     rintro ⟨ds, p⟩ h
-    simp only [allCandidatePatterns, candidateRows, candidatePatterns, List.mem_flatMap, List.mem_map,
+    simp only [allCandidatePatterns, candidatePatterns, List.mem_flatMap, List.mem_map,
       Prod.mk.injEq] at h
-    obtain ⟨⟨U, es⟩, ⟨A, _, as, ha, rfl, rfl⟩, q, ⟨children, _, hq⟩, rfl, rfl⟩ := h
+    obtain ⟨⟨_, es⟩, hRow, q, ⟨children, _, hq⟩, hEs, hP⟩ := h
     have hLimit : joinLimit children.card width sparseLimit ≤ max (2 * width) sparseLimit := by
       unfold joinLimit
       split
       · exact le_max_left _ _
       · exact le_max_right _ _
-    exact (template_slots q as).trans (Nat.mul_le_mul (demandLists_spec input ha).2.1
+    rw [← hEs, ← hP]
+    exact (template_slots q es).trans (Nat.mul_le_mul (candidateRows_demands_le input T width hRow)
       (Nat.add_le_add_right ((mem_enumerate.mp hq).1.trans hLimit) 1))
   have hSum (xs : List (List (Demand V k) × CrossingPattern V k))
       (h : ∀ row ∈ xs, (row.2.templates row.1).length ≤ bound) :
-      (xs.map fun (ds, p) => (p.templates ds).length).sum ≤ xs.length * bound := by
+      (xs.map fun row => (row.2.templates row.1).length).sum ≤ xs.length * bound := by
     induction xs with
     | nil => simp
     | cons row rest ih =>
@@ -121,19 +127,19 @@ theorem templateSlots_le (input : TableInput G) (T : Comparisons V k) (width spa
 private theorem cellSlots_le (n k : ℕ) :
     ((n + 2) ^ k) ^ 2 * (((n + 2) ^ k) ^ 2 + 1) ≤ 2 * (n + 2) ^ (4 * k) := by
   let a := ((n + 2) ^ k) ^ 2
-  have ha : 1 ≤ a := by dsimp [a]; positivity
+  have ha : 1 ≤ a := Nat.succ_le_of_lt (by dsimp [a]; positivity)
   calc
     a * (a + 1) ≤ a * (a + a) := Nat.mul_le_mul_left _ (Nat.add_le_add_left ha _)
     _ = 2 * (n + 2) ^ (4 * k) := by
       rw [show 4 * k = k * 2 * 2 by omega, pow_mul, pow_mul]
-      simp only [← a, pow_two]
+      unfold a
       ring
 
 theorem rowSlots_le (n k width : ℕ) :
     rowSlots n k width ≤ 2 * (k + 1) ^ width * (n + 2) ^ (4 * k + 2 * width) := by
   have hbase : k * n ^ 2 + 1 ≤ (k + 1) * (n + 2) ^ 2 := by
     have h₁ := Nat.mul_le_mul_left k (Nat.pow_le_pow_left (show n ≤ n + 2 by omega) 2)
-    have h₂ : 1 ≤ (n + 2) ^ 2 := by positivity
+    have h₂ : 1 ≤ (n + 2) ^ 2 := Nat.succ_le_of_lt (by positivity)
     simpa only [Nat.add_mul, Nat.one_mul] using Nat.add_le_add h₁ h₂
   calc
     _ ≤ (2 * (n + 2) ^ (4 * k)) * ((k + 1) * (n + 2) ^ 2) ^ width :=

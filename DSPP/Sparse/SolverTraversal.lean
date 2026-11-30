@@ -91,8 +91,9 @@ theorem visitEntry_work (M : CountingMachine) (level : Option ℕ) (input : Tabl
     (T : Comparisons V k) (width sparseLimit : ℕ) (trie : EncodedRowTrie) (U : Finset V)
     (ds : List (Demand V k)) (hd : ds.length ≤ width) (B : ℕ)
     (charge : Finset (Finset V) → CrossingPattern V k → ℕ)
-    (hB : ∀ children ∈ orderedSplits input T U, ∀ p ∈ CrossingPattern.enumerate ds (listedChildren input children)
-      (joinLimit children.card width sparseLimit), charge children p ≤ B) :
+    (hB : ∀ children ∈ orderedSplits input T U, children.card ≤ 2 * k + 1 →
+      ∀ p ∈ CrossingPattern.enumerate ds (listedChildren input children)
+        (joinLimit children.card width sparseLimit), charge children p ≤ B) :
     (visitEntry M level input index width sparseLimit trie U (orderedSplits input T U) ds charge).2 ≤
       1 + splitSlots (Fintype.card V) k * (patternSlots k width sparseLimit * (B + 1) + 1) := by
   unfold visitEntry
@@ -116,7 +117,7 @@ theorem visitEntry_work (M : CountingMachine) (level : Option ℕ) (input : Tabl
           rw [Bool.and_eq_true] at hTest
           have hp : Partition U children := (partitionTest_correct U children).mp hTest.1
           exact visitJoin_work M level input index trie ds width sparseLimit B (charge children)
-            hp hArity hd (hB children hm)
+            hp hArity hd (hB children hm hArity)
         · exact Nat.zero_le _)
   have h := hVisit.trans (Nat.mul_le_mul_right _ hSplits)
   omega
@@ -130,6 +131,13 @@ def stageVisitWork (M : CountingMachine) (level : Option ℕ) (input : TableInpu
     ((demandLists input width U).map fun ds =>
       (visitEntry M level input index width sparseLimit trie U splits ds (charge U ds)).2).sum).sum)
 
+def PatternChargeBound (input : TableInput G) (T : Comparisons V k) (width sparseLimit B : ℕ)
+    (charge : Finset V → List (Demand V k) → Finset (Finset V) → CrossingPattern V k → ℕ) : Prop :=
+  ∀ U ∈ orderedCells input T, ∀ ds ∈ demandLists input width U,
+    ∀ children ∈ orderedSplits input T U, children.card ≤ 2 * k + 1 →
+      ∀ p ∈ CrossingPattern.enumerate ds (listedChildren input children)
+        (joinLimit children.card width sparseLimit), charge U ds children p ≤ B
+
 private theorem sum_bound {α : Type*} (xs : List α) (f : α → ℕ) (B : ℕ)
     (h : ∀ a ∈ xs, f a ≤ B) : (xs.map f).sum ≤ xs.length * B := by
   induction xs with
@@ -141,7 +149,7 @@ private theorem sum_bound {α : Type*} (xs : List α) (f : α → ℕ) (B : ℕ)
 theorem stageVisitWork_le (M : CountingMachine) (level : Option ℕ) (input : TableInput G) (index : V ≃ Fin n)
     (T : Comparisons V k) (width sparseLimit : ℕ) (trie : EncodedRowTrie) (size B : ℕ)
     (charge : Finset V → List (Demand V k) → Finset (Finset V) → CrossingPattern V k → ℕ)
-    (hB : ∀ U ds children p, charge U ds children p ≤ B) :
+    (hB : PatternChargeBound input T width sparseLimit B charge) :
     stageVisitWork M level input index T width sparseLimit trie size charge ≤ (orderedCells input T).length +
       rowSlots (Fintype.card V) k width *
         (1 + splitSlots (Fintype.card V) k * (patternSlots k width sparseLimit * (B + 1) + 1)) := by
@@ -150,19 +158,40 @@ theorem stageVisitWork_le (M : CountingMachine) (level : Option ℕ) (input : Ta
     (visitEntry M level input index width sparseLimit trie U (orderedSplits input T U) ds (charge U ds)).2
   let R := 1 + splitSlots (Fintype.card V) k * (patternSlots k width sparseLimit * (B + 1) + 1)
   let D := (k * Fintype.card V ^ 2 + 1) ^ width
-  have hVisit (U : Finset V) : ((demandLists input width U).map (visit U)).sum ≤ D * R := by
+  have hVisit (U : Finset V) (hu : U ∈ cells) : ((demandLists input width U).map (visit U)).sum ≤ D * R := by
     refine (sum_bound _ _ R (fun ds hm => ?_)).trans (Nat.mul_le_mul_right _ (entry_slots input width U))
     exact visitEntry_work M level input index T width sparseLimit trie U ds
-      (demandLists_spec input hm).2.1 B (charge U ds) (fun children _ p _ => hB U ds children p)
+      (demandLists_spec input hm).2.1 B (charge U ds) (hB U hu ds hm)
   have hCells : cells.length ≤ ((Fintype.card V + 2) ^ k) ^ 2 * (((Fintype.card V + 2) ^ k) ^ 2 + 1) := by
     rw [show cells.length = T.cells.card from orderedCells_length input T, ← cellDescription_card]
     exact cells_bound T
   unfold stageVisitWork
   apply Nat.add_le_add_left
-  refine (sum_bound _ _ (D * R) (fun U _ => hVisit U)).trans ?_
+  refine (sum_bound _ _ (D * R) (fun U h => hVisit U (List.mem_filter.mp h).1)).trans ?_
   unfold rowSlots
   rw [Nat.mul_assoc]
   exact Nat.mul_le_mul_right _ ((List.length_filter_le _ _).trans hCells)
+
+def tableVisitWork (M : CountingMachine) (level : Option ℕ) (input : TableInput G) (index : V ≃ Fin n)
+    (T : Comparisons V k) (width sparseLimit fuel : ℕ)
+    (charge : EncodedRowTrie → Finset V → List (Demand V k) → Finset (Finset V) → CrossingPattern V k → ℕ) : ℕ :=
+  ((List.range fuel).map fun size =>
+    let rows := stages M level input index T width sparseLimit size
+    stageVisitWork M level input index T width sparseLimit rows size (charge rows)).sum
+
+theorem tableVisitWork_le (M : CountingMachine) (level : Option ℕ) (input : TableInput G) (index : V ≃ Fin n)
+    (T : Comparisons V k) (width sparseLimit fuel B : ℕ)
+    (charge : EncodedRowTrie → Finset V → List (Demand V k) → Finset (Finset V) → CrossingPattern V k → ℕ)
+    (hB : ∀ size < fuel, PatternChargeBound input T width sparseLimit B
+      (charge (stages M level input index T width sparseLimit size))) :
+    tableVisitWork M level input index T width sparseLimit fuel charge ≤
+      fuel * ((orderedCells input T).length + rowSlots (Fintype.card V) k width *
+        (1 + splitSlots (Fintype.card V) k * (patternSlots k width sparseLimit * (B + 1) + 1))) := by
+  unfold tableVisitWork
+  rw [← List.length_range fuel]
+  apply sum_bound
+  intro size hSize
+  exact stageVisitWork_le M level input index T width sparseLimit _ size B _ (hB size (List.mem_range.mp hSize))
 
 /-- Visit every child of a selected partition, including children skipped after
     a failed replay. A state can carry the child demand key along each branch. -/
