@@ -1,8 +1,36 @@
 # Binary work verification for Theorem 6.1
 
-Candidate `ca33221da4039d67db92e04ec12cab6a7435efe2`, previous review
-`203fa2c`, and Lean baseline `8e04000`. The previous verdict remains open
-until the build and executable checks finish.
+**Needs changes.** Candidate `ca33221da4039d67db92e04ec12cab6a7435efe2`,
+previous review `203fa2c`, and Lean baseline `8e04000`. The indexed early-exit
+setup issue is resolved. The end-to-end bit-work issue remains open.
+
+## P1 — Eager coordinate-range allocation
+
+`DSPP/Logarithmic/CellBitGeneration.lean:56` charges the coordinate tests
+reached by `allWithWork`. The generated C for `CellTests.inBox` in
+`CellEnumeration.lean` calls `l_List_finRange` and passes the result to the
+specialized `l_List_all` before testing the first coordinate. The replay's
+membership charge omits the range construction on first-coordinate rejection.
+The root's cell generator sums this membership charge for each vertex it tests.
+
+The probe builds two prepared vertices and 32 coordinates. A lower threshold
+rejects the first comparison. Both decision paths returned `false`. The replay
+charged 514 bits with 64-bit padded field operations. The 32 eager list nodes
+require at least 2,048 bits for one field write per node. The probe exited 1.
+
+With the package built, reproduce the two observations from the worktree root.
+
+```powershell
+lake env lean --threads=1 -c .heavy/CellMembershipSetup.c DSPP/Logarithmic/CellEnumeration.lean
+rg -n ' = l_List_finRange\(v_k_| = l_List_all___at___00DSPP_Logarithmic_CellTests_inBox' .heavy/CellMembershipSetup.c
+lake env lean --threads=1 --run verification/CellMembershipSetup.lean
+```
+
+The generated C and failing executable check used the pinned compiler directly,
+with the package dependency caches and the existing candidate objects on
+`LEAN_PATH`. The small probe measures work attributed to membership in the
+stated padded bit model. It leaves the theorem's decision and witness
+conjuncts intact.
 
 ## Source review
 
@@ -43,8 +71,8 @@ python C:/Users/Saeed/agent-skills/cycle-router/heavy_slot.py run --need-gb 5 --
 ```
 
 The audit imports the root and probes dispatch, a rational shortest path
-with parallel tied labels, and width-1 table and split traces. It also checks the
-generated indexed solver C and the audited theorem axiom dependencies.
+with parallel tied labels, and width-1 table and split traces. It also checks
+the generated indexed solver C and the audited theorem axiom dependencies.
 
 ## Build checkpoint
 
@@ -55,6 +83,10 @@ revisions from the manifest and Lean compiler commit
 log are in `.heavy/harmonic-verification`. The pane contains no objects from
 any other build.
 
+The router stopped the source rebuild for this candidate after the material
+probe reproduced the issue. The 23-module checkpoint is partial and the
+complete fresh closure remains a check for the repaired candidate.
+
 ## Focused checks
 
 Candidate-generated `IndexedSolver.c` builds `List.finRange m` before
@@ -64,9 +96,9 @@ gain 256 slots compared with their arc-free inputs, and the bit-front
 guard checks the additional padded range charge. The executable arithmetic
 guards observed the three DAG operations and the widened sort-key product.
 The retained labels recover `[(1, 1), (3, 2)]` for the parallel-arc fixture.
-Fourteen certificate declarations reported only `propext`,
-`Classical.choice` and `Quot.sound` in the preliminary run against existing
-objects. The staged fresh build will rerun the full audit, including the
-split fixture.
+The root audit passed against the existing objects. Its split probe joined
+two stored one-vertex paths into the forward path and rejected the reverse
+demand. Fourteen certificate declarations reported only `propext`,
+`Classical.choice` and `Quot.sound`.
 
 Handoff: verify
