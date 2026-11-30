@@ -49,7 +49,10 @@ theorem conditioned_count_exact (E : EncodedFactors n k c x a) (assignment : Vec
       counter N.wireAnswer = N.value.toNat)
     (F : EncodedFactors n k c x a) (hF : F.endpointQuery.ports = E.endpointQuery.ports) :
     counter ((F.plan assignment).countingJoin width F).network.wireAnswer = F.endpointQuery.exactValue := by
-  rw [hCount F, EncodedGroupPlan.value_eq_exactValue F assignment hFit (hF.symm ▸ hPorts), Int.toNat_natCast]
+  have hPortsF : ∀ j : Fin x, ∃ t : Fin c, j ∈ F.endpointQuery.ports t := by
+    rw [hF]
+    exact hPorts
+  rw [hCount F, EncodedGroupPlan.value_eq_exactValue F assignment hFit hPortsF, Int.toNat_natCast]
 
 end DSPP.Sparse.EncodedFactors
 

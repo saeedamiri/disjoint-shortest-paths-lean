@@ -8,8 +8,8 @@ private def oneCrossing : EncodedFactors 2 1 2 1 2 where
   children := #v[
     ⟨#v[true, false], [0], [(0, .fixed 0, .tail 0)]⟩,
     ⟨#v[false, true], [0], [(0, .head 0, .fixed 1)]⟩]
-  rows := ((EncodedRowTrie.empty.insert (EncodedFactors.rowKey #v[true, false] [(0, 0, 0)]))
-    .insert (EncodedFactors.rowKey #v[false, true] [(0, 1, 1)]))
+  rows := EncodedRowTrie.ofKeys [EncodedFactors.rowKey #v[true, false] [(0, 0, 0)],
+    EncodedFactors.rowKey #v[false, true] [(0, 1, 1)]]
 
 private def twoGroups : PreparedQueries 2 1 2 1 2 2 :=
   PreparedQueries.ofFactors oneCrossing #v[0, 1] 1

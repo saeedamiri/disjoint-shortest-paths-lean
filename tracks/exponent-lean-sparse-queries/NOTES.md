@@ -27,6 +27,8 @@
   charges from the compiled callback and retains the plan under conditioning.
   `EncodedQueryChecks` contains executable fixtures and the axiom audit.
   Both modules await Lean elaboration.
+- No Lean process was launched after `f1c69ac`. The independent harmonic
+  check held the exclusive window when this source checkpoint was reached.
 
 ## Next steps
 
@@ -40,7 +42,7 @@
    root, so simply adding multiple paths without copying the needed objects
    fails. Shared Mathlib remains read-only. Then check `EncodedTableFactors`
    and `EncodedGroupQueries`, followed by the count, recovery and wire modules.
-2. Encode a global assignment at node `i` as
+2. The assignment proof encodes a global assignment at node `i` as
    `pack width ((plan.scope.get i).map z)`. Use `EncodedSlots.get_map` to recover
    the original local settings. For two legal node words, use
    `EncodedSlots.length_filterMap` and `EncodedArcWord.unpack_pack` to prove that
@@ -49,19 +51,17 @@
    Choose one of its occurrences, use label agreement to show all occurrences
    have that value, and use `EncodedSlots.eq_map` to prove that re-encoding gives
    the original words. Apply `Finset.card_bij` to `CountingJoin.value_eq_count`.
-   The one-or-two-node incidence follows from `query_port_endpoints` after
-   grouping. Use it to bound the sum of separator lengths by the node length.
-3. Use `endpointQuery_fix` under repeated conditioning to prove that an encoded
-   selector agrees with `EndpointQuery.selectValues`. For actual patterns, use
-   `encode_endpointQuery` and `CrossingPattern.accepts_iff` to recover the
-   crossing code and its existing witnesses.
-4. Instrument the compiled four-tag dispatcher and prove the value projection
-   equals `CountingNetwork.wireAnswer`. Charge parsing, slot scans, graph array
-   reads, endpoint occurrence checks, construction of the characteristic row
-   key, trie traversal and bit-label equality. A row key has one bit per
-   vertex plus one per role and ordered pair. Include key construction cost in
-   addition to trie depth. Bound malformed words by their actual wire length
-   and natural indices by their binary size. Keep graph and row preparation
-   outside the query loop and account for their construction separately.
-   Exercise malformed and empty inputs, row insertion, local conditions and
-   all four wire tags. Print axioms for the count, witness and price theorems.
+   `EncodedGroupCapacity` rewrites the sum of separator lengths as the
+   cardinality of a disjoint union inside the local scope.
+3. Check `EncodedEndpointQuery`, `EncodedAssignmentCount`,
+   `EncodedGroupCapacity` and `EncodedRecovery`. The recovery proof compares
+   the encoded selector with `EndpointQuery.selectValues` by induction under
+   conditioning and uses ordinary witness replay facts for actual patterns.
+4. Check `EncodedLocalWork`, `EncodedWireQueries`, `EncodedWireWork`,
+   `EncodedPreparation` and `EncodedQueryChecks`. The dispatcher answers
+   malformed words and malformed indices through separate paths. Its work
+   charges characteristic key generation as well as actual trie visits.
+   The arithmetic circuit consuming the wire provider is external. If wiring
+   it to the selector, capture `PreparedQueries` and use `fix` to preserve its
+   graph, positive rows and plan; `conditioned_count_exact` transports the
+   arithmetic backend's value contract.

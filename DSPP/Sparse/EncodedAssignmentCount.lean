@@ -15,8 +15,7 @@ def encodeAssignment (P : EncodedGroupPlan c x g) (width : ℕ)
     (z : EndpointQuery.Assignment x a) (i : Fin g) :
     P.decode width i (P.encodeAssignment width z i) = some ((P.scope.get i).map z) := by
   unfold decode encodeAssignment
-  conv_lhs => arg 3; rw [← List.length_map (f := z)]
-  exact unpack_pack width hFit _
+  simpa only [List.length_map] using unpack_pack width hFit ((P.scope.get i).map z)
 
 private theorem restrict_assignment (E : EncodedFactors n k c x a) (f : Vector (Fin g) c)
     (z : EndpointQuery.Assignment x a) (t : Fin c) :

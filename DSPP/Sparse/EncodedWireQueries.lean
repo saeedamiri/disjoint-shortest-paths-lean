@@ -36,7 +36,7 @@ def extractLabel (P : EncodedGroupPlan c x g) (width : ℕ) (i j : Fin g) (value
 def separatorWork (slots shared width : ℕ) : ℕ :=
   2 + slots + shared + shared * (slots + 4 + 3 * (width + 1))
 
-private def yesNo (test : Bool) : ℤ := if test then 1 else 0
+private def yesNo (test : Prop) [Decidable test] : ℤ := if test then 1 else 0
 
 def queryAnswer (E : EncodedFactors n k c x a) (P : EncodedGroupPlan c x g) (width : ℕ) :
     CountingQuery g → Option ℤ × ℕ
@@ -55,7 +55,7 @@ def queryAnswer (E : EncodedFactors n k c x a) (P : EncodedGroupPlan c x g) (wid
       | some vs, some us =>
         let l := P.extractLabel width i j vs
         let r := P.extractLabel width j i us
-        (some (yesNo (decide (l = r))),
+        (some (yesNo (l = r)),
           separatorWork (P.scope.get i).length ((P.shared.get i).get j).length width +
           separatorWork (P.scope.get j).length ((P.shared.get j).get i).length width +
           l.length + r.length + 1)
@@ -67,7 +67,7 @@ def queryAnswer (E : EncodedFactors n k c x a) (P : EncodedGroupPlan c x g) (wid
       | none => (none, 0)
       | some vs =>
         let l := P.extractLabel width i j vs
-        (some (yesNo (decide (l = θ))),
+        (some (yesNo (l = θ)),
           separatorWork (P.scope.get i).length ((P.shared.get i).get j).length width + l.length + θ.length + 1)
     (answer.1, 2 + θ.length + nodeWork (P.scope.get i).length w.length + answer.2)
 
@@ -89,7 +89,7 @@ theorem queryAnswer_value (E : EncodedFactors n k c x a) (P : EncodedGroupPlan c
   | interaction i j w v =>
     change (P.queryAnswer E width (.interaction i j w v)).1 =
       (if i ≠ j ∧ P.legal width a i w ∧ P.legal width a j v then
-        some (yesNo (decide (P.label (a := a) width i j w = P.label (a := a) width j i v))) else none)
+        some (yesNo (P.label (a := a) width i j w = P.label (a := a) width j i v)) else none)
     by_cases hij : i = j
     · simp [queryAnswer, hij]
     · by_cases hw : w.length = (P.scope.get i).length * width <;>
@@ -99,7 +99,7 @@ theorem queryAnswer_value (E : EncodedFactors n k c x a) (P : EncodedGroupPlan c
   | factor i j w θ =>
     change (P.queryAnswer E width (.factor i j w θ)).1 =
       (if i ≠ j ∧ P.legal width a i w ∧ θ.length = ((P.shared.get i).get j).length * width then
-        some (yesNo (decide (P.label (a := a) width i j w = θ))) else none)
+        some (yesNo (P.label (a := a) width i j w = θ)) else none)
     by_cases hij : i = j
     · simp [queryAnswer, hij]
     · by_cases hθ : θ.length = ((P.shared.get i).get j).length * width <;>
