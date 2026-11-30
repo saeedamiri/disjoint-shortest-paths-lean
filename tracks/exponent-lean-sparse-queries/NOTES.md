@@ -18,13 +18,17 @@
   `EncodedGroupCapacity`. It checks correspondence with ordinary child queries,
   equality of network value and accepted assignment cardinality, and the
   separator bound from endpoint incidence.
+- The focused runner built `EncodedRecovery` and `EncodedLocalWork`.
+  Conditioned selection agrees with exact endpoint selection, recovered
+  crossing codes satisfy the ordinary replay preconditions, and the local
+  charge includes characteristic key generation and bounded trie visits.
 
 ## Open
 
-- `EncodedRecovery` and the priced dispatcher remain under elaboration.
-  `EncodedLocalWork` initially failed on the natural list sum lemma and on
-  monotonicity lemmas absent from the local congruence database. The revised
-  proofs use the natural sum lemma and register their congruence rules locally.
+- `EncodedWireQueries` built. The first standalone `EncodedWireWork` check
+  reached the diagonal interaction branch, where rewriting equality of group
+  indices changed the index in the target without changing the earlier bound.
+  The revised proof simplifies the conditional using that equality directly.
   No proof needs the external counting recursion.
 - `EncodedPreparation` separates the row, graph and group-plan preparation
   charges from the compiled callback and retains the plan under conditioning.

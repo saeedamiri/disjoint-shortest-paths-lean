@@ -21,12 +21,15 @@ theorem selectValues_eq (counter : EncodedFactors n k c x a → ℕ) (E : Encode
       counter F = F.endpointQuery.exactValue) (js : List (Fin x)) :
     E.selectValues counter js = E.endpointQuery.selectValues EndpointCounter.direct js := by
   induction js generalizing E with
-  | nil => simp [selectValues, EndpointQuery.selectValues, hExact E rfl, EndpointCounter.direct]
+  | nil =>
+    rw [selectValues, EndpointQuery.selectValues, hExact E rfl]
+    rfl
   | cons j js ih =>
     have hFix (v : Fin a) : (E.fix j v).endpointQuery.ports = E.endpointQuery.ports := rfl
     have hTest (v : Fin a) := hExact (E.fix j v) (hFix v)
     have hNext (v : Fin a) := ih (E.fix j v) (fun F hF => hExact F (hF.trans (hFix v)))
-    simp [selectValues, EndpointQuery.selectValues, EndpointCounter.direct, hTest, hNext]
+    simp only [selectValues, EndpointQuery.selectValues, hTest, hNext, endpointQuery_fix]
+    rfl
 
 def recoverAssignment (counter : EncodedFactors n k c x a → ℕ) (E : EncodedFactors n k c x a) :
     Option (EndpointQuery.Assignment x a) := do
@@ -94,7 +97,8 @@ theorem recover_code_sound (input : TableInput G) (index : V ≃ Fin n) (trie : 
   have hPorts (j : Fin p.length) : p[j].2.1 ∈ cs := (hTags _ (List.getElem_mem j.isLt)).2.1
   have hOccurrence (j : Fin p.length) : ∃ t : Fin cs.length, j ∈ E.endpointQuery.ports t := by
     obtain ⟨t, ht⟩ := List.mem_iff_get.mp (hPorts j)
-    exact ⟨t, (mem_ports p _ j).mpr (.inl ht.symm)⟩
+    refine ⟨t, ?_⟩
+    simpa [E, EncodedFactors.endpointQuery, encode] using (mem_ports p _ j).mpr (.inl ht.symm)
   obtain ⟨z, hz, rfl⟩ := Option.map_eq_some_iff.mp hCode
   rw [EncodedFactors.recoverAssignment_eq _ _ hExact] at hz
   have hAccept := EndpointQuery.recoverAssignment_sound EndpointCounter.direct EndpointCounter.direct_exact hOccurrence hz

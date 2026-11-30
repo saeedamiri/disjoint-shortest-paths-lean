@@ -4,9 +4,11 @@ namespace DSPP.Sparse.EncodedFactors
 
 variable {n k c x a : ℕ}
 
+attribute [local gcongr] Nat.add_le_add Nat.mul_le_mul Nat.pow_le_pow_left
+
 @[simp] theorem length_demandAlphabet (n k : ℕ) :
     (demandAlphabet n k).length = k * n * n := by
-  simp [demandAlphabet, List.length_flatMap, List.map_const, List.sum_replicate, Nat.mul_assoc]
+  simp [demandAlphabet, List.length_flatMap, Nat.mul_assoc]
 
 @[simp] theorem length_rowKey (mask : Vector Bool n) (ds : List (EncodedDemand n k)) :
     (rowKey mask ds).length = n + k * n * n := by
@@ -65,12 +67,12 @@ theorem childAnswer_work (E : EncodedFactors n k c x a) (i : Fin c)
       (E.children.get i).ports.length (E.children.get i).templates.length E.conditions.length := by
   unfold childAnswer childWorkBound
   cases h : (E.children.get i).templates.mapM (materialize E.arcs loc) with
-  | none => simp [h]
+  | none => simp [h]; omega
   | some ds =>
     have hd := length_mapM_some _ _ ds h
     simp only [h, hd, Nat.add_assoc]
     gcongr
-    simpa only [length_rowKey] using E.rows.lookup_work (rowKey (E.children.get i).mask ds)
+    simpa only [length_rowKey, Nat.add_assoc] using E.rows.lookup_work (rowKey (E.children.get i).mask ds)
 
 theorem childWorkBound_mono {vertices roles slots ports templates conditions b : ℕ}
     (hn : vertices ≤ b) (hk : roles ≤ b) (hs : slots ≤ b) (hp : ports ≤ b)
