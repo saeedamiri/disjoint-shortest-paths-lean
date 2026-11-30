@@ -23,7 +23,10 @@
   `EncodedLocalWork`, `EncodedWireQueries` and `EncodedWireWork` contain the
   priced dispatcher and its value and cost proofs. These modules await Lean
   elaboration. No proof needs the external counting recursion.
-- Preparation accounting, executable fixtures and the axiom audit remain open.
+- `EncodedPreparation` separates the row, graph and group-plan preparation
+  charges from the compiled callback and retains the plan under conditioning.
+  `EncodedQueryChecks` contains executable fixtures and the axiom audit.
+  Both modules await Lean elaboration.
 
 ## Next steps
 

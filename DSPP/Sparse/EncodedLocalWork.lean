@@ -22,7 +22,7 @@ both scans at every port, template endpoint and applicable condition. The
 other terms cover the graph reads and the pairwise endpoint checks. -/
 def childRecordWork (slots ports templates conditions : ℕ) : ℕ :=
   let lookup := ports + slots + 4
-  2 + ports * (lookup + 3) + templates * (2 * lookup + 5) +
+  2 + slots + ports + templates + conditions + ports * (lookup + 3) + templates * (2 * lookup + 5) +
     conditions * (ports + lookup + 3) + (2 * templates + 1) ^ 2 + 5 * templates
 
 def childWorkBound (vertices roles slots ports templates conditions : ℕ) : ℕ :=

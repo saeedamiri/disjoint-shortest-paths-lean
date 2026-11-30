@@ -12,7 +12,7 @@ def nodeAnswer (P : EncodedGroupPlan c x g) (width alphabet : ℕ) (i : Fin g)
   if word.length = (P.scope.get i).length * width then some (P.decode width i word) else none
 
 def nodeWork (slots bits : ℕ) : ℕ :=
-  2 + slots + bits + (slots + 1) * (bits + 1) ^ 3
+  2 + 2 * slots + bits + 4 * (slots + 1) * (bits + 1) ^ 3
 
 def childrenAnswer (E : EncodedFactors n k c x a) (P : EncodedGroupPlan c x g)
     (i : Fin g) (values : List (Fin a)) : List (Fin c) → Bool × ℕ
@@ -34,7 +34,7 @@ def extractLabel (P : EncodedGroupPlan c x g) (width : ℕ) (i j : Fin g) (value
     (((P.shared.get i).get j).filterMap (EncodedSlots.get (P.scope.get i) values))
 
 def separatorWork (slots shared width : ℕ) : ℕ :=
-  2 + shared * (slots + 4 + 3 * (width + 1))
+  2 + slots + shared + shared * (slots + 4 + 3 * (width + 1))
 
 private def yesNo (test : Bool) : ℤ := if test then 1 else 0
 
