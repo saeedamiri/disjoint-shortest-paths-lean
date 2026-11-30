@@ -64,7 +64,7 @@ omit [Fintype V] in
 private theorem endpointCheck_encode (index : V ≃ Fin n) (A : Finset V) (ds : List (Demand V k)) :
     EncodedFactors.endpointCheck (mask index A) (ds.map (demand index)) = validEndpoints A ds := by
   have hends : (ds.map (demand index)).flatMap EncodedFactors.ends = (ds.flatMap endpointList).map index := by
-    simp [List.flatMap_map, List.map_flatMap, Function.comp_def, ends_map]
+    simp [List.flatMap_map, List.map_flatMap, ends_map]
   apply Bool.eq_iff_iff.mpr
   simp [EncodedFactors.endpointCheck, hends, List.nodup_map_iff index.injective, List.all_eq_true,
     validEndpoints_spec, demand]
@@ -84,7 +84,8 @@ theorem encode_endpointQuery (input : TableInput G) (index : V ≃ Fin n) (trie 
     | none => rfl
     | some D =>
       change (_ && (EncodedFactors.endpointCheck _ _ && (trie.lookup (key index cs[c] D)).1)) = _
-      rw [endpointCheck_encode, hRows] <;> rfl
+      rw [endpointCheck_encode, hRows]
+      rfl
   unfold EncodedFactors.endpointQuery CrossingPattern.query
   congr 1
   · exact funext hp

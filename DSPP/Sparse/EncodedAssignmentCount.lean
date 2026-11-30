@@ -25,8 +25,8 @@ private theorem restrict_assignment (E : EncodedFactors n k c x a) (f : Vector (
   by_cases hj : j ∈ (E.children.get t).ports
   · have hs := (E.mem_plan_scope f (f.get t) j).mpr ⟨t, rfl, hj⟩
     simp only [localSetting, EndpointQuery.localSetting, EncodedFactors.endpointQuery,
-      EncodedSlots.get_map, hj, hs, if_true]
-  · simp only [localSetting, EndpointQuery.localSetting, EncodedFactors.endpointQuery, hj, if_false]
+      EncodedSlots.get_map, hj, hs, ite_true]
+  · simp only [localSetting, EndpointQuery.localSetting, EncodedFactors.endpointQuery, hj, ite_false]
 
 private theorem pack_eq_iff (hFit : a ≤ 2 ^ width) {s t : List (Fin a)}
     (hl : s.length = t.length) : pack width s = pack width t ↔ s = t := by
@@ -95,7 +95,7 @@ private theorem encode_injective (E : EncodedFactors n k c x a) (f : Vector (Fin
   have he := congrFun h i
   have hm := (pack_eq_iff hFit (by simp [List.length_map])).mp he
   have hGet := congrArg (fun values => EncodedSlots.get ((E.plan f).scope.get i) values j) hm
-  simpa only [EncodedSlots.get_map, hi, if_true, Option.some.injEq] using hGet
+  simpa only [EncodedSlots.get_map, hi, ite_true, Option.some.injEq] using hGet
 
 private theorem exists_assignment (E : EncodedFactors n k c x a) (f : Vector (Fin g) c)
     (hFit : a ≤ 2 ^ width) (hScope : ∀ j, ∃ i, j ∈ (E.plan f).scope.get i)
