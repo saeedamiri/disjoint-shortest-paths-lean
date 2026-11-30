@@ -64,6 +64,12 @@ PRODUCT_PORT = {
     'Printed.GroupingEntry': ('8e535824a4206caafcd467fdf10d09dd464c969b9ff101319fa72b485191a9eb', 2),
     'StepMachines.Prog.GridLoop': ('583d25f4b191778710955969a37998f8555ad0691e8216f04e2cfdea67eb1d61', 3),
 }
+PRODUCT_ONE_PORT = {
+    'ClauseBound.ParityChecks.Approx': ('912b0ad5ed4523a581b05ccadfbfb54a7d3fa4afc2a789412ccfb54eefd0e2e6', 1),
+    'Eight.SecCrossing_Fact': ('dd16f6160016a3fafc6eab359e0e84078958fdd3f1b371ae14fe35ffc185f1ab', 1),
+    'Eight.SecCrossing_PiecesAC': ('8c4e4446d5d7db62dcf2916f086ebce170c065fc89972bf8e89ce9fc45b6a573', 1),
+    'Groundwork.Cross.Bit': ('eaf29a3403e18fddd13878760bde32462c1a9559597ebf9c34fe58d1b2799853', 1),
+}
 IMPORT = re.compile(r'^(?:(?:public|private|meta) )*import (?:all )?([\w.]+)', re.M)
 
 
@@ -124,7 +130,10 @@ def build_environment():
 def source_for_build(name, relative, original):
     family = 'GeneralPieces.GenF.'
     derivative = DERIVATIVE_PORT.get(name.removeprefix(family)) if name.startswith(family) else None
-    patch = derivative or PRODUCT_PORT.get(name)
+    coefficient = name == 'AppHalfPiecesStatement'
+    patch = derivative or PRODUCT_PORT.get(name) or PRODUCT_ONE_PORT.get(name)
+    if coefficient:
+        patch = ('92984acebeb2f2b82b38eadaebe733bb27583e00bb9ee9e11ba0dfe20b409514', 4)
     if patch is None:
         return UPSTREAM / relative, original
     expected, count = patch
@@ -132,6 +141,22 @@ def source_for_build(name, relative, original):
         sys.exit(f'Pinned source checksum mismatch: {relative}')
     if derivative:
         patched, changed = re.subn(rb'\bpderiv (A|R|S|Tv) ', rb'pderiv (R := \1) ', original)
+    elif coefficient:
+        replacements = {
+            'coeff (Multiset.toFinsupp μ) f': 'f.coeff (Multiset.toFinsupp μ)',
+            'coeff m a': 'a.coeff m',
+            'coeff m f': 'f.coeff m',
+            'coeff 0 (op a (-(h : ℤ)) b)': '(op a (-(h : ℤ)) b).coeff 0',
+        }
+        patched = original
+        changed = 0
+        for old, new in replacements.items():
+            if patched.count(old.encode()) != 1:
+                sys.exit(f'Unexpected polynomial coefficient match: {relative}')
+            patched = patched.replace(old.encode(), new.encode())
+            changed += 1
+    elif name in PRODUCT_ONE_PORT:
+        patched, changed = re.subn(rb'\bprod_le_one (?=\()', 'prod_le_one₀ '.encode(), original)
     else:
         patched, changed = re.subn(rb'\bprod_le_prod (?=\()', 'prod_le_prod₀ '.encode(), original)
     if changed != count:

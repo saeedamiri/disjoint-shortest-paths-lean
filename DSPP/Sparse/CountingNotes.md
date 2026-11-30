@@ -52,10 +52,12 @@ The runner checks the archive digest and the extracted Lean sources, license
 and notice against the archive. It adapts uses of `MvPowerSeries.pderiv` in
 `GeneralPieces.GenF` to the Lean 4.36 Mathlib API by supplying the ring as the
 named argument `R`. The nine input files have individual digest and match
-count guards. The two-hypothesis product comparison is now named
-`Finset.prod_le_prod₀`. For `Real.exp_one_pow`, the overlay uses the same
-identity obtained from `Real.exp_nat_mul` at one. Those edits have the
-same digest and match count guards. The modified copies go in `.counting/port`.
+count guards. The two-hypothesis product bounds are now named
+`Finset.prod_le_prod₀` and `Finset.prod_le_one₀`. The exponential rewrite
+uses `Real.exp_nat_mul` at one. In `AppHalfPiecesStatement`, multivariate
+polynomial coefficients now take the polynomial before the index. Those
+edits have the same digest and match count guards. The modified copies go
+in `.counting/port`.
 
 Use the Lean 4.36.0 Elan toolchain and a precompiled `.lake/packages` junction
 with Mathlib `fc4f59e577feb1a4956671bc04ac18aaaf8cd842`. The runner reads the
@@ -81,13 +83,13 @@ a focused replay. To run a bridge check in the same import environment, use
 `python .counting/build.py --env <Lean 4.36 executable> <file>`.
 
 The guarded source check passed for 1,047 Lean inputs, including the 633 in
-the import closure. The first exclusive serial replay checked 20 modules and
-reported the product and exponential API changes in
-`PaddedDescent.Col.Colouring`. The resulting overlay passes the source
-checks. The Lean replay of that adaptation and the audit of the five entry
-points are pending. Two overlapping attempts hit the disk floor. Resume with
-an exclusive compile window and reuse the private build keys. Lean 4.33.1 is
-absent from the local toolchains, and the junction supplies the 4.36 cache.
+the import closure. Focused replay checked `PaddedDescent.Col.Colouring`,
+`AppHalfPiecesStatement`, and `ClauseBound.ParityChecks.Approx` with their
+compatibility edits. The latest exclusive replay checked the first 73
+modules. Its window expired while checking `ClauseBound.Part.Bits`.
+Resume with an exclusive compile window and reuse the private build keys.
+The five-entry-point audit is pending. Lean 4.33.1 is absent from the local
+toolchains, and the junction supplies the 4.36 cache.
 
 To map `CountingNetwork` to the upstream network, take the settings from
 `CountingNetwork.settings`, the sizes from its metadata, and the query answers
