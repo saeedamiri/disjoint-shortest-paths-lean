@@ -1,5 +1,6 @@
 import DSPP.Logarithmic.IndexedSolver
 import DSPP.Logarithmic.PreprocessExamples
+import DSPP.Logarithmic.RationalPrecision
 
 namespace DSPP.Logarithmic.Preprocess
 
@@ -52,6 +53,29 @@ private def exitWithArcs {k : ℕ} (sources targets : Vector (Fin 2) k) :
 #guard (exitWithArcs #v[] #v[]).slots == 257
 #guard (exitWithArcs #v[0, 1] #v[1, 1]).solve.isNone
 #guard (exitWithArcs #v[0, 1] #v[1, 1]).slots == 279
+
+private def singleton : IndexedBinaryInput 1 0 1 where
+  tails := #v[]
+  heads := #v[]
+  sources := #v[0]
+  targets := #v[0]
+  numerators := #v[]
+  denominators := #v[]
+  numerator_pos e := e.elim0
+  denominator_pos e := e.elim0
+
+private def singletonTable :=
+  let index := IndexedBinaryInput.normalizedIndex 1 1
+  let b := prepareBinary singleton.weights singleton.tails.get singleton.heads.get
+    singleton.sources.get singleton.targets.get index (List.finRange 0)
+  binaryTableInput singleton.weights singleton.tails.get singleton.heads.get singleton.sources.get
+    singleton.targets.get index (List.finRange 0) List.mem_finRange b rfl
+
+#guard (singletonTable.rank (DirectedInput.sink (DirectedInput.originalPair (0 : Fin 1)))) == 23
+
+example : (singletonTable.rank (DirectedInput.sink (DirectedInput.originalPair (0 : Fin 1)))).size ≤
+    singleton.weights.numeratorBits + singleton.weights.denominatorBits + (45 : ℕ).size :=
+  binarySortKey_size _ _ _ _ _ _ _ List.mem_finRange _
 
 private def lineTests : CellTests (Fin 2) 1 where
   coordinateLE _ u v := decide (u ≤ v)
