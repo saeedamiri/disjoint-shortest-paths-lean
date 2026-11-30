@@ -1,4 +1,4 @@
-import DSPP.Logarithmic.TableTrace
+import DSPP.Logarithmic.EnumerationTrace
 
 namespace DSPP.Logarithmic
 
@@ -8,12 +8,39 @@ section SetRecords
 
 variable {α : Type*} [DecidableEq α]
 
+private def fullAny (test : α → Bool) : List α → Bool
+  | [] => false
+  | a :: as =>
+    let tail := fullAny test as
+    test a || tail
+
+omit [DecidableEq α] in
+private theorem fullAny_result (test : α → Bool) (xs : List α) : fullAny test xs = xs.any test := by
+  induction xs with
+  | nil => rfl
+  | cons a xs ih => simp [fullAny, ih]
+
+private def fullSubset (ys : List α) : List α → Bool
+  | [] => true
+  | a :: as =>
+    let tail := fullSubset ys as
+    fullAny (fun b => decide (a = b)) ys && tail
+
+private theorem fullSubset_result (xs ys : List α) :
+    fullSubset ys xs = true ↔ ∀ x ∈ xs, x ∈ ys := by
+  induction xs with
+  | nil => simp [fullSubset]
+  | cons a xs ih =>
+    simp only [fullSubset, fullAny_result, Bool.and_eq_true, List.any_eq_true, decide_eq_true_eq,
+      ih, List.mem_cons]
+    grind
+
 private def listSubsetProbe (xs ys : List α) : Bool × Nat :=
-  (xs.all fun x => decide (x ∈ ys), xs.length * (ys.length + 1))
+  (fullSubset ys xs, xs.length * (ys.length + 1))
 
 private theorem listSubsetProbe_result (xs ys : List α) :
     (listSubsetProbe xs ys).1 = true ↔ ∀ x ∈ xs, x ∈ ys := by
-  simp [listSubsetProbe, List.all_eq_true]
+  exact fullSubset_result xs ys
 
 private theorem listSubsetProbe_perm (xs xs' ys ys' : List α) (hx : xs.Perm xs') (hy : ys.Perm ys') :
     listSubsetProbe xs ys = listSubsetProbe xs' ys' := by
@@ -156,14 +183,14 @@ theorem splitRecordTrace_result (input : TableInput G) (rows : List (TableRow V 
       cases readRows rows B (rightDemands A (allChains code ds)) <;> rfl
   · rfl
 
-theorem splitRecordTrace_visits (input : TableInput G) (W : Nat) (cells : List (Finset V))
-    (stage : Nat) (U A B : Finset V) {ds : List (Demand V k)} (hds : ds.length ≤ W)
+theorem splitRecordTrace_visits_of_rows (input : TableInput G) (W : Nat)
+    (rows : List (TableRow V k)) (hrows : ∀ row ∈ rows, row.demands.card ≤ W)
+    (U A B : Finset V) {ds : List (Demand V k)} (hds : ds.length ≤ W)
     {code : List (ArcDemand V k)} (hcode : code.length ≤ 2 * W) :
     let n := Fintype.card V
     let D := W * (2 * W + 1)
-    (splitRecordTrace input (earlier input W cells stage) U A B ds code).2 ≤
-      2 * (earlier input W cells stage).length * (3 + 2 * n * (n + 1) + 2 * D * (D + 1)) := by
-  let rows := earlier input W cells stage
+    (splitRecordTrace input rows U A B ds code).2 ≤
+      2 * rows.length * (3 + 2 * n * (n + 1) + 2 * D * (D + 1)) := by
   let subs := allChains code ds
   let D := W * (2 * W + 1)
   have hkey : subs.length ≤ D := (allChains_length_le code ds).trans
@@ -171,7 +198,7 @@ theorem splitRecordTrace_visits (input : TableInput G) (W : Nat) (cells : List (
   have hW : W ≤ D := Nat.le_mul_of_pos_right W (Nat.succ_pos _)
   have hr (row : TableRow V k) (hm : row ∈ rows) :
       row.cell.card ≤ Fintype.card V ∧ row.demands.card ≤ D :=
-    ⟨Finset.card_le_univ _, (earlier_row_demands_le input W cells stage row hm).trans hW⟩
+    ⟨Finset.card_le_univ _, (hrows row hm).trans hW⟩
   have hb {f : Demand V k → Bool} : (subs.filter f).toFinset.card ≤ D :=
     (List.toFinset_card_le (l := subs.filter f)).trans ((List.length_filter_le _ _).trans hkey)
   have hL := rowRecordTrace_visits A (leftDemands A subs) rows (Finset.card_le_univ A)
@@ -187,5 +214,86 @@ theorem splitRecordTrace_visits (input : TableInput G) (W : Nat) (cells : List (
     · rw [two_mul, Nat.add_mul]
       exact Nat.add_le_add hL hR
   · exact Nat.zero_le _
+
+theorem splitRecordTrace_visits (input : TableInput G) (W : Nat) (cells : List (Finset V))
+    (stage : Nat) (U A B : Finset V) {ds : List (Demand V k)} (hds : ds.length ≤ W)
+    {code : List (ArcDemand V k)} (hcode : code.length ≤ 2 * W) :
+    let n := Fintype.card V
+    let D := W * (2 * W + 1)
+    (splitRecordTrace input (earlier input W cells stage) U A B ds code).2 ≤
+      2 * (earlier input W cells stage).length * (3 + 2 * n * (n + 1) + 2 * D * (D + 1)) :=
+  splitRecordTrace_visits_of_rows input W _ (earlier_row_demands_le input W cells stage) U A B hds hcode
+
+/-- Share the generated crossing-code batch between its generation count and
+the actual search. The callback implements the two child queries and returns
+the work of the record probes that were reached. -/
+def countedRecordSplits (input : TableInput G) (W : Nat) (cells : List (Finset V))
+    (rows : List (TableRow V k)) (U : Finset V) (ds : List (Demand V k)) :
+    Option (TableWitness V k) × Nat :=
+  let codes := tuplesWithWork (taggedAlphabet input ds) (2 * W)
+  let search := countedSearch (fun A => countedSearch (fun B =>
+    if decide (ProperPartition U A B) then
+      countedSearch (splitRecordTrace input rows U A B ds) codes.1
+    else (none, 0)) cells) cells
+  (search.1, codes.2.2 + search.2)
+
+theorem countedRecordSplits_result (input : TableInput G) (W : Nat) (cells : List (Finset V))
+    (rows : List (TableRow V k)) (U : Finset V) (ds : List (Demand V k)) (h : input.leaf U ds = none) :
+    (countedRecordSplits input W cells rows U ds).1 =
+      evaluateEntry input W cells (readRows rows) U ds := by
+  unfold countedRecordSplits
+  simp only [tuplesWithWork_eq, countedSearch_result, evaluateEntry, h]
+  congr 1
+  funext A
+  congr 1
+  funext B
+  split <;> simp [countedSearch_result, splitRecordTrace_result, *]
+
+def rowProbeFactor (n W : Nat) : Nat :=
+  let D := W * (2 * W + 1)
+  3 + 2 * n * (n + 1) + 2 * D * (D + 1)
+
+theorem rowProbeFactor_pos (n W : Nat) : 1 ≤ rowProbeFactor n W := by
+  simp only [rowProbeFactor]
+  omega
+
+theorem countedRecordSplits_work (input : TableInput G) (W : Nat) (cells : List (Finset V))
+    (rows : List (TableRow V k)) (hrows : ∀ row ∈ rows, row.demands.card ≤ W)
+    (U : Finset V) {ds : List (Demand V k)} (hds : ds.length ≤ W) :
+    let codes := boundedTuples (taggedAlphabet input ds) (2 * W)
+    let F := rowProbeFactor (Fintype.card V) W
+    (countedRecordSplits input W cells rows U ds).2 ≤
+      tupleRecords (taggedAlphabet input ds) (2 * W) +
+        splitSlots cells.length (rows.length * F) codes.length := by
+  simp only [countedRecordSplits, tuplesWithWork_eq]
+  apply Nat.add_le_add_left
+  let codes := boundedTuples (taggedAlphabet input ds) (2 * W)
+  let F := rowProbeFactor (Fintype.card V) W
+  let B := codes.length * (2 * (rows.length * F) + 1)
+  have h : cells.length * (cells.length * (B + 1) + 1) =
+      splitSlots cells.length (rows.length * F) codes.length := by
+    unfold splitSlots B
+    ring
+  rw [← h]
+  apply countedSearch_work
+  intro A _
+  apply countedSearch_work
+  intro C _
+  split
+  · apply countedSearch_work
+    intro code hc
+    have hcode := (mem_boundedTuples.mp hc).1
+    simpa only [F, rowProbeFactor, mul_assoc] using
+      splitRecordTrace_visits_of_rows input W rows hrows U A C hds hcode
+  · exact Nat.zero_le _
+
+theorem splitSlots_refine (m rows codes factor : Nat) (h : 1 ≤ factor) :
+    splitSlots m (rows * factor) codes ≤ splitSlots m rows codes * factor := by
+  unfold splitSlots
+  rw [Nat.add_mul, Nat.mul_assoc (m ^ 2), Nat.add_mul, Nat.one_mul,
+    Nat.mul_assoc codes, Nat.add_mul, Nat.one_mul]
+  simp only [Nat.mul_assoc]
+  gcongr
+  simpa only [Nat.mul_one] using Nat.mul_le_mul_left m h
 
 end DSPP.Logarithmic
