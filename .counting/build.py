@@ -91,7 +91,7 @@ def run_checked(command, timeout, env=None, capture=True):
         result = subprocess.run(command, cwd=ROOT, timeout=timeout, env=env,
                                 stdout=log, stderr=subprocess.STDOUT)
         log.seek(0)
-        result.stdout = log.read().decode('utf-8', errors='replace')
+        result.stdout = log.read().decode('utf-8', errors='replace').replace('\r\n', '\n')
     return result
 
 

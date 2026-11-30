@@ -28,6 +28,12 @@ class ReplayChecks(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, 'free bytes'):
                 build.require_resources()
 
+    def test_compiler_output_normalizes_windows_line_endings(self):
+        script = "import sys; sys.stdout.buffer.write(b'first\\r\\nsecond\\r\\n')"
+        with patch.object(build, 'require_resources'):
+            result = build.run_checked([sys.executable, '-c', script], 5)
+        self.assertEqual(result.stdout, 'first\nsecond\n')
+
     def test_forced_runner_exit_terminates_its_child(self):
         script = """
 import subprocess
