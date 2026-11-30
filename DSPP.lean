@@ -34,3 +34,4 @@ import DSPP.Logarithmic.RecordTrace
 import DSPP.Logarithmic.IndexedRecordTrace
 import DSPP.Logarithmic.RelaxationTrace
 import DSPP.Logarithmic.WeightTrace
+import DSPP.Logarithmic.IndexedBitSolver

@@ -318,10 +318,13 @@ orders and incidence. Successful entries store their paths for later reads.
 
 The unit-cost arithmetic model uses an exact order-comparison primitive on the
 reals. Binary rationals instead use scaled natural weights and signed integer
-coordinates. The work theorems count the nested enumeration, sweep, split,
-row-probe and preprocessing slots independently of the magnitudes of the arc
-weights. A mask contains at most the vertices of the graph. Row probes compare
-one mask and one bounded demand set. Chain incidence uses tuples of length at
-most twice the width, and stored witnesses have at most one record per used
-vertex. These operations add polynomial factors in the record sizes. The precision theorems apply to the actual binary data and
-intermediate relaxation candidates. These bounds apply to the algorithmic cost model.
+coordinates. The indexed binary replay charges preprocessing arithmetic at
+its signed bit widths and tracks the field operations in the enumeration,
+sweep, split, row probes and recovery. Each random-access field instruction
+includes a binary address, payload and control bit. Preprocessing uses a
+local address context, and the composed replay bounds the wider address
+space used by the table. The ready branch passes the prepared arrays, label
+table and sorted vertex list into the cell stage. Row probes compare one
+mask and one bounded demand set. A stored witness has at most one vertex
+record per vertex used by that row. The indexed binary theorem bounds setup
+and the cost per slot by fixed polynomials in the explicit input length.

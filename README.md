@@ -48,16 +48,19 @@ table.
 - `DSPP.Logarithmic.ExactReal.realDSPP` applies to positive real lengths with
   an exact scalar comparison primitive. It covers directed multigraphs and
   returns original arc labels.
-- `DSPP.Logarithmic.Preprocess.IndexedBinaryInput.indexedRationalDSPP` certifies
-  the executable solver on explicit binary rationals. Its witness is a vector
-  of lists of original arc labels and vertices. The precision lemmas
-  `prepareBinary_round_bits`, `rational_candidate_size`,
-  `rational_deviation_size` and `centeredPrecision_le` cover arithmetic and
-  coordinate comparisons in the binary implementation.
+- `DSPP.Logarithmic.Preprocess.IndexedBinaryInput.indexedBinaryDSPP` certifies
+  the decision, witness and bit work for explicit binary rationals. The replay
+  returns the executable solver's exact answer. A positive answer is a vector
+  of lists of original arc labels and vertices.
 
-The work bounds count arithmetic and comparison visits and table loop slots.
-The exponent is a constant times `k * log2 (k + 1)`. The coefficients depend
-only on the pair count. The preprocessing terms are polynomial.
+The binary replay uses the same prepared arrays, sorted vertex order, cell
+and table generation, and witness recovery as the solver. Its random-access
+bit model charges comparisons, additions and subtractions linearly and schoolbook
+multiplication and division quadratically in the maximum signed operand or result
+width. Field accesses pay for the address, payload and control widths. For explicit input
+length lower bound `L`, the theorem gives `O(L^38 + L^30 f(k) (n+1)^e)`, where
+`e = 54540 * (k * log2 (k + 1))`. The exact-real work bounds use arithmetic
+visits and table loop slots.
 
 
 ## Building

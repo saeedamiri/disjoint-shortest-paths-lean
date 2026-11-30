@@ -62,15 +62,16 @@ theorem cellAddress_fits {a : Nat}
 
 private abbrev normalizedVertices (N p : Nat) : Nat := N + (pairCount p + pairCount p)
 
-/-- Run the cell generator, table and recovery on the prepared state. -/
-def preparedCellStage
+/-- Run the cell generator, table and recovery on the supplied prepared state
+and vertex order. -/
+def preparedCellStageWithInput
     (prepared : BinaryPrepared (Fin m) (normalizedVertices N p) p)
     (h : prepared = prepareBinary I.weights I.tails.get I.heads.get I.sources.get I.targets.get
-      (normalizedIndex N p) (List.finRange m)) :
+      (normalizedIndex N p) (List.finRange m))
+    (input : TableInput (binaryModel I.weights I.tails.get I.heads.get I.sources.get I.targets.get
+      (normalizedIndex N p) (List.finRange m) List.mem_finRange prepared h)) :
     Option (Vector (List (Fin m × Fin N)) p) × Nat :=
   let index := normalizedIndex N p
-  let input := binaryTableInput I.weights I.tails.get I.heads.get I.sources.get I.targets.get
-    index (List.finRange m) List.mem_finRange prepared h
   let field := I.cellWordWork
   let query := cellQueryWithWork prepared.data index field
   let cells := cellsWithWork query field input.vertices
@@ -80,6 +81,15 @@ def preparedCellStage
   | some Q =>
     let recovered := recoverWithWork field index prepared.labels Q
     (some recovered.1, cells.2 + table.2 + field + recovered.2)
+
+def preparedCellStage
+    (prepared : BinaryPrepared (Fin m) (normalizedVertices N p) p)
+    (h : prepared = prepareBinary I.weights I.tails.get I.heads.get I.sources.get I.targets.get
+      (normalizedIndex N p) (List.finRange m)) :
+    Option (Vector (List (Fin m × Fin N)) p) × Nat :=
+  I.preparedCellStageWithInput prepared h
+    (binaryTableInput I.weights I.tails.get I.heads.get I.sources.get I.targets.get
+      (normalizedIndex N p) (List.finRange m) List.mem_finRange prepared h)
 
 /-- The cell and recovery contribution of the indexed replay. The
 prepared data and the supplied vertex order are the incoming state of
@@ -107,7 +117,7 @@ theorem preparedCellStage_result
   have hcells := cellsWithWork_result (cellQueryWithWork b.data index I.cellWordWork)
     I.cellWordWork input.vertices input.vertices_complete (preparedCellTests b.data index)
     (cellQueryWithWork_result b.data index I.cellWordWork)
-  unfold preparedCellStage
+  unfold preparedCellStage preparedCellStageWithInput
   dsimp only
   rw [hcells, tableWithBitWork_result]
   unfold solveNormalizedAt
