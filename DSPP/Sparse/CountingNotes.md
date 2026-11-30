@@ -33,33 +33,44 @@ The entry points live in its `eth/proof` directory.
 | `rates/GeneralPieces/Num/PartA.lean` | `GeneralPieces.PartA.K_lt_le` |
 
 The textual transitive import closure of these entry points has 627 files and
-142 distinct imports outside the project. Compile that closure in its library
-roots with the existing Mathlib package paths and direct Lean output in a
-private build directory. The source link in Nguyen's reference [8] identifies
-the repository. Its pinned source archive has SHA-256
+142 distinct imports outside the project. The source link in Nguyen's
+reference [8] identifies the repository. Save the pinned source archive as
+`.counting/source.tar.gz`. Its SHA-256 is
 `1da67a2aff7f59a1b1489d1b18ff1079671dc70c11d9dfa93c39988fafa421ac`.
-Extract its `eth` subtree, preserve its license and notice, and keep the
-source unchanged. The local Lean 4.36 build uses Mathlib revision
-`fc4f59e577feb1a4956671bc04ac18aaaf8cd842`. An initial replay stopped at the
-5 GB free-space floor. The next replay compiled eight modules and hit the
-changed `MvPowerSeries.pderiv` argument in `GeneralPieces.GenF.PDeriv`.
-The runner checks that source file's SHA-256, then creates a local copy with
-its twenty `pderiv A` calls written `pderiv (R := A)`. The patched module and
-its two local imports compile on Lean 4.36. The next full replay verified nine
-modules and stopped on another call to the older API in
-`GeneralPieces.GenF.Coeff`. The full build and the axiom audit of the five
-upstream theorems are pending.
-
-The local runner uses `.upstream-counting/eth/proof` for read-only sources,
-`.counting/lib` for their compiled objects, and `lake env` for the package
-paths. It checks free space before each module. From this worktree, the
-replay and subsequent audit use the following commands, with `leanBin`
-pointing to the Lean 4.36 `bin` directory.
+Extract its `eth` subtree once, including `LICENSE` and `NOTICE`.
 
 ```powershell
-python "$env:USERPROFILE/agent-skills/cycle-router/heavy_slot.py" run --need-gb 3 --name sparse-counting --log .heavy/counting.log -- python .counting/build.py
-python .counting/build.py --env "$leanBin/lean.exe" .counting/Audit.lean
+$Rev = '16a5ce41304fcdaea4e0be7c132e1c361dc26da5'
+$Archive = (Resolve-Path .counting/source.tar.gz).Path
+(Get-FileHash $Archive -Algorithm SHA256).Hash.ToLower()
+New-Item .upstream-counting -ItemType Directory -Force | Out-Null
+tar -xf $Archive -C .upstream-counting --strip-components 1 "formal-math-$Rev/eth"
 ```
+
+The runner checks the archive digest and the extracted Lean sources, license
+and notice against the archive. It adapts uses of `MvPowerSeries.pderiv` in
+`GeneralPieces.GenF` to the Lean 4.36 Mathlib API by supplying the ring as the
+named argument `R`. The nine input files have individual digest and match
+count guards. The modified copies go in `.counting/port`.
+
+Use the Lean 4.36.0 Elan toolchain and a precompiled `.lake/packages` junction
+with Mathlib `fc4f59e577feb1a4956671bc04ac18aaaf8cd842`. The runner reads the
+package revisions from the Lake manifest and reads paths directly from the
+precompiled libraries. It compiles each upstream module in its own library
+root and puts all outputs in `.counting/lib`. Cache keys include the compiler,
+package revisions, source bytes and local import keys. The closure replay
+ends with the five axiom checks in `.counting/Audit.lean`.
+
+```powershell
+python .counting/build.py --check-source
+python "$env:USERPROFILE/agent-skills/cycle-router/heavy_slot.py" run --need-gb 8 --floor-gb 4 --name sparse-counting-replay --log .heavy/counting-replay.log -- python .counting/build.py --time-limit 5400
+```
+
+Run the full replay with a fresh project watchdog heartbeat. The runner
+checks the 5 GB disk floor before compiling each module. Use `--audit` to
+repeat the audit against a complete cache, or `--only` followed by module
+names for a focused replay. To run a bridge check in the same import
+environment, use `python .counting/build.py --env <Lean 4.36 executable> <file>`.
 
 To map `CountingNetwork` to the upstream network, take the settings from
 `CountingNetwork.settings`, the sizes from its metadata, and the query answers

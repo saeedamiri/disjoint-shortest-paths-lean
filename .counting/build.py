@@ -1,6 +1,6 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
-import concurrent.futures as cf
+import argparse
 import hashlib
 import json
 import os
@@ -8,41 +8,32 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
+import time
+from graphlib import TopologicalSorter
 from pathlib import Path
 
-sys.stdout.reconfigure(encoding='utf-8', errors='backslashreplace')
+ROOT = Path(__file__).resolve().parents[1]
+PRIVATE = ROOT / '.counting'
+UPSTREAM = ROOT / '.upstream-counting' / 'eth'
+PORT = PRIVATE / 'port'
+OUTPUT = PRIVATE / 'lib'
+LEAN = Path(os.environ['USERPROFILE']) / '.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean.exe'
 
-root = Path.cwd()
-proof = root / '.upstream-counting' / 'eth' / 'proof'
-port = root / '.counting' / 'port'
-home = Path(os.environ['USERPROFILE'])
-tool = home / '.elan' / 'toolchains' / 'leanprover--lean4---v4.36.0' / 'bin'
-out = root / '.counting' / 'lib'
-env = dict(os.environ)
-
-
-def package_paths():
-    manifest = json.loads((root / 'lake-manifest.json').read_text(encoding='utf-8'))
-    packages = manifest['packages']
-    pinned_mathlib = 'fc4f59e577feb1a4956671bc04ac18aaaf8cd842'
-    if not any(p['name'] == 'mathlib' and p['rev'] == pinned_mathlib for p in packages):
-        sys.exit(f'Expected Mathlib {pinned_mathlib} in lake-manifest.json')
-    dirs = []
-    for package in reversed(packages):
-        directory = (root / manifest['packagesDir'] / package['name']).resolve()
-        actual = subprocess.check_output([
-            'git', '-c', f'safe.directory={directory.as_posix()}', '-C', str(directory),
-            'rev-parse', 'HEAD',
-        ], text=True).strip()
-        if actual != package['rev']:
-            sys.exit(f'Package revision mismatch: {directory} ({actual})')
-        dirs.append(directory / '.lake' / 'build' / 'lib' / 'lean')
-    return dirs
-
-
-local_lib = root / '.lake' / 'build' / 'lib' / 'lean'
-env['LEAN_PATH'] = os.pathsep.join(map(str, [out, *package_paths(), local_lib]))
-
+SOURCE_REVISION = '16a5ce41304fcdaea4e0be7c132e1c361dc26da5'
+ARCHIVE_HASH = '1da67a2aff7f59a1b1489d1b18ff1079671dc70c11d9dfa93c39988fafa421ac'
+MATHLIB_REVISION = 'fc4f59e577feb1a4956671bc04ac18aaaf8cd842'
+LEAN_REVISION = '611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9'
+LEAN_OPTIONS = ['--threads=1', '-DautoImplicit=false', '-DrelaxedAutoImplicit=false',
+                '-Dpp.unicode.fun=true', '-Dexponentiation.threshold=2048']
+ENTRY_POINTS = {
+    'CountedInstance.Main': 'CountedInstance.theRecursionMeetsTheHypothesis',
+    'CountedRecursion.Main': 'ExplicitCost.recursionSolves',
+    'ExplicitCost.GroupingLemma': 'ExplicitCost.groupingExplicit',
+    'ExplicitCost.GroupingPoly': 'ExplicitCost.groupingPoly',
+    'GeneralPieces.Num.PartA': 'GeneralPieces.PartA.K_lt_le',
+}
+STANDARD_AXIOMS = {'propext', 'Classical.choice', 'Quot.sound'}
 DERIVATIVE_PORT = {
     'Borel': ('125465bdfc9351ae76165ee7e94b0cdbe9002a3f760e4ab4fac0b61344ff559e', 11),
     'Bra': ('216bb98423620a2dc92ebd611ee148af16f5b2d2fb20bbdb65ab9956ac3a6941', 2),
@@ -56,106 +47,196 @@ DERIVATIVE_PORT = {
 }
 
 
-def source_for_build(name, path):
-    patch = DERIVATIVE_PORT.get(name.removeprefix('GeneralPieces.GenF.'))
-    if not name.startswith('GeneralPieces.GenF.') or patch is None:
-        return path
-    original = path.read_bytes()
+def build_environment():
+    version = subprocess.check_output([LEAN, '--version'], text=True).strip()
+    if 'version 4.36.0,' not in version or f'commit {LEAN_REVISION},' not in version:
+        sys.exit(f'Unexpected compiler: {version}')
+    manifest = json.loads((ROOT / 'lake-manifest.json').read_text(encoding='utf-8'))
+    packages = manifest['packages']
+    if not any(p['name'] == 'mathlib' and p['rev'] == MATHLIB_REVISION for p in packages):
+        sys.exit(f'Expected Mathlib {MATHLIB_REVISION} in lake-manifest.json')
+    lib_dirs = []
+    for package in reversed(packages):
+        directory = (ROOT / manifest['packagesDir'] / package['name']).resolve()
+        actual = subprocess.check_output([
+            'git', '-c', f'safe.directory={directory.as_posix()}', '-C', directory,
+            'rev-parse', 'HEAD',
+        ], text=True).strip()
+        if actual != package['rev']:
+            sys.exit(f'Package revision mismatch: {directory} ({actual})')
+        lib_dirs.append(directory / '.lake/build/lib/lean')
+    env = dict(os.environ, LEAN_PATH=os.pathsep.join(map(str, [OUTPUT, *lib_dirs])))
+    identity = [version, LEAN_OPTIONS, [(p['name'], p['rev']) for p in packages]]
+    return env, json.dumps(identity).encode()
+
+
+def source_for_build(name, relative, original):
+    family = 'GeneralPieces.GenF.'
+    patch = DERIVATIVE_PORT.get(name.removeprefix(family)) if name.startswith(family) else None
+    if patch is None:
+        return UPSTREAM / relative, original
     expected, count = patch
     if hashlib.sha256(original).hexdigest() != expected:
-        sys.exit(f'Pinned source checksum mismatch: {path}')
+        sys.exit(f'Pinned source checksum mismatch: {relative}')
     patched, changed = re.subn(rb'\bpderiv (A|R|S|Tv) ', rb'pderiv (R := \1) ', original)
     if changed != count:
-        sys.exit(f'Unexpected derivative calls: {path}')
-    target = port / path.relative_to(proof)
+        sys.exit(f'Unexpected derivative calls: {relative}')
+    target = PORT / relative
     target.parent.mkdir(parents=True, exist_ok=True)
-    if not target.exists() or target.read_bytes() != patched:
+    if not target.is_file() or target.read_bytes() != patched:
         target.write_bytes(patched)
-    return target
+    return target, patched
 
-sources = {}
-imports = {}
-for path in proof.rglob('*.lean'):
-    relative = path.relative_to(proof)
-    name = '.'.join(relative.parts[1:])[:-5] if len(relative.parts) > 1 else path.stem
-    path = source_for_build(name, path)
-    txt = path.read_text(encoding='utf-8-sig')
-    sources[name] = path
-    imports[name] = set(re.findall(r'^(?:(?:public|private|meta) )*import ([\w.]+)', txt, re.M))
 
-ends = ('CountedInstance.Main', 'CountedRecursion.Main', 'ExplicitCost.GroupingLemma',
-        'ExplicitCost.GroupingPoly', 'GeneralPieces.Num.PartA', *sys.argv[1:])
-if len(sys.argv) > 1 and sys.argv[1] == '--env':
-    sys.exit(subprocess.call(sys.argv[2:], env=env))
-if len(sys.argv) > 1 and sys.argv[1] == '--only':
-    ends = tuple(sys.argv[2:])
-    if not ends or not set(ends) <= sources.keys():
-        sys.exit('Pass one or more known modules after --only')
+def pinned_sources():
+    archive_path = PRIVATE / 'source.tar.gz'
+    if not archive_path.is_file() or hashlib.sha256(archive_path.read_bytes()).hexdigest() != ARCHIVE_HASH:
+        sys.exit(f'Expected pinned source archive at {archive_path} with SHA-256 {ARCHIVE_HASH}')
+    prefix = Path(f'formal-math-{SOURCE_REVISION}/eth')
+    sources = {}
+    imports = {}
+    legal_files = {Path('LICENSE'), Path('NOTICE')}
+    with tarfile.open(archive_path, 'r:gz') as archive:
+        for member in archive:
+            path = Path(member.name)
+            if not member.isfile() or not path.is_relative_to(prefix):
+                continue
+            relative = path.relative_to(prefix)
+            is_source = relative.parts[0] == 'proof' and relative.suffix == '.lean'
+            if not is_source and relative not in legal_files:
+                continue
+            actual = UPSTREAM / relative
+            with archive.extractfile(member) as content:
+                original = content.read()
+            if not actual.is_file() or actual.read_bytes() != original:
+                sys.exit(f'Extract {relative} verbatim from the pinned archive')
+            if not is_source:
+                continue
+            parts = relative.with_suffix('').parts
+            name = '.'.join(parts[2:]) if len(parts) > 2 else parts[-1]
+            if name in sources:
+                sys.exit(f'Module name occurs twice: {name}')
+            path, data = source_for_build(name, relative, original)
+            sources[name] = path, data
+            txt = data.decode('utf-8-sig')
+            imports[name] = set(re.findall(r'^(?:(?:public|private|meta) )*import ([\w.]+)', txt, re.M))
+    return sources, imports
 
-closure = set()
-def visit(name):
-    if name not in sources or name in closure:
-        return
-    closure.add(name)
-    for imported in imports[name]:
-        visit(imported)
-for name in ends:
-    visit(name)
 
-def compiled_path(name):
-    return out.joinpath(*name.split('.')).with_suffix('.olean')
+def build_order(ends, imports):
+    graph = TopologicalSorter()
+    seen = set()
 
-def compile_module(name):
-    path = sources[name]
-    target = compiled_path(name)
+    def visit(name):
+        if name in seen:
+            return
+        seen.add(name)
+        children = sorted(imports[name] & imports.keys())
+        graph.add(name, *children)
+        for child in children:
+            visit(child)
+
+    for name in ends:
+        visit(name)
+    order = tuple(graph.static_order())
+    external = set().union(*(imports[x] for x in order)) - seen
+    print(f'{len(order)} modules: {len(external)} external imports', flush=True)
+    if ends == tuple(ENTRY_POINTS) and (len(order), len(external)) != (627, 142):
+        sys.exit('Unexpected import closure for the five entry points')
+    return order
+
+
+def compile_module(path, target, env, timeout):
     target.parent.mkdir(parents=True, exist_ok=True)
-    source_root = port if path.is_relative_to(port) else proof
-    root_dir = source_root / path.relative_to(source_root).parts[0]
-    if path.parent == source_root:
-        root_dir = source_root
-    cmd = [str(tool / 'lean.exe'), '--threads=1', '-DautoImplicit=false', '-DrelaxedAutoImplicit=false',
-           '-Dpp.unicode.fun=true', '-Dexponentiation.threshold=2048',
-           '-R', str(root_dir), '-o', str(target), str(path)]
-    result = subprocess.run(cmd, env=env, encoding='utf-8', errors='replace', capture_output=True)
-    return name, result.returncode, result.stdout + result.stderr
+    proof = (PORT if path.is_relative_to(PORT) else UPSTREAM) / 'proof'
+    library = proof if path.parent == proof else proof / path.relative_to(proof).parts[0]
+    cmd = [LEAN, *LEAN_OPTIONS, '-R', library, '-o', target, path]
+    return subprocess.run(cmd, cwd=ROOT, env=env, timeout=timeout,
+                          encoding='utf-8', errors='replace', capture_output=True)
 
-def cached(name):
-    target = compiled_path(name)
-    return target.exists() and target.stat().st_mtime >= sources[name].stat().st_mtime
+
+def audit(env):
+    run = subprocess.run([LEAN, *LEAN_OPTIONS, PRIVATE / 'Audit.lean'], cwd=ROOT, env=env,
+                         timeout=300, encoding='utf-8', errors='replace', capture_output=True)
+    print(run.stdout + run.stderr, end='', flush=True)
+    results = {}
+    for name, listing in re.findall(r"^'([^']+)' depends on axioms: \[([^\]]*)\]$", run.stdout, re.M):
+        results[name] = {axiom.strip() for axiom in listing.split(',') if axiom.strip()}
+    for name in re.findall(r"^'([^']+)' does not depend on any axioms$", run.stdout, re.M):
+        results[name] = set()
+    if (run.returncode or results.keys() != set(ENTRY_POINTS.values())
+            or any(axioms - STANDARD_AXIOMS for axioms in results.values())):
+        sys.exit('The five-entry-point axiom audit failed')
+    print(f'{len(results)} entry points passed the axiom audit', flush=True)
+
+
+def replay(order, sources, imports, env, identity, deadline, audit_only):
+    keys = {}
+    reused = 0
+    for index, name in enumerate(order, 1):
+        path, data = sources[name]
+        target = OUTPUT.joinpath(*name.split('.')).with_suffix('.olean')
+        stamp = target.with_suffix('.build-key')
+        deps = sorted(imports[name] & sources.keys())
+        inputs = [identity, name.encode(), data, *(keys[dep] for dep in deps)]
+        key = hashlib.sha256(b'\0'.join(inputs)).hexdigest().encode()
+        keys[name] = key
+        if target.is_file() and stamp.is_file() and stamp.read_bytes() == key:
+            reused += 1
+            continue
+        if audit_only:
+            sys.exit(f'Run the replay before auditing (missing or stale {name})')
+        available = shutil.disk_usage(ROOT).free
+        remaining = deadline - time.monotonic()
+        if available < 5_025_000_000 or remaining <= 0:
+            sys.exit(f'Stopped at {index - 1}/{len(order)} modules with {available:,} free bytes '
+                     f'and {max(remaining, 0):.0f} seconds remaining')
+        stamp.unlink(missing_ok=True)
+        try:
+            result = compile_module(path, target, env, remaining)
+        except subprocess.TimeoutExpired:
+            sys.exit(f'Replay reached the time limit while building {name}')
+        output = result.stdout + result.stderr
+        if result.returncode:
+            print(f'FAILED: {name}\n{output}', flush=True)
+            sys.exit(f'{index - 1}/{len(order)} built; 1 failed')
+        if output:
+            print(output, end='', flush=True)
+        stamp.write_bytes(key)
+        if index % 25 == 0:
+            print(f'{index}/{len(order)} built', flush=True)
+    print(f'{len(order)}/{len(order)} built ({reused} cached); 0 failed', flush=True)
+
 
 def main():
-    print(f'{len(closure)} modules: {len(set().union(*(imports[x] for x in closure)) - closure)} external imports', flush=True)
-    done = set(x for x in closure if cached(x))
-    pending = closure - done
-    failed = set()
-    print(f'{len(done)} cached', flush=True)
-    with cf.ThreadPoolExecutor(max_workers=1) as pool:
-        active = {}
-        while pending or active:
-            if not failed:
-                ready = sorted(x for x in pending if (imports[x] & closure) <= done)
-                for name in ready[:1 - len(active)]:
-                    available = shutil.disk_usage(root).free
-                    if available < 5_025_000_000:
-                        print(f'Stopping at {available:,} free bytes with {len(done)}/{len(closure)} built '
-                              'to keep 5 GB free', flush=True)
-                        return 2
-                    pending.remove(name)
-                    active[pool.submit(compile_module, name)] = name
-            if not active:
-                break
-            finished, _ = cf.wait(active, return_when=cf.FIRST_COMPLETED)
-            for f in finished:
-                active.pop(f)
-                name, code, output = f.result()
-                if code:
-                    failed.add(name)
-                    print(f'FAILED: {name}\n{output}', flush=True)
-                else:
-                    done.add(name)
-                    if len(done) % 25 == 0:
-                        print(f'{len(done)}/{len(closure)} built', flush=True)
-    print(f'{len(done)}/{len(closure)} built; {len(failed)} failed', flush=True)
-    sys.exit(int(done != closure))
+    if sys.argv[1:2] == ['--env']:
+        env, _ = build_environment()
+        env['LEAN_PATH'] += os.pathsep + str(ROOT / '.lake/build/lib/lean')
+        return subprocess.call(sys.argv[2:], cwd=ROOT, env=env)
+    parser = argparse.ArgumentParser(description='Replay the pinned counting proofs in a private Lean library')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--only', nargs='+', metavar='MODULE')
+    mode.add_argument('--check-source', action='store_true')
+    mode.add_argument('--audit', action='store_true')
+    parser.add_argument('--time-limit', type=int, default=5400, metavar='SECONDS')
+    args = parser.parse_args()
+    if args.time_limit < 1:
+        parser.error('--time-limit must be positive')
+    sources, imports = pinned_sources()
+    ends = tuple(args.only or ENTRY_POINTS)
+    if missing := set(ends) - sources.keys():
+        parser.error(f'Unknown modules: {", ".join(sorted(missing))}')
+    order = build_order(ends, imports)
+    if args.check_source:
+        print(f'{len(sources)} pinned Lean sources, license and notice verified', flush=True)
+        return 0
+    env, identity = build_environment()
+    replay(order, sources, imports, env, identity, time.monotonic() + args.time_limit, args.audit)
+    if not args.only:
+        audit(env)
+    return 0
 
-sys.exit(main())
+
+if __name__ == '__main__':
+    sys.stdout.reconfigure(encoding='utf-8', errors='backslashreplace')
+    sys.exit(main())
