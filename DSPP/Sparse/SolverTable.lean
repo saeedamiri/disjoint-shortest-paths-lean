@@ -26,13 +26,11 @@ def orderedCells (input : TableInput G) (T : Comparisons V k) : List (Finset V) 
 
 theorem mem_orderedCells (input : TableInput G) (T : Comparisons V k) (U : Finset V) :
     U ∈ orderedCells input T ↔ U ∈ T.cells := by
-  unfold orderedCells
-  apply Finset.mem_sort
+  simp only [orderedCells, Finset.mem_sort]
 
 theorem orderedCells_length (input : TableInput G) (T : Comparisons V k) :
     (orderedCells input T).length = T.cells.card := by
-  unfold orderedCells
-  apply Finset.length_sort
+  simp only [orderedCells, Finset.length_sort]
 
 def entryOn (M : CountingMachine) (level : Option ℕ) (input : TableInput G) (index : V ≃ Fin n)
     (width sparseLimit : ℕ) (trie : EncodedRowTrie) (U : Finset V)
@@ -57,6 +55,7 @@ def insertRows (index : V ≃ Fin n) (trie : EncodedRowTrie) :
   | [] => trie
   | (A, ds) :: rest => (insertRows index trie rest).insert (key index A ds)
 
+omit [Fintype V] in
 theorem represents_insertRows (index : V ≃ Fin n) {trie : EncodedRowTrie}
     {rows : EndpointRows V k} (hr : Represents index trie rows)
     (fresh : List (Finset V × List (Demand V k))) :
@@ -107,7 +106,7 @@ theorem stages_represents (M : CountingMachine) (hM : M.Exact) (level : Option �
       constructor
       · rintro ⟨⟨U, ds⟩, ⟨B, hB, es, he, hb⟩, hk⟩
         cases hb
-        exact ⟨B, hB, es, he, hk⟩
+        exact ⟨U, hB, ds, he, hk⟩
       · rintro ⟨B, hB, es, he, hk⟩
         exact ⟨(B, es), ⟨B, hB, es, he, rfl⟩, hk⟩
     have hs := represents_insertRows index ih fresh
@@ -133,7 +132,8 @@ theorem decideRoot_eq (M : CountingMachine) (hM : M.Exact) (level : Option ℕ)
   unfold decideRoot endpointRoot
   rw [stages_represents M hM _ input index T width sparseLimit]
   apply Bool.eq_iff_iff.mpr
-  simp only [decide_eq_true_eq, entryPresent_spec, rootDemands]
+  simp only [entryPresent_spec, rootDemands]
+  exact decide_eq_true_iff
 
 theorem decideRoot_correct [NeZero k] (M : CountingMachine) (hM : M.Exact) (level : Option ℕ)
     (input : TableInput G) (index : V ≃ Fin n) (T : Comparisons V k) (hT : T.Correct (capped G))

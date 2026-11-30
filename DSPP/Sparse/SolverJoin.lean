@@ -54,7 +54,7 @@ private theorem schedule_total {g : ℕ} (hg : 0 < g) (ws : List ℕ) :
     change (∑ i, if i = j then load i + w else load i) = w + ws.sum
     have he (i : Fin g) : (if i = j then load i + w else load i) = load i + if i = j then w else 0 := by
       split_ifs <;> simp
-    simp only [he, Finset.sum_add_distrib, Finset.sum_ite_eq', Finset.mem_univ, if_true]
+    simp only [he, Finset.sum_add_distrib, Finset.sum_ite_eq', Finset.mem_univ, ite_true]
     exact (congrArg (· + w) ih).trans (Nat.add_comm _ _)
 
 private theorem schedule_load {g : ℕ} (hg : 0 < g) (ws : List ℕ) (maxLoad : ℕ)
@@ -76,6 +76,7 @@ private theorem schedule_load {g : ℕ} (hg : 0 < g) (ws : List ℕ) (maxLoad : 
       rw [he, Nat.mul_add]
       omega
     · have hPrev := ih (fun w hw => hMax w (List.mem_cons_of_mem _ hw))
+      change g * load i ≤ ws.sum + g * maxLoad at hPrev
       omega
 
 def groupAssignment {g c : ℕ} (hg : 0 < g) (load : Fin c → ℕ) : Vector (Fin g) c :=
@@ -94,8 +95,10 @@ private theorem schedule_load_eq {g c : ℕ} (hg : 0 < g) (load : Fin c → ℕ)
     let j := leastLoaded hg prev.1
     have hHead : (groupAssignment hg load).get 0 = j := by
       simp [groupAssignment, Vector.get, List.ofFn_succ, schedule, j, prev, tail]
+      rfl
     have hTail (t : Fin c) : (groupAssignment hg load).get t.succ = (groupAssignment hg tail).get t := by
       simp [groupAssignment, Vector.get, List.ofFn_succ, schedule, tail]
+      rfl
     rw [Fin.sum_univ_succ, hHead]
     simp only [hTail]
     rw [← ih tail]
@@ -123,7 +126,7 @@ private theorem scope_le_load (F : EncodedFactors n k c x a) (hg : 0 < g) (i : F
     simp [F.mem_plan_scope, members, ports]
   rw [← List.toFinset_card_of_nodup (F.plan_scope_nodup assignment i), hScope, schedule_load_eq,
     ← Finset.sum_filter]
-  exact Finset.card_biUnion_le.trans (Finset.sum_le_sum fun t _ => List.toFinset_card_le)
+  exact Finset.card_biUnion_le.trans (Finset.sum_le_sum fun t _ => List.toFinset_card_le _)
 
 theorem grouped_scope_mass (F : EncodedFactors n k c x a) (hg : 0 < g) (maxLoad : ℕ)
     (hMax : ∀ t, F.childLoads t ≤ maxLoad) (i : Fin g) :
@@ -277,6 +280,8 @@ theorem patternCounter_exact (M : CountingMachine) (hM : M.Exact) (level : Optio
     ∀ F, F.endpointQuery.ports = E.endpointQuery.ports →
       patternCounter M level (arcIdentifierBits input) E F = F.endpointQuery.exactValue := by
   let E := encode input index trie p ds cs
+  change ∀ F, F.endpointQuery.ports = E.endpointQuery.ports →
+    patternCounter M level (arcIdentifierBits input) E F = F.endpointQuery.exactValue
   intro F hF
   cases level with
   | none => rfl
@@ -314,6 +319,7 @@ theorem patternTest_eq (M : CountingMachine) (hM : M.Exact) (level : Option ℕ)
   cases hc : p.check ds cs width with
   | false => rfl
   | true =>
+    dsimp only
     rw [patternCounter_exact M hM level input index trie p ds hn hm hc _ rfl,
       encode_endpointQuery input index trie rows hRows]
 
