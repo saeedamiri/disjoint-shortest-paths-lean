@@ -32,8 +32,9 @@ The entry points live in its `eth/proof` directory.
 | `rates/ExplicitCost/GroupingPoly.lean` | `ExplicitCost.groupingPoly` |
 | `rates/GeneralPieces/Num/PartA.lean` | `GeneralPieces.PartA.K_lt_le` |
 
-The textual transitive import closure of these entry points has 627 files and
-142 distinct imports outside the project. The source link in Nguyen's
+The textual transitive import closure of these entry points has 633 files and
+141 distinct imports outside the project. The scan includes `import all` edges.
+The source link in Nguyen's
 reference [8] identifies the repository. Save the pinned source archive as
 `.counting/source.tar.gz`. Its SHA-256 is
 `1da67a2aff7f59a1b1489d1b18ff1079671dc70c11d9dfa93c39988fafa421ac`.
@@ -69,15 +70,18 @@ python .counting/build.py --check-source
 python -X utf8 "$env:USERPROFILE/agent-skills/cycle-router/heavy_slot.py" run --need-gb 8 --floor-gb 4 --name sparse-counting-replay --log .heavy/counting-replay.log -- python .counting/build.py --time-limit 14400
 ```
 
-Run the full replay with a fresh project watchdog heartbeat and one Lean
-process at a time. The runner checks the 5 GiB disk floor before compiling
-each module and caps each module at fifteen minutes. Use `--audit` to repeat
+Run the full replay in an exclusive window with one Lean process at a time.
+Before launching each compiler command, the runner requires a watchdog
+heartbeat under two minutes old and more than 5 GiB of free disk space.
+Each module has a fifteen-minute limit. A Windows job stops descendants
+when the runner exits, including when the slot wrapper terminates it.
+Use `--audit` to repeat
 the audit against a complete cache, or `--only` followed by module names for
 a focused replay. To run a bridge check in the same import environment, use
 `python .counting/build.py --env <Lean 4.36 executable> <file>`.
 
-The guarded source check passed for 1,047 Lean inputs, including the 627 in
-the import closure. The first exclusive serial replay reached 20/627 and
+The guarded source check passed for 1,047 Lean inputs, including the 633 in
+the import closure. The first exclusive serial replay checked 20 modules and
 reported the product and exponential API changes in
 `PaddedDescent.Col.Colouring`. The resulting overlay passes the source
 checks. The Lean replay of that adaptation and the audit of the five entry

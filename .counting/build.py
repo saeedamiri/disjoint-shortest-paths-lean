@@ -1,6 +1,7 @@
 ﻿from __future__ import annotations
 
 import argparse
+import datetime
 import hashlib
 import json
 import os
@@ -9,15 +10,19 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 from graphlib import TopologicalSorter
 from pathlib import Path
+
+from windows_job import contain_process_tree
 
 ROOT = Path(__file__).resolve().parents[1]
 PRIVATE = ROOT / '.counting'
 UPSTREAM = ROOT / '.upstream-counting' / 'eth'
 PORT = PRIVATE / 'port'
 OUTPUT = PRIVATE / 'lib'
+WATCHDOG = ROOT.parents[1] / '.watchdog/heartbeat'
 LEAN = Path(os.environ['USERPROFILE']) / '.elan/toolchains/leanprover--lean4---v4.36.0/bin/lean.exe'
 
 SOURCE_REVISION = '16a5ce41304fcdaea4e0be7c132e1c361dc26da5'
@@ -59,10 +64,41 @@ PRODUCT_PORT = {
     'Printed.GroupingEntry': ('8e535824a4206caafcd467fdf10d09dd464c969b9ff101319fa72b485191a9eb', 2),
     'StepMachines.Prog.GridLoop': ('583d25f4b191778710955969a37998f8555ad0691e8216f04e2cfdea67eb1d61', 3),
 }
+IMPORT = re.compile(r'^(?:(?:public|private|meta) )*import (?:all )?([\w.]+)', re.M)
+
+
+def require_resources():
+    try:
+        timestamp = WATCHDOG.read_text(encoding='utf-8').splitlines()[0][:19]
+        heartbeat = datetime.datetime.strptime(timestamp, '%Y-%m-%d %H:%M:%S')
+    except (OSError, ValueError, IndexError):
+        sys.exit(f'Cannot read the project watchdog heartbeat at {WATCHDOG}')
+    age = (datetime.datetime.now() - heartbeat).total_seconds()
+    if not 0 <= age < 120:
+        sys.exit(f'Project watchdog heartbeat is outside its 120-second window ({age:.0f} seconds)')
+    available = shutil.disk_usage(ROOT).free
+    if available < FREE_SPACE_FLOOR:
+        sys.exit(f'Only {available:,} free bytes; need {FREE_SPACE_FLOOR:,} for counting replay')
+
+
+def run_checked(command, timeout, env=None, capture=True):
+    require_resources()
+    if not capture:
+        return subprocess.run(command, cwd=ROOT, timeout=timeout, env=env)
+    # Redirect to a file so a subprocess timeout cannot wait for an inherited
+    # pipe to close. The job terminates all descendants when this runner exits.
+    with tempfile.TemporaryFile(dir=PRIVATE) as log:
+        result = subprocess.run(command, cwd=ROOT, timeout=timeout, env=env,
+                                stdout=log, stderr=subprocess.STDOUT)
+        log.seek(0)
+        result.stdout = log.read().decode('utf-8', errors='replace')
+    return result
 
 
 def build_environment():
-    version = subprocess.check_output([LEAN, '--version'], text=True).strip()
+    version_check = run_checked([LEAN, '--version'], 30)
+    version_check.check_returncode()
+    version = version_check.stdout.strip()
     if 'version 4.36.0,' not in version or f'commit {LEAN_REVISION},' not in version:
         sys.exit(f'Unexpected compiler: {version}')
     manifest = json.loads((ROOT / 'lake-manifest.json').read_text(encoding='utf-8'))
@@ -145,7 +181,7 @@ def pinned_sources():
             path, data = source_for_build(name, relative, original)
             sources[name] = path, data
             txt = data.decode('utf-8-sig')
-            imports[name] = set(re.findall(r'^(?:(?:public|private|meta) )*import ([\w.]+)', txt, re.M))
+            imports[name] = set(IMPORT.findall(txt))
     return sources, imports
 
 
@@ -167,7 +203,7 @@ def build_order(ends, imports):
     order = tuple(graph.static_order())
     external = set().union(*(imports[x] for x in order)) - seen
     print(f'{len(order)} modules: {len(external)} external imports', flush=True)
-    if ends == tuple(ENTRY_POINTS) and (len(order), len(external)) != (627, 142):
+    if ends == tuple(ENTRY_POINTS) and (len(order), len(external)) != (633, 141):
         sys.exit('Unexpected import closure for the five entry points')
     return order
 
@@ -177,14 +213,15 @@ def compile_module(path, target, env, timeout):
     proof = (PORT if path.is_relative_to(PORT) else UPSTREAM) / 'proof'
     library = proof if path.parent == proof else proof / path.relative_to(proof).parts[0]
     cmd = [LEAN, *LEAN_OPTIONS, '-R', library, '-o', target, path]
-    return subprocess.run(cmd, cwd=ROOT, env=env, timeout=timeout,
-                          encoding='utf-8', errors='replace', capture_output=True)
+    return run_checked(cmd, timeout, env)
 
 
-def audit(env):
-    run = subprocess.run([LEAN, *LEAN_OPTIONS, PRIVATE / 'Audit.lean'], cwd=ROOT, env=env,
-                         timeout=300, encoding='utf-8', errors='replace', capture_output=True)
-    print(run.stdout + run.stderr, end='', flush=True)
+def audit(env, deadline):
+    timeout = min(300, deadline - time.monotonic())
+    if timeout <= 0:
+        sys.exit('Replay finished at the time limit; resume with --audit')
+    run = run_checked([LEAN, *LEAN_OPTIONS, PRIVATE / 'Audit.lean'], timeout, env)
+    print(run.stdout, end='', flush=True)
     results = {}
     for name, listing in re.findall(r"^'([^']+)' depends on axioms: \[([^\]]*)\]$", run.stdout, re.M):
         results[name] = {axiom.strip() for axiom in listing.split(',') if axiom.strip()}
@@ -223,7 +260,7 @@ def replay(order, sources, imports, env, identity, deadline, audit_only):
             result = compile_module(path, target, env, timeout)
         except subprocess.TimeoutExpired:
             sys.exit(f'Compilation of {name} exceeded its {timeout:.0f}-second limit')
-        output = result.stdout + result.stderr
+        output = result.stdout
         if result.returncode:
             print(f'FAILED: {name}\n{output}', flush=True)
             sys.exit(f'{index - 1}/{len(order)} built; 1 failed')
@@ -239,9 +276,10 @@ def main():
     if sys.argv[1:2] == ['--env']:
         if len(sys.argv) <= 2:
             sys.exit('Pass the command to run after --env')
+        contain_process_tree()
         env, _ = build_environment()
         env['LEAN_PATH'] += os.pathsep + str(ROOT / '.lake/build/lib/lean')
-        return subprocess.call(sys.argv[2:], cwd=ROOT, env=env)
+        return run_checked(sys.argv[2:], MODULE_TIMEOUT, env, capture=False).returncode
     parser = argparse.ArgumentParser(description='Replay the pinned counting proofs in a private Lean library')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--only', nargs='+', metavar='MODULE')
@@ -259,13 +297,18 @@ def main():
     if args.check_source:
         print(f'{len(sources)} pinned Lean sources, license and notice verified', flush=True)
         return 0
+    contain_process_tree()
+    deadline = time.monotonic() + args.time_limit
     env, identity = build_environment()
-    replay(order, sources, imports, env, identity, time.monotonic() + args.time_limit, args.audit)
+    replay(order, sources, imports, env, identity, deadline, args.audit)
     if not args.only:
-        audit(env)
+        audit(env, deadline)
     return 0
 
 
 if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf-8', errors='backslashreplace')
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except subprocess.TimeoutExpired as error:
+        sys.exit(f'Command exceeded its {error.timeout:.0f}-second limit: {error.cmd[0]}')
