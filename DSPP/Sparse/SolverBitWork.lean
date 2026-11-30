@@ -1,0 +1,110 @@
+import DSPP.Sparse.SolverInput
+import DSPP.Sparse.SolverSlots
+
+namespace DSPP.Sparse.EncodedRowTrie
+
+/-- Prefix coding uses one tag for each constructor and one present bit for a branch. -/
+def bits : EncodedRowTrie → ℕ
+  | .empty => 1
+  | .branch _ zero one => 2 + bits zero + bits one
+
+theorem bits_insert (t : EncodedRowTrie) (key : List Bool) :
+    (t.insert key).bits ≤ t.bits + 3 * (key.length + 1) := by
+  induction key generalizing t with
+  | nil => cases t <;> simp [insert, bits]
+  | cons bit ks ih =>
+    cases bit <;> cases t with
+    | empty =>
+      have h := ih .empty
+      simp only [insert, bits, List.length_cons] at h ⊢
+      omega
+    | branch p zero one =>
+      have h₀ := ih zero
+      have h₁ := ih one
+      simp only [insert, bits, List.length_cons] at h₀ h₁ ⊢
+      omega
+
+end DSPP.Sparse.EncodedRowTrie
+
+namespace DSPP.Sparse.EncodedTable
+
+open Instance Logarithmic
+
+variable {V : Type*} [Fintype V] [DecidableEq V] {n k : ℕ} {G : Instance V k}
+
+theorem bits_insertRows (index : V ≃ Fin n) (trie : EncodedRowTrie)
+    (rows : List (Finset V × List (Demand V k))) :
+    (insertRows index trie rows).bits ≤ trie.bits + rows.length * (3 * (n + k * n * n + 1)) := by
+  induction rows with
+  | nil => simp [insertRows]
+  | cons row rest ih =>
+    obtain ⟨A, ds⟩ := row
+    have h := EncodedRowTrie.bits_insert (insertRows index trie rest) (key index A ds)
+    simp only [key, EncodedFactors.length_rowKey] at h
+    simp only [insertRows, List.length_cons, Nat.succ_mul]
+    omega
+
+theorem stageRows_le (M : CountingMachine) (level : Option ℕ) (input : TableInput G) (index : V ≃ Fin n)
+    (T : Comparisons V k) (width sparseLimit : ℕ) (trie : EncodedRowTrie) (m : ℕ) :
+    (stageRows M level input index T width sparseLimit (orderedCells input T) trie m).length ≤
+      rowSlots (Fintype.card V) k width := by
+  apply Nat.le_trans _ (candidateRows_le input T width)
+  have h (cells : List (Finset V)) :
+      (stageRows M level input index T width sparseLimit cells trie m).length ≤
+        (cells.flatMap fun U => (demandLists input width U).map fun ds => (U, ds)).length := by
+    induction cells with
+    | nil => simp [stageRows]
+    | cons U cells ih =>
+      unfold stageRows at ih ⊢
+      by_cases hCard : U.card = m
+      · simp only [List.filter_cons, hCard, decide_true, Bool.true_eq_true, if_true, List.flatMap_cons,
+          List.length_append, List.length_map]
+        exact Nat.add_le_add (List.length_filter_le _ _) ih
+      · simp only [List.filter_cons, hCard, decide_false, Bool.false_eq_true, if_false, List.flatMap_cons,
+          List.length_append, List.length_map]
+        exact ih.trans (Nat.le_add_left _ _)
+  exact h _
+
+theorem stages_bits_le (M : CountingMachine) (level : Option ℕ) (input : TableInput G) (index : V ≃ Fin n)
+    (T : Comparisons V k) (width sparseLimit m : ℕ) :
+    (stages M level input index T width sparseLimit m).bits ≤
+      1 + m * rowSlots (Fintype.card V) k width * (3 * (n + k * n * n + 1)) := by
+  induction m with
+  | zero => simp [stages, stagesOn, EncodedRowTrie.bits]
+  | succ m ih =>
+    let trie := stages M level input index T width sparseLimit m
+    let fresh := stageRows M level input index T width sparseLimit (orderedCells input T) trie m
+    have h₁ := bits_insertRows index trie fresh
+    have h₂ := Nat.mul_le_mul_right (3 * (n + k * n * n + 1))
+      (stageRows_le M level input index T width sparseLimit trie m)
+    change (insertRows index trie fresh).bits ≤ _
+    have h := h₁.trans (Nat.add_le_add ih h₂)
+    simpa only [Nat.succ_mul, Nat.add_mul, Nat.add_assoc] using h
+
+end DSPP.Sparse.EncodedTable
+
+namespace DSPP.Logarithmic.Preprocess
+
+open DirectedInput
+
+variable {V E : Type*} {n k : ℕ} [Fintype V] [DecidableEq V] [Fintype E]
+
+theorem binaryCappedSize (B : BinaryWeights E) (src tgt : E → V) (s t : Fin k → V)
+    (index : Vertex V k ≃ Fin n) (arcs : List E) (complete : ∀ e, e ∈ arcs)
+    (i : Fin (pairCount k)) (v : Vertex V k) :
+    let p := (prepareBinary B src tgt s t index arcs).data
+    (cappedDistance p.table (index (source i)) (index (sink i)) (index v)).size ≤
+      (n - 1).size + (B.numeratorBits + B.denominatorBits) := by
+  let prep := prepareBinary B src tgt s t index arcs
+  let d := getDistance prep.data.table (index (source i)) (index (sink i))
+  have hSize : (d.getD 0).size ≤ (n - 1).size + (B.numeratorBits + B.denominatorBits) := by
+    cases hd : d with
+    | none => simp [hd]
+    | some a =>
+      simpa only [hd, Option.getD_some] using
+        prepareBinary_round_bits B src tgt s t index arcs complete (source i) (sink i) hd
+  apply Nat.size_le.mpr
+  apply lt_of_le_of_lt (min_le_right _ (d.getD 0))
+  exact Nat.size_le.mp hSize
+
+end DSPP.Logarithmic.Preprocess
