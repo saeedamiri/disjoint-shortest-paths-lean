@@ -112,5 +112,6 @@ private def tableProbe := tableWithBitWork dummyTable 1 7 [Finset.univ] ss tt
 
 #guard splitProbe.1.map (fun p => p forward) == some [ss j₀, tt j₀]
 #guard (countedRecordSplits dummyTable 1 [left, right, both] dummyRows both [backward]).1.isNone
-#guard tableProbe.1.isNone && tableProbe.2 > 0
+#guard tableProbe.1.isNone
+#guard tableProbe.2 > 0
 #eval (splitProbe.2, tableProbe.2)

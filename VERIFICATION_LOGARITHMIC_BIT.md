@@ -1,8 +1,8 @@
 # Binary work verification for Theorem 6.1
 
 Candidate `ca33221da4039d67db92e04ec12cab6a7435efe2`, previous review
-`203fa2c`, and Lean baseline `8e04000`. The build and executable probes are
-pending. The previous verdict remains open until those checks finish.
+`203fa2c`, and Lean baseline `8e04000`. The previous verdict remains open
+until the build and executable checks finish.
 
 ## Source review
 
@@ -39,11 +39,20 @@ one project module at a time. Review logs go under `.heavy`.
 
 ```powershell
 python verification/logarithmic_bit_build.py --plan
-python C:/Users/Saeed/agent-skills/cycle-router/heavy_slot.py run --need-gb 5 --name harmonic-verification --log .heavy/harmonic-verification.log -- python verification/logarithmic_bit_build.py
+python C:/Users/Saeed/agent-skills/cycle-router/heavy_slot.py run --need-gb 5 --name harmonic-verification --log .heavy/harmonic-verification.log -- python verification/logarithmic_bit_build.py --stage-seconds 1200
 ```
 
 The audit imports the root and probes dispatch, a rational shortest path
 with parallel tied labels, and width-1 table and split traces. It also checks the
 generated indexed solver C and the audited theorem axiom dependencies.
+
+## Build checkpoint
+
+Stage 1 generated 23 of the 99 modules from source, through `DSPP.Main`.
+Compiler time was 1246.07 seconds. The command verified all nine package
+revisions from the manifest and Lean compiler commit
+`611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9`. The checkpoint and first-stage
+log are in `.heavy/harmonic-verification`. The pane contains no objects from
+any other build.
 
 Handoff: verify
