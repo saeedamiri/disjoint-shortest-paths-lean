@@ -18,21 +18,25 @@
   40 seconds on `EncodedTableRows`. Its dependency was subsequently narrowed
   from `TableFactors` to `Demands` and its insertion proof now uses explicit
   rewrites. The run did not reach the later modules.
-- The network cardinality, witness recovery, price instrument and axiom audit
-  remain open. No result depends on the external counting recursion.
+- `6c95590` checkpoints the source proofs for the network cardinality,
+  separator capacity from endpoint incidence, and conditioned witness replay.
+  `EncodedLocalWork`, `EncodedWireQueries` and `EncodedWireWork` contain the
+  priced dispatcher and its value and cost proofs. These modules await Lean
+  elaboration. No proof needs the external counting recursion.
+- Preparation accounting, executable fixtures and the axiom audit remain open.
 
 ## Next steps
 
 1. With an exclusive Lean window, run
-   `python .lake/query-check.py DSPP.Sparse.EncodedTableFactors DSPP.Sparse.EncodedGroupQueries`
+   `python .lake/query-check.py --timeout 90 --build DSPP.Sparse.EncodedTableRows`
    through the heavy-slot wrapper with a 5 GB disk floor. The worktree-local
    helper invokes the installed Lean 4.36 binary directly because the `lake`
    shim tries a network self-update. It copies only required checked project
    objects from the sparse, logarithmic and counting worktrees into this
    worktree's object tree. Lean resolves project modules through one `DSPP`
    root, so simply adding multiple paths without copying the needed objects
-   fails. Shared Mathlib remains read-only. Check `EncodedTableRows` first if
-   further separating elaboration is necessary.
+   fails. Shared Mathlib remains read-only. Then check `EncodedTableFactors`
+   and `EncodedGroupQueries`, followed by the count, recovery and wire modules.
 2. Encode a global assignment at node `i` as
    `pack width ((plan.scope.get i).map z)`. Use `EncodedSlots.get_map` to recover
    the original local settings. For two legal node words, use
