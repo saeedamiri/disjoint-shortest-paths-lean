@@ -211,13 +211,16 @@ theorem preparedScanStep_work (table : preparedLabelTable N m k) (e : Arc (Fin m
     split <;> omega
 
 /-- An empty indexed label array is filled once, then consumed by the
-left-to-right insertion replay. Charge the four list ranges, injections and
+left-to-right insertion replay. Charge the supplemental ranges, injections and
 spine copies by field operations before scanning their concatenation. -/
-def preparedScan (denom : Nat) : PreparedBitRun (preparedLabelTable N m k) :=
-  let arcs := augmentedArcList (k := k) (List.finRange m)
+def preparedScanAt (denom : Nat) (base : List (Fin m)) : PreparedBitRun (preparedLabelTable N m k) :=
+  let arcs := augmentedArcList (k := k) base
   let run := preparedRunFold (I.preparedScanStep denom) arcs ArcScan.empty
   (run.1, run.2 + (8 * arcs.length + preparedDimension N k * preparedDimension N k + 12) *
     I.preparedAccess)
+
+def preparedScan (denom : Nat) : PreparedBitRun (preparedLabelTable N m k) :=
+  I.preparedScanAt denom (List.finRange m)
 
 theorem preparedScan_result (denom : Nat) :
     (I.preparedScan denom).1 =
@@ -226,7 +229,7 @@ theorem preparedScan_result (denom : Nat) :
           (fun a => normalizedIndex N k (augmentedEnds I.tails.get I.heads.get I.sources.get I.targets.get a).1)
           (fun a => normalizedIndex N k (augmentedEnds I.tails.get I.heads.get I.sources.get I.targets.get a).2))
         (augmentedNatWeight I.weights denom) (augmentedArcList (List.finRange m)) := by
-  simp only [preparedScan, ArcScan.scan, preparedRunFold_result, preparedScanStep_result]
+  simp only [preparedScan, preparedScanAt, ArcScan.scan, preparedRunFold_result, preparedScanStep_result]
 
 def preparedDenominator : PreparedBitRun Nat :=
   let run := denominatorArithmetic I.weights
