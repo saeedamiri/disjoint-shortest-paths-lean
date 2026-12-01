@@ -8,7 +8,7 @@ private def fixture (width : ℕ) (present : Bool) : PreparedQueries 1 1 2 1 1 2
   let factors : EncodedFactors 1 1 2 1 1 := ⟨#v[(0, 0)], #v[#v[true]], #v[child, child], rows, []⟩
   PreparedQueries.ofFactors factors #v[0, 1] width
 
-private def cases : List (CountingQuery.Wire × Option ℤ) :=
+private def wireCases : List (CountingQuery.Wire × Option ℤ) :=
   [(.inl (0, [false]), some 1), (.inl (1, [true]), some 0), (.inl (0, []), none), (.inl (2, [false]), none),
    (.inr (.inl (0, [false])), some 1), (.inr (.inl (0, [true])), none),
    (.inr (.inr (.inl ((0, 1), [false], [false]))), some 1),
@@ -17,9 +17,9 @@ private def cases : List (CountingQuery.Wire × Option ℤ) :=
    (.inr (.inr (.inr ((0, 1), [false], [true]))), some 0),
    (.inr (.inr (.inr ((0, 1), [false], []))), none)]
 
-#guard cases.all (fun (wire, expected) => answer (encode (fixture 1 true), wire) == expected)
+#guard wireCases.all (fun (wire, expected) => answer (encode (fixture 1 true), wire) == expected)
 
-#guard cases.all (fun (wire, _) => answer (encode (fixture 1 true), wire) == ((fixture 1 true).wire 4 wire).1)
+#guard wireCases.all (fun (wire, _) => answer (encode (fixture 1 true), wire) == ((fixture 1 true).wire 4 wire).1)
 
 #guard answer (encode (fixture 1 false), .inr (.inl (0, [false]))) == some 0
 
