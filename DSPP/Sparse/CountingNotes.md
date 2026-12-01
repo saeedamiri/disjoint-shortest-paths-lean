@@ -92,9 +92,11 @@ a focused replay. To run a bridge check in the same import environment, use
 The guarded source check passed for 1,047 Lean inputs, including the 633 in
 the import closure. Focused replay checked `PaddedDescent.Col.Colouring`,
 `AppHalfPiecesStatement`, and `ClauseBound.ParityChecks.Approx` with their
-compatibility edits. The latest exclusive replay checked the first 248 modules,
-including the list and arithmetic combinators and `ToTuring.Poly.Decode`.
-The next module, `WidthK.Poly.Decode`, encountered a tactic elaboration timeout.
+compatibility edits. The latest exclusive replay checked the first 329 modules,
+including the explicit decoder and integer comparison proofs and the
+congruence proof in `PaddedDescent.F.MarkPi`. The next module,
+`PaddedDescent.F.MarkSize`, reported that congruence had already closed
+three goals.
 Resume with an exclusive compile window and reuse the private build keys.
 The five-entry-point audit is pending. Lean 4.33.1 is absent from the local
 toolchains, and the junction supplies the 4.36 cache.

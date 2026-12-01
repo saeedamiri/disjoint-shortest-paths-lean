@@ -83,6 +83,17 @@ EXACT_PORT = {
             ('coeff 0 (op a (-(h : ℤ)) b)', '(op a (-(h : ℤ)) b).coeff 0'),
         ),
     ),
+    'ClauseBound.Alg.Decode': (
+        'f8d65cc8d915054c405afee41d1b60f6f16776d0d3dbf5898cf79e215c9205c7',
+        (('PolyT.take (by fun_prop) hr',
+          'PolyT.take (PolyT.div (PolyT.length hb) (PolyT.mul hk\' hw)) hr'),),
+    ),
+    'ClauseBound.Inst.CertHalfPart': (
+        '38d378cdba50130d0446ab64b135d57abea15a1a4abb2bf6824c76f8faabf9ec',
+        (('unfold pzF; fun_prop',
+          'unfold pzF\n  exact PolyT.ite\' (PolyT.decide_leZ (PolyT.const 0) hE)\n'
+          '    (PolyT.getD hT (PolyT.toNat hE) (PolyT.const 0)) (PolyT.const 0)'),),
+    ),
     'ClauseBound.Part.Lower': (
         '72cb0c3037ed30aa67f83ce2d38b3319408080a3d1ac51bf6ce2faef2bbf8494',
         (('public import ClauseBound.Part.Rec',
@@ -171,6 +182,11 @@ EXACT_PORT = {
         (('rw [← Real.exp_one_pow]', 'rw [show Real.exp (m : ℝ) = Real.exp 1 ^ m from by\n'
                                     '    simpa only [mul_one] using Real.exp_nat_mul 1 m]'),),
     ),
+    'PaddedDescent.F.MarkPi': (
+        'cf2bdd481196dcb61076c3f7b8a95ee26beb80ba9d01214a19349b0b468f3499',
+        (('layP, vset, filter_filter]\n  congr 1\n  ext e\n  simp [clAt]',
+          'layP, vset, filter_filter]\n  congr 1'),),
+    ),
     'ToTuring.Lib.Int': (
         '8b01a60c1fb793f78c4e75c40519257f1b936bfb71a32462755a5a162a82daf3',
         (
@@ -236,6 +252,16 @@ EXACT_PORT = {
         '0705e26315ae8d1b3505d2af22e04e9e0758bef6b303dda88b212b8f61a69606',
         (('PolyT.take (by fun_prop) hr',
           'PolyT.take (PolyT.div (PolyT.length hb) (PolyT.mul (PolyT.const 3) hw)) hr'),),
+    ),
+    'ToTuring.Poly.Sat': (
+        'fb1ac595e2590ee465579f874dcbdb94841369c31c8b9bf81f9a677ea07b8ce7',
+        (('by unfold posZ; fun_prop',
+          'by\n  unfold posZ\n  exact PolyT.decide_ltZ (PolyT.const 0) PolyT.id\''),),
+    ),
+    'WidthK.Poly.Decode': (
+        '28b41ac4f23927d7992d883925389ce610d842b12acf2840771264860581d829',
+        (('PolyT.take (by fun_prop) hr',
+          'PolyT.take (PolyT.div (PolyT.length hb) (PolyT.mul (PolyT.const k) hw)) hr'),),
     ),
 }
 IMPORT = re.compile(r'^(?:(?:public|private|meta) )*import (?:all )?([\w.]+)', re.M)
