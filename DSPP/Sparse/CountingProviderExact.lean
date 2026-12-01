@@ -251,7 +251,8 @@ theorem answer_agrees {n k c x a g : ℕ} (Q : PreparedQueries n k c x a g) (b :
           simp [answer, interactionAnswer, hGroups, hij.1, hij.2, hI, hJ, h, CountingQuery.decode,
             EncodedGroupPlan.queryAnswer, nodeAnswer_native, Option.join_map_eq_map_join, hw, hv,
             label_native, Fin.ext_iff, integerBit, i', j']
-    · simp [answer, interactionAnswer, hGroups, hij, CountingQuery.decode, and_assoc]
+    · have hBad : ¬ (i < g ∧ j < g ∧ i ≠ j) := fun h => hij ⟨h.1, h.2.1⟩
+      simp [answer, interactionAnswer, hGroups, hij, hBad, CountingQuery.decode]
   · by_cases hij : i < g ∧ j < g
     · let i' : Fin g := ⟨i, hij.1⟩
       let j' : Fin g := ⟨j, hij.2⟩
@@ -263,6 +264,7 @@ theorem answer_agrees {n k c x a g : ℕ} (Q : PreparedQueries n k c x a g) (b :
           simp [answer, factorAnswer, hGroups, hij.1, hij.2, hI, h, CountingQuery.decode,
             EncodedGroupPlan.queryAnswer, groupRecord, getD_ofFn, nodeAnswer_native, Option.join_map_eq_map_join,
             hθ, hb, label_native, Fin.ext_iff, integerBit, i', j']
-    · simp [answer, factorAnswer, hGroups, hij, CountingQuery.decode, and_assoc]
+    · have hBad : ¬ (i < g ∧ j < g ∧ i ≠ j) := fun h => hij ⟨h.1, h.2.1⟩
+      simp [answer, factorAnswer, hGroups, hij, hBad, CountingQuery.decode]
 
 end DSPP.Sparse.CountingProvider

@@ -98,12 +98,14 @@ theorem record_footprint_le (data : Record) :
 
 theorem getD_ofFn {α : Type} {n : ℕ} (f : Fin n → α) (i : Fin n) (fallback : α) :
     (List.ofFn f).getD i.val fallback = f i := by
-  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simpa using i.isLt)]
+  have h : i.val < (List.ofFn f).length := by simpa using i.isLt
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
   simp
 
 theorem getD_toList {α : Type} {n : ℕ} (v : Vector α n) (i : Fin n) (fallback : α) :
     v.toList.getD i.val fallback = v.get i := by
-  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simpa using i.isLt)]
+  have h : i.val < v.toList.length := by simpa using i.isLt
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
   simp [Vector.get]
 
 end DSPP.Sparse.CountingProvider
