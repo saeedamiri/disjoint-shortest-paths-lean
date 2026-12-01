@@ -70,11 +70,11 @@ def withoutRows (data : Record) : Record :=
   let F := data.2.1
   (data.1, (F.1, F.2.1, F.2.2.1, F.2.2.2.1, [], F.2.2.2.2.2), data.2.2)
 
-private theorem size_bits_le_len (bits : List Bool) : size bits ≤ len bits := by
+theorem size_boolWord_le_len (bits : List Bool) : size bits ≤ len bits := by
   induction bits with
   | nil => decide
   | cons b bits ih =>
-    have h : size (b :: bits) = size bits + 2 := by simp
+    have h : size (b :: bits) = size bits + 2 := by simp; omega
     rw [h, len_cons, len_bool]
     omega
 
@@ -82,8 +82,8 @@ private theorem size_words_le_len (words : List (List Bool)) : size words ≤ le
   induction words with
   | nil => decide
   | cons w words ih =>
-    have h := size_bits_le_len w
-    have hCons : size (w :: words) = size w + size words + 1 := by simp <;> omega
+    have h := size_boolWord_le_len w
+    have hCons : size (w :: words) = size w + size words + 1 := by simp; omega
     rw [hCons, len_cons]
     omega
 
@@ -93,18 +93,18 @@ theorem record_footprint_le (data : Record) :
     len data + 2 * size data ≤ len (withoutRows data) + 2 * size (withoutRows data) + 3 * len (rows data) := by
   have h := size_words_le_len (rows data)
   rcases data with ⟨width, ⟨arcs, allowed, children, alphabet, keys, conditions⟩, groups⟩
-  simp only [withoutRows, rows, len_pair, size_prod, Prod.fst, Prod.snd] at h ⊢
+  simp only [withoutRows, rows, len_pair, size_prod] at h ⊢
   omega
 
 theorem getD_ofFn {α : Type} {n : ℕ} (f : Fin n → α) (i : Fin n) (fallback : α) :
     (List.ofFn f).getD i.val fallback = f i := by
-  have h : i.val < (List.ofFn f).length := by simpa using i.isLt
+  have h : i.val < (List.ofFn f).length := by simp
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
   simp
 
 theorem getD_toList {α : Type} {n : ℕ} (v : Vector α n) (i : Fin n) (fallback : α) :
     v.toList.getD i.val fallback = v.get i := by
-  have h : i.val < v.toList.length := by simpa using i.isLt
+  have h : i.val < v.toList.length := by simp
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
   simp [Vector.get]
 
