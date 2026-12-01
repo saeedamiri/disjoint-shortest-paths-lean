@@ -36,11 +36,11 @@ theorem grouped_native_exponential {K g P U C₀ C₁ price operations state : �
   have hB : 1 ≤ B' := by
     unfold B' CountingMachine.cliqueBits
     have hG := Nat.one_le_pow 2 g (by omega : 0 < g)
-    omega
+    simpa only [Nat.mul_one] using hG.trans (Nat.le_add_left (g ^ 2) _)
   have hX : 1 ≤ X := by
     unfold X
     have hB' : (1 : ℝ) ≤ B' := by exact_mod_cast hB
-    nlinarith only [hK', hB', Nat.cast_nonneg lam, mul_nonneg (sub_nonneg.mpr hK')
+    nlinarith only [hK', hB', (show (0 : ℝ) ≤ lam from Nat.cast_nonneg lam), mul_nonneg (sub_nonneg.mpr hK')
       (show 0 ≤ (lam : ℝ) + B' - 1 by linarith)]
   have hY : 1 ≤ Y := by
     unfold Y
@@ -70,16 +70,15 @@ theorem grouped_native_exponential {K g P U C₀ C₁ price operations state : �
     linarith only [hL, hA, hE]
   have hRight : (CountingMachine.cliqueCeiling e K C₀ lam B' : ℝ) * (2 : ℝ) ^ E * price * Y ^ C₁ ≤
       2 * price * (2 : ℝ) ^ L := by
+    have hYpow : Y ^ C₁ = (2 : ℝ) ^ Z := pow_eq_two_rpow_log (by linarith : 0 < Y) C₁
+    have hSum : A + E + Z ≤ L := by rw [hL]; linarith only [hG]
     calc
       _ ≤ (2 * (2 : ℝ) ^ A) * (2 : ℝ) ^ E * price * Y ^ C₁ := by gcongr
       _ = 2 * price * (2 : ℝ) ^ (A + E + Z) := by
-        rw [pow_eq_two_rpow_log (by linarith : 0 < Y), Real.rpow_add (by norm_num : (0 : ℝ) < 2),
-          Real.rpow_add (by norm_num : (0 : ℝ) < 2)]
-        unfold Z
+        rw [hYpow, Real.rpow_add (by norm_num : (0 : ℝ) < 2) (A + E) Z,
+          Real.rpow_add (by norm_num : (0 : ℝ) < 2) A E]
         ring
-      _ ≤ _ := by
-        gcongr
-        linarith only [hL, hG]
+      _ ≤ _ := mul_le_mul_of_nonneg_left (Real.rpow_le_rpow_of_exponent_le (by norm_num) hSum) (by positivity)
   have hOp : (operations : ℝ) ≤ (2 : ℝ) ^ L + 2 * price * (2 : ℝ) ^ L := by
     change (operations : ℝ) ≤ ((K : ℝ) ^ g + (CountingMachine.cliqueCeiling e K C₀ lam B' : ℝ) *
       (2 : ℝ) ^ E * price) * Y ^ C₁ at hOps
@@ -89,7 +88,7 @@ theorem grouped_native_exponential {K g P U C₀ C₁ price operations state : �
   have hPrice' : (1 : ℝ) ≤ price := by exact_mod_cast hPrice
   change (operations : ℝ) + 1 ≤ 4 * price * (2 : ℝ) ^ L ∧ _
   refine ⟨by nlinarith only [hOp, hLX, mul_nonneg (sub_nonneg.mpr hPrice') (show 0 ≤ (2 : ℝ) ^ L by positivity)], ?_⟩
-  refine hState.trans (add_le_add_right (hCeiling.trans ?_) _)
+  refine hState.trans (add_le_add (hCeiling.trans ?_) le_rfl)
   refine mul_le_mul_of_nonneg_left (Real.rpow_le_rpow_of_exponent_le (by norm_num) ?_) (by norm_num)
   linarith only [hL, hE, hG, hZ]
 
@@ -125,13 +124,19 @@ theorem grouped_twoPower_le_vertices {k N b K g P U C₀ C₁ : ℕ} [NeZero k] 
         mul_le_mul_of_nonneg_left hRatio (Nat.cast_nonneg k)
       _ = _ := by ring
   have hSparse : 0 ≤ sparseExponent k := (Nat.cast_nonneg k).trans (linear_le_sparseExponent k)
-  have hNative := groupedLogCharge_le hb hK hP hR hH hUpper hg hmass hU he
+  have hNative := groupedLogCharge_le (C₀ := C₀) (C₁ := C₁) hb hK hP hR hH hUpper hg hmass hU he
   have hExp : groupedLogCharge K g P U C₀ C₁ e ≤ Real.logb 2 X * (32 * C * sparseExponent k) := by
     apply hNative.trans
     calc
       _ = C * ((b : ℝ) * ((k : ℝ) * harmonicReal k / Real.sqrt (Real.logb 2 (harmonicReal k)))) := by
-        rw [mul_div_assoc, mul_assoc]
-      _ ≤ C * ((4 * Real.logb 2 X) * (8 * sparseExponent k)) := by gcongr
+        unfold C
+        ring
+      _ ≤ C * ((4 * Real.logb 2 X) * (8 * sparseExponent k)) := by
+        have hH₀ : 0 ≤ harmonicReal k := by linarith
+        have hRatio₀ : 0 ≤ (k : ℝ) * harmonicReal k / Real.sqrt (Real.logb 2 (harmonicReal k)) := by positivity
+        have hbN' : (b : ℝ) ≤ 4 * Real.logb 2 X := hbN
+        exact mul_le_mul_of_nonneg_left (mul_le_mul hbN' hRate hRatio₀
+          ((Nat.cast_nonneg b : 0 ≤ (b : ℝ)).trans hbN')) hC
       _ = _ := by ring
   refine (Real.rpow_le_rpow_of_exponent_le (by norm_num : (1 : ℝ) ≤ 2) hExp).trans_eq ?_
   rw [Real.rpow_mul (by norm_num : (0 : ℝ) ≤ 2), Real.rpow_logb (by norm_num) (by norm_num) hX]
