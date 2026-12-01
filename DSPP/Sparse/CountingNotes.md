@@ -94,10 +94,10 @@ a focused replay. To run a bridge check in the same import environment, use
 The guarded source check passed for 1,047 Lean inputs, including the 633 in
 the import closure. Focused replay checked `PaddedDescent.Col.Colouring`,
 `AppHalfPiecesStatement`, and `ClauseBound.ParityChecks.Approx` with their
-compatibility edits. The latest exclusive replay checked the first 407 modules,
-including the explicit decoder, integer comparison, and certificate proofs,
-as well as the layer-cardinality proofs. The window expired while checking
-`ClauseBound.ParityChecks.CertNum`.
+compatibility edits. The latest exclusive replay checked the first 562 modules,
+including the explicit list comparisons and nested sum eliminations used to
+certify the trimmed factorization. It reached a definitional equality
+elaboration timeout in `ExplicitCost.SameRuns`.
 Resume with an exclusive compile window and reuse the private build keys.
 The five-entry-point audit is pending. Lean 4.33.1 is absent from the local
 toolchains, and the junction supplies the 4.36 cache.

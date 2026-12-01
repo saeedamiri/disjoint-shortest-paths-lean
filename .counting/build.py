@@ -130,6 +130,19 @@ EXACT_PORT = {
           '(PolyT.ite\' (PolyT.decide_eq (PolyT.append (by fun_prop) (by fun_prop))\n'
           '      (by fun_prop)) (PolyT.const 1) (PolyT.const 0))'),),
     ),
+    'GeneralPieces.DefGenPieces.MayAssume': (
+        '65fa2fb418b3d1fe3781557ebfe5e0d32c42e45a5e2f6b4fda6d56fcb2feb139',
+        (('time_top := by unfold trimV; dsimp only; fun_prop',
+          'time_top := by\n'
+          '      unfold trimV\n'
+          '      dsimp only\n'
+          '      exact PolyT.cond\' hlong\n'
+          '        (PolyT.ite\' (PolyT.decide_eq (PolyT.append (by fun_prop) (by fun_prop)) '
+          '(by fun_prop))\n'
+          '          (PolyT.const 1) (PolyT.const 0))\n'
+          '        (PolyT.comp (g := fun q : PQ => (q.1, (0, q.2.1.2), q.2.2)) ht '
+          '(by fun_prop))'),),
+    ),
     'GeneralPieces.GenF.Bra': (
         DERIVATIVE_PORT['Bra'][0],
         (
@@ -228,6 +241,25 @@ EXACT_PORT = {
             ('rw [← card_filter, tst, length_filter_eq_card]\n    congr 1\n    ext e\n    simp',
              'rw [← card_filter, tst, length_filter_eq_card]\n    congr 1'),
         ),
+    ),
+    'PiecesCounted.Trimmed': (
+        '24d36cc0f7e6070a0c01d2b4fe46cf91e41f138c7f8ab248d46ac9a265888e04',
+        (('/-- So is what follows the first answer. -/\n'
+          'theorem afterFirst_polyT : PolyT afterFirst := by unfold afterFirst; fun_prop',
+          'set_option synthInstance.maxSize 512 in\n'
+          '/-- So is what follows the first answer. -/\n'
+          'theorem afterFirst_polyT : PolyT afterFirst := by\n'
+          '  unfold afterFirst\n'
+          '  repeat\' first\n'
+          '    | apply PolyT.sumElim (s := Prod.snd)\n'
+          '    | apply PolyT.sumElim\n'
+          '    | apply PolyT.inl\'\n'
+          '    | apply PolyT.inr\'\n'
+          '    | apply PolyT.ite\'\n'
+          '    | apply PolyT.cond\'\n'
+          '    | apply PolyT.decide_leZ\n'
+          '    | apply PolyT.decide_eq\n'
+          '  all_goals fun_prop'),),
     ),
     'ToTuring.Lib.Int': (
         '8b01a60c1fb793f78c4e75c40519257f1b936bfb71a32462755a5a162a82daf3',
