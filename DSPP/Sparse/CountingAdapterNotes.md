@@ -94,6 +94,17 @@ the abstract model needs a `PolyT` proof of its query function, including
 trie lookup, and a bound on the provider's encoded state size. Then use the
 pinned `stPolyPlug` certificate to compile grouping with that provider.
 
+The provider draft in `CountingProviderRecord` and `CountingProvider` stores
+ordinary lists, numbers, and tags. It enumerates the trie keys with a set
+present bit and searches those keys on the tape. Its four answers are
+compared to the first projection of `PreparedQueries.wire`, whose second
+projection remains the abstract price of the existing callback. The tape
+simulation includes the full retained record in each transition's polynomial
+overhead. `CountingProviderBounds` gives a coarse exponent for the serialized
+positive keys and an explicit exponent increase for a fixed-degree tape
+polynomial. `CountingProviderPoly` needs the pinned list closure modules, and
+`CountingProviderSimulation` needs the pinned `stPolyPlug` certificate.
+
 The wrapper's `Exact` statement is independent of `TapeMeter`. To obtain
 `Counted`, connect the compiled run to the meter, bound the encoded context
 and provider space by the solver inputs, and account for metadata conversion

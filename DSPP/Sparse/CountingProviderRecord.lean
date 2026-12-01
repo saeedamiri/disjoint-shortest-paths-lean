@@ -1,4 +1,4 @@
-import DSPP.Sparse.SolverBitWork
+import DSPP.Sparse.EncodedPreparation
 import ToTuring.EncLemmas
 
 namespace DSPP.Sparse.CountingProvider
@@ -31,6 +31,10 @@ def demandCode {n k : ℕ} (d : EncodedDemand n k) : Demand :=
 def childRecord {n k x : ℕ} (c : EncodedChild n k x) : Child :=
   (c.mask.toList, c.ports.map Fin.val, c.templates.map fun t => (t.1.val, endCode t.2.1, endCode t.2.2))
 
+def groupRecord {c x g : ℕ} (P : EncodedGroupPlan c x g) (i : Fin g) : Group :=
+  ((P.scope.get i).map Fin.val, (P.members.get i).map Fin.val,
+    List.ofFn fun j : Fin g => (((P.shared.get i).get j).map Fin.val))
+
 /-- Enumerate the keys with the present bit set. Empty tries and allocated
 prefixes with a clear present bit contribute no key. -/
 def positiveKeys : EncodedRowTrie → List (List Bool)
@@ -50,43 +54,6 @@ def positiveKeys : EncodedRowTrie → List (List Bool)
       cases present <;> cases b <;>
         simp [positiveKeys, EncodedRowTrie.lookup, ihL, ihR]
 
-theorem positiveKeys_length_le (t : EncodedRowTrie) : (positiveKeys t).length ≤ t.bits := by
-  induction t with
-  | empty => simp [positiveKeys, EncodedRowTrie.bits]
-  | branch present left right ihL ihR =>
-    cases present <;> simp [positiveKeys, EncodedRowTrie.bits] <;> omega
-
-theorem positiveKeys_wordLength_le (t : EncodedRowTrie) :
-    ∀ key ∈ positiveKeys t, key.length ≤ t.bits := by
-  induction t with
-  | empty => simp [positiveKeys]
-  | branch present left right ihL ihR =>
-    intro key h
-    simp only [positiveKeys, List.mem_append, List.mem_map] at h
-    rcases h with (hPresent | ⟨suffix, hSuffix, rfl⟩) | ⟨suffix, hSuffix, rfl⟩
-    · cases present <;> simp_all [EncodedRowTrie.bits]
-    · have hL := ihL suffix hSuffix
-      simp [EncodedRowTrie.bits]
-      omega
-    · have hR := ihR suffix hSuffix
-      simp [EncodedRowTrie.bits]
-      omega
-
-theorem len_positiveKeys (t : EncodedRowTrie) (width : ℕ)
-    (hWidth : ∀ key ∈ positiveKeys t, key.length ≤ width) :
-    len (positiveKeys t) ≤ t.bits * (3 * width + 4) + 2 := by
-  have hSum (keys : List (List Bool)) (h : ∀ w ∈ keys, w.length ≤ width) :
-      (keys.map fun w => len w + 2).sum ≤ keys.length * (3 * width + 4) := by
-    induction keys with
-    | nil => simp
-    | cons w keys ih =>
-      have hW := h w (by simp)
-      have hTail := ih (fun v hv => h v (List.mem_cons_of_mem _ hv))
-      simp only [List.map_cons, List.sum_cons, List.length_cons, Nat.succ_mul, len_bools]
-      omega
-  rw [len_list]
-  exact Nat.add_le_add_right ((hSum _ hWidth).trans (Nat.mul_le_mul_right _ (positiveKeys_length_le t))) _
-
 def encode {n k c x a g : ℕ} (Q : PreparedQueries n k c x a g) : Record :=
   (List.replicate Q.width (),
     (List.ofFn fun i : Fin a => ((Q.factors.arcs.get i).1.val, (Q.factors.arcs.get i).2.val),
@@ -95,9 +62,7 @@ def encode {n k c x a g : ℕ} (Q : PreparedQueries n k c x a g) : Record :=
       (EncodedFactors.demandAlphabet n k).map demandCode,
       positiveKeys Q.factors.rows,
       Q.factors.conditions.map fun p => (p.1.val, p.2.val)),
-    List.ofFn fun i : Fin g => ((Q.plan.scope.get i).map Fin.val,
-      (Q.plan.members.get i).map Fin.val,
-      List.ofFn fun j : Fin g => (((Q.plan.shared.get i).get j).map Fin.val)))
+    List.ofFn (groupRecord Q.plan))
 
 theorem getD_ofFn {α : Type} {n : ℕ} (f : Fin n → α) (i : Fin n) (fallback : α) :
     (List.ofFn f).getD i.val fallback = f i := by
