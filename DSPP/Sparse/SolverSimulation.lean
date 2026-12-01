@@ -141,6 +141,19 @@ theorem grouped_twoPower_le_vertices {k N b K g P U C₀ C₁ : ℕ} [NeZero k] 
 def finiteTapeCharge (degree operations retained state : ℕ) : ℕ :=
   degree * (operations + 1) * (retained + state + 2) ^ degree
 
+/-- The retained provider and the grouping input share the tape. Include the
+    space for indices and the protocol fields of the provider. -/
+def PreparedQueries.retainedTapeEnvelope {n k c x a g : ℕ} (Q : PreparedQueries n k c x a g)
+    (dimension groupingInputLength : ℕ) : ℕ :=
+  Q.sequentialFootprint dimension + groupingInputLength + 6 * (g + Q.budget) + 48
+
+theorem finiteTapeCharge_mono {degree operations retained state operations' retained' state' : ℕ}
+    (ho : operations ≤ operations') (hr : retained ≤ retained') (hs : state ≤ state') :
+    finiteTapeCharge degree operations retained state ≤ finiteTapeCharge degree operations' retained' state' := by
+  unfold finiteTapeCharge
+  exact Nat.mul_le_mul (Nat.mul_le_mul_left _ (Nat.add_le_add_right ho 1))
+    (Nat.pow_le_pow_left (Nat.add_le_add_right (Nat.add_le_add hr hs) 2) _)
+
 theorem finiteTapeCharge_le {base A D u v : ℝ} {degree operations retained state : ℕ}
     (hBase : 1 ≤ base) (hA : 0 ≤ A) (hD : 0 ≤ D)
     (hOps : (operations : ℝ) + 1 ≤ A * base ^ u)

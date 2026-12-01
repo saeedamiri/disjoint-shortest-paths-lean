@@ -171,6 +171,7 @@ theorem selectReplay_partition (M : CountingMachine) (level : Option ℕ) (input
   · contradiction
   · obtain ⟨cs, hSplit, hCode⟩ := Option.bind_eq_some_iff.mp hSelected
     obtain ⟨crossings, _, hAction⟩ := Option.bind_eq_some_iff.mp hCode
+    unfold chosenSplit at hSplit
     have hMem := List.mem_of_find?_eq_some hSplit
     have hTest := (Finset.mem_filter.mp ((mem_orderedSplits input T U cs).mp hMem)).2
     rw [Bool.and_eq_true] at hTest

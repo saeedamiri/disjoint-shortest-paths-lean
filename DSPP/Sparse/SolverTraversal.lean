@@ -231,10 +231,13 @@ theorem tableVisitWork_le (M : CountingMachine) (level : Option ℕ) (input : Ta
       fuel * ((orderedCells input T).length + rowSlots (Fintype.card V) k width *
         (1 + splitSlots (Fintype.card V) k * (patternVisitLimit k width sparseLimit B + 1))) := by
   unfold tableVisitWork
-  rw [← List.length_range fuel]
-  apply sum_bound
-  intro size hSize
-  exact stageVisitWork_le M level input index T width sparseLimit _ size B _ (hB size (List.mem_range.mp hSize))
+  calc
+    _ ≤ (List.range fuel).length * ((orderedCells input T).length + rowSlots (Fintype.card V) k width *
+        (1 + splitSlots (Fintype.card V) k * (patternVisitLimit k width sparseLimit B + 1))) := by
+      apply sum_bound
+      intro size hSize
+      exact stageVisitWork_le M level input index T width sparseLimit _ size B _ (hB size (List.mem_range.mp hSize))
+    _ = _ := by rw [List.length_range]
 
 def stagesCounted (M : CountingMachine) (level : Option ℕ) (input : TableInput G) (index : V ≃ Fin n)
     (T : Comparisons V k) (width sparseLimit : ℕ)

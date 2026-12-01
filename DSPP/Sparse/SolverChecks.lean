@@ -1,5 +1,4 @@
-import DSPP.Sparse.SolverBitWork
-import DSPP.Sparse.SolverExponent
+import DSPP.Sparse.SolverTotalWork
 
 namespace DSPP.Sparse
 
@@ -17,5 +16,12 @@ namespace DSPP.Sparse
 #print axioms PreparedQueries.counted_run_bounds
 #print axioms groupedLogCharge_le
 #print axioms Logarithmic.Preprocess.IndexedBinaryInput.solveSparse_correct
+#print axioms Logarithmic.Preprocess.IndexedBinaryInput.decideSparse_correct
+#print axioms EncodedTable.recoverEntryCounted_result
+#print axioms EncodedTable.traversalWork_le_power
+#print axioms PreparedQueries.sequentialFootprint_le_pow
+#print axioms grouped_tape_growth
+#print axioms totalExponent_le
+#print axioms originalVertexPower_le
 
 end DSPP.Sparse

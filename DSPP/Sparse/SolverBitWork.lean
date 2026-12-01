@@ -144,4 +144,55 @@ theorem binaryCappedSize (B : BinaryWeights E) (src tgt : E → V) (s t : Fin k 
   apply lt_of_le_of_lt (min_le_right _ (d.getD 0))
   exact Nat.size_le.mp hSize
 
+namespace IndexedBinaryInput
+
+variable {n m k : ℕ} (B : IndexedBinaryInput n m k)
+
+private theorem normalizedSize_le : n + (pairCount k + pairCount k) ≤ 7 * B.explicitInputBits := by
+  have h := pairCount_le k
+  unfold explicitInputBits
+  omega
+
+theorem sparsePositionBits_le (i : Fin (pairCount k)) (v : Vertex (Fin n) k) :
+    let b := prepareBinary B.weights B.tails.get B.heads.get B.sources.get B.targets.get
+      (normalizedIndex n k) (List.finRange m)
+    (cappedDistance b.data.table (normalizedIndex n k (source i)) (normalizedIndex n k (sink i))
+      (normalizedIndex n k v)).size ≤ 8 * B.explicitInputBits := by
+  apply (binaryCappedSize B.weights B.tails.get B.heads.get B.sources.get B.targets.get
+    (normalizedIndex n k) (List.finRange m) List.mem_finRange i v).trans
+  have hSize (q : ℕ) : q.size ≤ q := Nat.size_le.mpr (Nat.lt_two_pow_self q)
+  have hN := B.normalizedSize_le
+  have hBits : B.weights.numeratorBits + B.weights.denominatorBits ≤ B.explicitInputBits := by
+    unfold explicitInputBits
+    omega
+  have hLength := hSize (n + (pairCount k + pairCount k) - 1)
+  omega
+
+def sparsePreparationVisits (_input : IndexedBinaryInput n m k) : ℕ :=
+  let N := n + (pairCount k + pairCount k)
+  binaryPrepareVisits N k m + pairCount k * N
+
+theorem sparsePreparationVisits_le : B.sparsePreparationVisits ≤ 5000 * B.explicitInputBits ^ 4 := by
+  let L := B.explicitInputBits
+  let N := n + (pairCount k + pairCount k)
+  have hPos : 1 ≤ L := by unfold L explicitInputBits; omega
+  have hN : N ≤ 7 * L := B.normalizedSize_le
+  have hk : k ≤ L := by unfold L explicitInputBits; omega
+  have hm : m ≤ L := by unfold L explicitInputBits; omega
+  have hPred : k + 2 ≤ 3 * L := by omega
+  have hPairs := (pairCount_le k).trans hPred
+  have h₂ : L ^ 2 ≤ L ^ 4 := Nat.pow_le_pow_right (by omega) (by decide)
+  have h₃ : L ^ 3 ≤ L ^ 4 := Nat.pow_le_pow_right (by omega) (by decide)
+  have h₁ : L ≤ L ^ 4 := by simpa using Nat.pow_le_pow_right (by omega : 0 < L) (by decide : 1 ≤ 4)
+  unfold sparsePreparationVisits
+  dsimp only
+  refine (Nat.add_le_add (binaryPrepareVisits_le N k m) (Nat.mul_le_mul hPairs hN)).trans ?_
+  calc
+    _ ≤ L + (L + L + L + 2 * L) + ((7 * L) * (7 * L) + (L + L + L + 2 * L)) +
+        (7 * L * (7 * L + 7 * L * (7 * L + (7 * L) * (7 * L))) +
+        (3 * L) * (7 * L) * (7 * L) + 7 * L * ((3 * L) + (3 * L) + (3 * L)) + 3 * L) +
+        (3 * L) * (7 * L) := by gcongr <;> omega
+    _ ≤ _ := by nlinarith only [h₁, h₂, h₃]
+
+end IndexedBinaryInput
 end DSPP.Logarithmic.Preprocess
