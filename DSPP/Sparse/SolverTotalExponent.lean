@@ -102,9 +102,11 @@ theorem originalVertexPower_le (n k C : ℕ) (hk : 2 ≤ k) {E : ℝ} (hE : 0 �
   refine (Real.rpow_le_rpow (by positivity) hBase hE).trans ?_
   rw [Real.mul_rpow (by positivity) (by positivity)]
   push_cast
-  refine mul_le_mul ?_ (Real.rpow_le_rpow_of_exponent_le (by linarith [Nat.cast_nonneg n]) hM)
+  refine mul_le_mul ?_ (Real.rpow_le_rpow_of_exponent_le
+    (by linarith [show (0 : ℝ) ≤ n from Nat.cast_nonneg n]) hM)
     (by positivity) (by positivity)
   rw [← Real.rpow_natCast]
-  exact Real.rpow_le_rpow_of_exponent_le (by linarith [Nat.cast_nonneg k]) (by push_cast; exact hSquare)
+  exact Real.rpow_le_rpow_of_exponent_le
+    (by linarith [show (0 : ℝ) ≤ k from Nat.cast_nonneg k]) (by push_cast; exact hSquare)
 
 end DSPP.Sparse
