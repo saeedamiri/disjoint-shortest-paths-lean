@@ -1,4 +1,5 @@
 import DSPP.Sparse.SolverDecision
+import DSPP.Sparse.SolverBitMeter
 import DSPP.Sparse.CountingAdapterClosed
 
 namespace DSPP.Sparse
@@ -21,16 +22,6 @@ def RationalSolverCorrect (M : CountingMachine) : Prop :=
 theorem rationalSolverCorrect_of_exact {M : CountingMachine} (hM : M.Exact) : RationalSolverCorrect M := by
   intro n m k input
   exact ⟨input.decideSparse_correct M hM, input.solveSparse_correct M hM, fun _ => input.solveSparse_sound M hM⟩
-
-/-- Charge the complete represented provider and metadata at each tape step,
-    including the arithmetic state from the native solver's run. -/
-def preparedBitCharge {n k c x a : ℕ} (M : CountingMachine) (j dimension degree : ℕ)
-    (Q : PreparedQueries n k c x a (M.groups j)) : ℕ :=
-  let N := (Q.plan.countingJoin Q.width Q.factors).network
-  let I := CountingMachineInput.ofNetwork j Q.budget 1 N
-  let out := Q.run M j dimension
-  degree * (out.operations + 1) * (Q.sequentialFootprint dimension + 40 * (I.bits + 1) +
-    6 * (M.groups j + Q.budget) + 48 + out.stateSize + 2) ^ degree
 
 theorem preparedBitCharge_covers_meter {n k c x a : ℕ} (p q C₀ C₁ j dimension degree : ℕ)
     (Q : PreparedQueries n k c x a ((solverMachine p q C₀ C₁).groups j)) :
