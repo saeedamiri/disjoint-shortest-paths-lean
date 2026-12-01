@@ -118,6 +118,37 @@ def selectCountingLevel (boundedK : ℕ → ℕ → Option ℕ) (cutoff : ℕ) :
   | 0 => none
   | j + 1 => some j
 
+/-- The recurrence used before constructing a checked counting level. -/
+def countingLevelExponent := levelExponent
+
+@[simp] theorem countingLevelExponent_zero (seed : ℕ) : countingLevelExponent seed 0 = seed := rfl
+
+@[simp] theorem countingLevelExponent_succ (seed j : ℕ) :
+    countingLevelExponent seed (j + 1) = 2 * countingLevelExponent seed j + 6 * j + 2 * seed := rfl
+
+theorem boundedCountingLevel_eq_exponent (seed j cutoff : ℕ) :
+    boundedCountingLevel seed j cutoff =
+      if cutoff ≠ 0 ∧ countingLevelExponent seed j ≤ cutoff.log2 then
+        some (2 ^ countingLevelExponent seed j)
+      else none := rfl
+
+def countingFirstFailure := firstFailure
+
+@[simp] theorem countingFirstFailure_zero (fits : ℕ → Bool) (start : ℕ) :
+    countingFirstFailure fits 0 start = none := rfl
+
+@[simp] theorem countingFirstFailure_succ (fits : ℕ → Bool) (fuel start : ℕ) :
+    countingFirstFailure fits (fuel + 1) start =
+      if fits start then countingFirstFailure fits fuel (start + 1) else some start := rfl
+
+theorem selectCountingLevel_eq_firstFailure (boundedK : ℕ → ℕ → Option ℕ) (cutoff : ℕ) :
+    selectCountingLevel boundedK cutoff = (do
+      let first ← countingFirstFailure (fun j => (boundedK j cutoff).any (fun K => K ^ 32 ≤ cutoff))
+        (cutoff + 1) 0
+      match first with
+      | 0 => none
+      | j + 1 => some j) := rfl
+
 private theorem level_index_le (K : ℕ → ℕ) (hK : 2 ≤ K 0)
     (hstep : ∀ j, K j < K (j + 1)) (j : ℕ) : j + 2 ≤ K j := by
   induction j with

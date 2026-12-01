@@ -88,6 +88,143 @@ python -X utf8 $slot run --floor-gb 4 --need-gb 5 --name sparse-verification --l
 python -X utf8 $slot run --floor-gb 4 --need-gb 5 --name sparse-verification --log .heavy/sparse-verification-probe.log -- python -B -X utf8 tracks/exponent-lean-sparse-solver/verify_sparse.py --focused --probe-only
 ```
 
+## Round 2 outer graph and traversal checkpoint
+
+**SHAKY — source drafted, Lean checking pending.** The outer work remains on
+`sparse-outer-cost-refinement`. Draft commits `4533d70`, `8df7ac5`,
+`445aa22`, `8787918`, and `24be083` cover rational preparation,
+graph-wire validation, setup, label extraction, root dispatch and
+replay. Structural stages and the ordered builds are at `b3b94b3` and
+the preceding commits on this branch. The first-round verdict and existing
+regressions remain in place.
+
+- The preparation simulation reuses the value-valued and arithmetic
+  trace modules from `c62370f`. Its local dimension is
+  `32 * explicitInputBits`, with coordinate widths derived from the size
+  of the product of the pair and vertex bounds. This keeps the input
+  contribution at degree eight. The label array has a single live
+  accumulator during insertion. Relaxation rounds write fresh rows.
+  The sort consumes actual rank comparisons and the cache traces charge
+  each nested-vector field write, comparison and handle installation.
+- The wire trace follows each short circuit and runs the same six
+  vector reconstructions, including each indexed access through the
+  original lists. Its input charge has degree three in `len wire + 1`.
+  The setup trace computes the same harmonic floor via an unreduced
+  fraction, then searches the integer square root and counting levels.
+  Its coefficient is computable from the demand count and machine seed.
+- The structural replay generates concrete candidate lists and retains
+  them through sorting, deduplication and insertion. Its work takes a
+  measured row-entry callback. Recovery does a measured child selection,
+  builds child keys and retains witness paths as shared binary trees,
+  discarding empty handles before concatenation. Root flattening is
+  linear in actual selected path volume. Label extraction measures the
+  original dense-table address arithmetic and copies the original arc
+  labels and target vertices.
+- `readyStageWithWork` composes a sized stage sweep, a selection callback
+  and the measured recovery. `runSparseWireWithOuterWork` composes that
+  ready-stage interface with the measured graph front end and output
+  projection. The resulting bit bound currently has an abstract
+  `readyBudget` term. `SolverOuterChecks.lean` supplies guards for valid
+  and invalid wire decoding, short-circuit work, unreachable dispatch and
+  original arc-label extraction.
+
+**OPEN — next steps.** The exclusive compiler window was still pending
+at this checkpoint. The focused runner in
+`.lake/sparse-outer-check.py` is prepared and syntax-checked. It copies
+the first-round sparse focused library into the local scratch area,
+reads the pinned counting library, and runs one Lean compiler at a time.
+
+```powershell
+python -B -X utf8 C:/Users/Saeed/agent-skills/cycle-router/heavy_slot.py run --floor-gb 4 --need-gb 5 --name sparse-outer-repair --log .heavy/sparse-outer-repair.log -- python -B -X utf8 .lake/sparse-outer-check.py
+```
+
+After confirming the current watchdog and getting the exclusive window,
+run the focused command, fix compilation findings in dependency order,
+and verify the guards and axiom output. The runner can resume with explicit
+qualified module names. The structural modules compile in the order
+`Scans`, `Rows`, `Cells`, `Order`, `Splits`, `Trace` under the
+`DSPP.Sparse.SolverStructural` prefix. Connect the measured join
+subroutine to the two callbacks and prove the resulting ready-stage
+budget at the manuscript vertex exponent. The stage budget's current
+callback hypothesis ranges over arbitrary tries. The combined bound
+should use the actual preceding-stage trie at each iteration, where the
+known bounds on retained rows apply. Prove a common padded field width
+for the actual retained arrays, lists, and trie addresses, including
+record allocations, before composing the outer count with the join
+subroutine. Recheck the complete first-round verifier and strengthen
+the final wire certificate to price the same run whose value it states.
+
+### Round 2 resumed checks
+
+The focused checks compiled the arithmetic, exact normalization,
+relaxation and rank-sort modules at the linear preparation dimension.
+The front-end passes also checked the wire decoding value and cost,
+cached table preparation, parameter setup, original-label projection
+and reachable front dispatch. A label write pays for copying the full
+buffer if shared. The preparation field fits both its address and its
+payload. The graph-driver checks in `SolverOuterChecks.lean` cover the
+positive label, copy, validation and unreachable branches.
+
+`SolverOuterDriver.lean` compiled in `sparse-outer-front10.log`.
+`runSparseWireWithOuterWork_result` and `runSparseWireWithOuterWork_le`
+show that the same measured wire run returns the native answer and pays
+at most the polynomial input charge plus parameter setup and the cost of
+the supplied ready evaluator. The six wire and front theorems printed
+only `propext`, `Classical.choice`, and `Quot.sound`.
+
+`SolverStructuralTrace.lean` checks the ordered sweep, including the
+entry callback on the actual preceding trie. `SolverStructuralPower.lean`
+checks that the ordered cells, eager split generation and deduplication,
+ordered rows, and persistent trie insertion are bounded by the structural
+exponent with a coefficient depending only on the parameters. The
+`sparse-outer-structure6.log` pass checked both budget projections after
+reducing the coefficient and degree of the expanded composition.
+
+`SolverOuterWitness.lean` compiled in `sparse-outer-front9.log` with the
+measured join artifacts in the local library. Its equalities compare
+child-key construction and rope assembly against native replay. The
+rope work proof counts the root flatten's actual copied vertices.
+
+`sparse-outer-front11.log` checked all graph guards and the replay
+selector, including actual membership, row comparison and short-circuit
+split costs. The final focused replay batch uses the checked sibling
+join artifacts and leaves the sibling build untouched.
+`sparse-outer-recovery12.log` checked recursive witness recovery against
+native replay, including the total work bound from the selected partition
+tree and the conditional reconstruction cost at each child.
+
+The composition draft now uses the actual preceding trie for each
+row, builds the ordered split and row lists once at each replay step,
+and invokes the measured initial and conditioned count operations along
+the selected branches. `SolverOuterPower.lean` lifts the resulting
+arithmetic budgets to the existing structural exponent plus three.
+`SolverOuterCertificate.lean` connects the graph wire driver's value
+and work projections to the original graph and manuscript exponent.
+P1 remains open. `sparse-outer-front11.log` reached the outer join and
+diagnosed the eager crossing budget association, a dependent list-index
+rewrite during code assembly, and the conditioned replay proof. The
+source now avoids the reserved `prefix` binder and the dependent index
+rewrite. Replay `SolverOuterRoot` and `SolverOuterJoin` first, then `SolverOuterComposition`,
+`SolverOuterPower`, and `SolverOuterCertificate`. The root and final
+certificate still need fresh elaboration. Audit the final measured wire
+theorem and its ready-stage work bound when they compile.
+The final root-only command reached the compiler and timed out at its
+43-second limit in `sparse-outer-root13.log`. Use the default per-module
+limit on the next replay and retain the other checked local artifacts.
+
+The front-end focused logs are `.heavy/sparse-outer-front*.log`.
+`replay_outer.py` is the reproducible focused checker for the complete
+outer trace. It accepts `--keep-going` for batches of independent
+modules, explicit module names for resuming, a batch time limit, and
+overrides for the read-only base and counted-provision libraries. The
+default base is the checked join build in the solver worktree at
+`8bd138b`. Run it from the
+worktree under the same heavy-slot command above, replacing the scratch
+script with `tracks/exponent-lean-sparse-solver/replay_outer.py`.
+Arithmetic spot checks agreed with the replay budget's quartic
+expansion and inequality on 5,376 small integer inputs. These checks do
+not substitute for the Lean proofs.
+
 Six replay tests passed. The driver verified all 1,047 pinned Lean sources,
 the license and notice, the pinned toolchain and package revisions, and
 all 633 read-only cache keys. The aggregate key was

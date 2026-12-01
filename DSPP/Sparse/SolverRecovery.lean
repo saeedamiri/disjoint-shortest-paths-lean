@@ -25,6 +25,20 @@ def traceJoin (M : CountingMachine) (level : Option ℕ) (input : TableInput G) 
     (E.recoverAssignment (patternCounter M (joinLevel level children.card) (arcIdentifierBits input) E)).map
       (p.codeOf input)
 
+theorem traceJoin_length (M : CountingMachine) (level : Option ℕ) (input : TableInput G)
+    (index : V ≃ Fin n) (trie : EncodedRowTrie) (ds : List (Demand V k))
+    (children : Finset (Finset V)) (width sparseLimit : ℕ) {code : List (ArcDemand V k)}
+    (h : traceJoin M level input index trie ds children width sparseLimit = some code) :
+    code.length ≤ joinLimit children.card width sparseLimit := by
+  unfold traceJoin at h
+  split at h
+  · contradiction
+  · rename_i p hp
+    unfold chosenPattern at hp
+    obtain ⟨z, _, rfl⟩ := Option.map_eq_some_iff.mp h
+    simpa only [codeOf, List.length_map, List.length_finRange] using
+      (CrossingPattern.mem_enumerate.mp (List.mem_of_find?_eq_some hp)).1
+
 theorem traceJoin_eq (M : CountingMachine) (hM : M.Exact) (level : Option ℕ)
     (input : TableInput G) (index : V ≃ Fin n) (trie : EncodedRowTrie)
     (rows : EndpointRows V k) (hr : Represents index trie rows) (ds : List (Demand V k))
@@ -123,6 +137,20 @@ def selectReplay (M : CountingMachine) (level : Option ℕ) (input : TableInput 
     let code ← traceJoin M level input index trie ds children width sparseLimit
     return .join ds children code
 
+theorem selectReplay_choice (M : CountingMachine) (level : Option ℕ) (input : TableInput G)
+    (index : V ≃ Fin n) (T : Comparisons V k) (width sparseLimit : ℕ) (U : Finset V)
+    (D : Finset (Demand V k)) :
+    selectReplay M level input index T width sparseLimit U D =
+    let trie := stages M level input index T width sparseLimit U.card
+    let splits := orderedSplits input T U
+    ((demandLists input width U).find? fun ds => decide (ds.toFinset = D) &&
+      entryOn M level input index width sparseLimit trie U splits ds).bind fun ds =>
+      if ds.all (fun d => decide (d.2.1 = d.2.2)) then some (.leaf fun d => [d.2.1])
+      else (splits.find? fun cs => decide (cs.card ≤ 2 * k + 1) &&
+        tryJoin M level input index trie ds cs width sparseLimit).bind fun cs =>
+        (traceJoin M level input index trie ds cs width sparseLimit).bind fun code =>
+          some (.join ds cs code) := rfl
+
 def replayChildKey (ds : List (Demand V k)) (code : List (ArcDemand V k)) (A : Finset V) :
     Finset (Demand V k) := (childPieces A (allChains code ds)).toFinset
 
@@ -186,6 +214,47 @@ theorem selectReplay_partition (M : CountingMachine) (level : Option ℕ) (input
     have hp := (partitionTest_correct U cs).mp hTest.1
     cases hAction
     exact hp
+
+theorem selectReplay_join_bounds (M : CountingMachine) (level : Option ℕ) (input : TableInput G)
+    (index : V ≃ Fin n) (T : Comparisons V k) (width sparseLimit : ℕ) (U : Finset V) (D : Finset (Demand V k))
+    {ds : List (Demand V k)} {children : Finset (Finset V)} {code : List (ArcDemand V k)}
+    (h : selectReplay M level input index T width sparseLimit U D = some (.join ds children code)) :
+    ds.length ≤ width ∧ children.card ≤ 2 * k + 1 ∧ code.length ≤ max (2 * width) sparseLimit := by
+  unfold selectReplay at h
+  dsimp only at h
+  obtain ⟨selected, hEntry, hSelected⟩ := Option.bind_eq_some_iff.mp h
+  split at hSelected
+  · cases hSelected
+  · obtain ⟨cs, hSplit, hCode⟩ := Option.bind_eq_some_iff.mp hSelected
+    obtain ⟨crossings, hTrace, hAction⟩ := Option.bind_eq_some_iff.mp hCode
+    cases hAction
+    unfold chosenEntry at hEntry
+    unfold chosenSplit at hSplit
+    have hds := (demandLists_spec input (List.mem_of_find?_eq_some hEntry)).2.1
+    have hSplit' := List.find?_some hSplit
+    rw [Bool.and_eq_true, decide_eq_true_eq] at hSplit'
+    have hlen := traceJoin_length M level input index _ ds children width sparseLimit hTrace
+    have hLimit : joinLimit children.card width sparseLimit ≤ max (2 * width) sparseLimit := by
+      unfold joinLimit
+      split
+      · exact le_max_left _ _
+      · exact le_max_right _ _
+    exact ⟨hds, hSplit'.1, hlen.trans hLimit⟩
+
+theorem selectReplay_leaf (M : CountingMachine) (level : Option ℕ) (input : TableInput G)
+    (index : V ≃ Fin n) (T : Comparisons V k) (width sparseLimit : ℕ) (U : Finset V) (D : Finset (Demand V k))
+    {paths : TableWitness V k}
+    (h : selectReplay M level input index T width sparseLimit U D = some (.leaf paths)) :
+    paths = fun d => [d.2.1] := by
+  unfold selectReplay at h
+  dsimp only at h
+  obtain ⟨selected, _, hSelected⟩ := Option.bind_eq_some_iff.mp h
+  split at hSelected
+  · cases hSelected
+    rfl
+  · obtain ⟨_, _, hCode⟩ := Option.bind_eq_some_iff.mp hSelected
+    obtain ⟨_, _, hAction⟩ := Option.bind_eq_some_iff.mp hCode
+    cases hAction
 
 theorem recoverEntry_eq (M : CountingMachine) (hM : M.Exact) (level : Option ℕ)
     (input : TableInput G) (index : V ≃ Fin n) (T : Comparisons V k) (width sparseLimit fuel : ℕ) :
