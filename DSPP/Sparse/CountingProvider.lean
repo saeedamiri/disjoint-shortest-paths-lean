@@ -9,6 +9,10 @@ def allMap {α β : Type} (f : α → Option β) (xs : List α) : Option (List �
   let ys := xs.filterMap f
   if ys.length = xs.length then some ys else none
 
+def testEq {α : Type} [DecidableEq α] (x y : α) : Bool := decide (x = y)
+
+@[simp] theorem testEq_eq {α : Type} [DecidableEq α] (x y : α) : testEq x y = decide (x = y) := rfl
+
 theorem allMap_eq_mapM {α β : Type} (f : α → Option β) (xs : List α) :
     allMap f xs = xs.mapM f := by
   induction xs with
@@ -67,22 +71,24 @@ def portsOK (allowed : List (List Bool)) (ports : List ℕ) (slots : List (ℕ �
 
 def conditionsOK (conditions : List Arc) (ports : List ℕ) (slots : List (ℕ × ℕ)) : Bool :=
   conditions.all fun p =>
-    if ports.any (fun j => decide (j = p.1)) then decide (valueAt slots p.1 = some p.2) else true
+    if ports.any (fun j => decide (j = p.1)) then testEq (valueAt slots p.1) (some p.2) else true
 
 def childAccept (data : Factors) (slots : List (ℕ × ℕ)) (child : Child) : Bool :=
   let checkRows := allMap (materialize data.1 child.2.1 slots) child.2.2
   portsOK data.2.1 child.2.1 slots &&
     (checkRows.map (fun ds => endpointsOK child.1 ds &&
-      data.2.2.2.2.1.any (fun w => decide (w = rowKey child.1 data.2.2.2.1 ds)))).getD false &&
+      data.2.2.2.2.1.any (fun w => testEq w (rowKey child.1 data.2.2.2.1 ds)))).getD false &&
     conditionsOK data.2.2.2.2.2 child.2.1 slots
 
 def groupAccept (data : Factors) (group : Group) (values : List ℕ) : Bool :=
   let slots := group.1.zip values
   group.2.1.all fun i => childAccept data slots (data.2.2.1.getD i ([], [], []))
 
+def labelWord (width : List Unit) (value : ℕ) : List Bool := toWord width.length value
+
 def label (width : List Unit) (left : Group) (right : ℕ) (values : List ℕ) : List Bool :=
   let slots := left.1.zip values
-  ((left.2.2.getD right []).filterMap (valueAt slots)).flatMap (toWord width.length)
+  ((left.2.2.getD right []).filterMap (valueAt slots)).flatMap (labelWord width)
 
 def integerBit (b : Bool) : ℤ := if b then 1 else 0
 
@@ -107,7 +113,7 @@ def interactionAnswer (data : Record) (q : CountingQuery.PairFields) : Option �
     let right := data.2.2.getD j ([], [], [])
     ((node data.1.length data.2.1.1.length left.1 q.2.1).join).bind fun li =>
       ((node data.1.length data.2.1.1.length right.1 q.2.2).join).map fun ri =>
-        integerBit (decide (label data.1 left j li = label data.1 right i ri))
+        integerBit (testEq (label data.1 left j li) (label data.1 right i ri))
   else none
 
 def factorAnswer (data : Record) (q : CountingQuery.PairFields) : Option ℤ :=
@@ -117,7 +123,7 @@ def factorAnswer (data : Record) (q : CountingQuery.PairFields) : Option ℤ :=
     let left := data.2.2.getD i ([], [], [])
     if q.2.2.length = (left.2.2.getD j []).length * data.1.length then
       ((node data.1.length data.2.1.1.length left.1 q.2.1).join).map fun li =>
-        integerBit (decide (label data.1 left j li = q.2.2))
+        integerBit (testEq (label data.1 left j li) q.2.2)
     else none
   else none
 

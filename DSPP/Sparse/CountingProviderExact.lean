@@ -171,7 +171,7 @@ private theorem conditions_native {x a : ℕ} (conditions : List (Fin x × Fin a
     conditionsOK (conditions.map fun p => (p.1.val, p.2.val)) (ports.map Fin.val)
       ((scope.map Fin.val).zip (values.map Fin.val)) =
     conditions.all (fun p => if p.1 ∈ ports then decide (EncodedSlots.get scope values p.1 = some p.2) else true) := by
-  simp only [conditionsOK, List.all_map, Function.comp_def, any_has, mem_ports, decide_eq_true_eq, valueAt_native]
+  simp only [conditionsOK, testEq_eq, List.all_map, Function.comp_def, any_has, mem_ports, decide_eq_true_eq, valueAt_native]
   congr 1
   funext p
   cases EncodedSlots.get scope values p.1 <;> simp [Fin.ext_iff]
@@ -206,7 +206,7 @@ private theorem child_native {n k c x a g : ℕ} (Q : PreparedQueries n k c x a 
     rw [hCond]
   | some ds =>
     have hBit (b : Bool) : decide (b = true) = b := by cases b <;> decide
-    simp only [Option.map_some, Option.getD_some, endpoints_native, key_native, any_has, mem_positiveKeys,
+    simp only [Option.map_some, Option.getD_some, endpoints_native, key_native, testEq_eq, any_has, mem_positiveKeys,
       hBit]
     rw [hCond]
 
@@ -234,7 +234,7 @@ private theorem label_native {n k c x a g : ℕ} (Q : PreparedQueries n k c x a 
     (i j : Fin g) (values : List (Fin a)) :
     label (encode Q).1 (groupRecord Q.plan i) j.val (values.map Fin.val) =
       Q.plan.extractLabel Q.width i j values := by
-  simp only [label, encode, groupRecord, List.length_replicate, getD_ofFn, List.filterMap_map,
+  simp only [label, labelWord, encode, groupRecord, List.length_replicate, getD_ofFn, List.filterMap_map,
     Function.comp_def, valueAt_native, ← List.map_filterMap, List.flatMap_map,
     EncodedGroupPlan.extractLabel, EncodedArcWord.pack, encode_word]
 
@@ -290,7 +290,7 @@ theorem answer_agrees {n k c x a g : ℕ} (Q : PreparedQueries n k c x a g) (b :
           Option.join_map_eq_map_join]
         cases (Q.plan.nodeAnswer Q.width a i' w).join <;> cases (Q.plan.nodeAnswer Q.width a j' v).join <;>
           simp only [Option.map_none, Option.map_some, Option.bind_none, Option.bind_some, hLabelI, hLabelJ,
-            integerBit_decide] <;> rfl
+            testEq_eq, integerBit_decide] <;> rfl
     · have hBad : ¬ (i < g ∧ j < g ∧ i ≠ j) := fun h => hij ⟨h.1, h.2.1⟩
       simp [answer, interactionAnswer, hGroups, hij, hBad, CountingQuery.decode]
   · by_cases hij : i < g ∧ j < g
@@ -316,7 +316,7 @@ theorem answer_agrees {n k c x a g : ℕ} (Q : PreparedQueries n k c x a g) (b :
             fun hh => hh.elim hNe (fun hn => hn hθ)
           rw [ite_eq_left hθ, ite_eq_right hProceed]
           cases (Q.plan.nodeAnswer Q.width a i' w).join <;>
-            simp only [Option.map_none, Option.map_some, hLabel, integerBit_decide] <;> rfl
+            simp only [Option.map_none, Option.map_some, hLabel, testEq_eq, integerBit_decide] <;> rfl
         · rw [ite_eq_right hθ, ite_eq_left (Or.inr hθ)]
     · have hBad : ¬ (i < g ∧ j < g ∧ i ≠ j) := fun h => hij ⟨h.1, h.2.1⟩
       simp [answer, factorAnswer, hGroups, hij, hBad, CountingQuery.decode]
