@@ -16,13 +16,14 @@ can instead take finite natural constants and construct the piece machine
 from `halfF`, `valOf`, `algOf`, `halfShift` and `assumeAlg`. The proof that
 fixed constants work starts at `GeneralPieces.exists_par_half2` with
 `AppHalfPieces.pieceFacts`. `GeneralPieces.of_par_realizes` verifies the
-named `halfF` and its `valOf`. `PiecesCounted.fromPadded` uses that family with
-the exponent increased by one. `PiecesCounted.mayAssume` clips the capacities
-to `2 * lam` and increases the exponent by two. With the resulting exponent
-`c + 2` and seed `c + 18`, `ExplicitCost.recursionSolves` gives the clique
-operation bound and the polynomial-step certificate. The constants for these
-proofs are fixed before the network input. Their existence alone does not
-provide numeral values for an extracted executable.
+named `halfF` and its `valOf`. The padding starts with exponent
+`max (c + 1) (2 * (halfF p c).m)` and raises it by one. Call the raised exponent
+`c'`. The trimming step clips the capacities to `2 * lam` and adds two to
+that exponent. With exponent `c' + 2` and seed `c' + 18`,
+`ExplicitCost.recursionSolves` gives the clique operation bound and the
+polynomial-step certificate. The constants are fixed before the network
+input. The definition of `cliqueProgram p c` is executable once the two
+natural parameters are instantiated.
 
 ## Grouping and the machine boundary
 
@@ -44,7 +45,7 @@ uses the manuscript's natural ceiling. The size of `(1, 2*K)` in the pin
 is `(2*K).size + 3`. Doubling the fixed polynomial exponent absorbs the
 extra two in the local state bound.
 
-## Replay and remaining certificates
+## Replay and tape accounting
 
 `CountingAdapterRun` and `CountingAdapterNumbers` replayed on Lean 4.36 with
 implicit insertion disabled. `CountingAdapterChecks` exercised zero price,
@@ -55,8 +56,8 @@ The runner also certifies that a successful execution determines a trace with
 the measured operation price and peak state size. The native execution does
 not retain the trace.
 
-The grouping proof draft uses one certificate with every query at unit price
-to justify fuel and another with the provider's price bound to limit counted
+The grouping proof uses one certificate with every query at unit price to
+justify fuel and another with the provider's price bound to limit counted
 operations. The binary fuel uses the wider integer budget from `e ≤ 1` and
 `K ≥ 2`. The native runner uses this fuel to stay within a total recursive
 definition. The finite tape host loops until the checked halt condition and
@@ -75,22 +76,17 @@ that runs on an encoded input and returns the encoded integer.
 workspace and state copying in the tape bound. Lean 4.36 replayed these three
 modules. The costs replay reported a style warning on the membership proof.
 
-The focused replay used `.lake/check_adapter.py` under the `sparse-machine-adapter`
-heavy slot with one compiler and the project watchdog. It used the solver
-library at `2f3d27f` copied into the private build root, the pinned replay
-library, and the shared read-only Mathlib package paths. Lean resolves `DSPP`
-from the first library root containing that package, so the copied solver
-objects and the adapter outputs must occupy that same root. The six compiled
-modules were `CountingAdapterRun`, `CountingAdapterNumbers`,
-`CountingAdapterChecks`, `CountingAdapterCosts`, `CountingAdapterTape`, and
-`CountingAdapterSimulation`. The pinned grouping and clique proof imports
-were unavailable in this compiler window.
-
-Replay `CountingAdapterNetwork`, `CountingAdapterGrouping`,
-`CountingAdapterPieces`, and `CountingAdapter` against the completed upstream
-closure. To apply the checked tape composition to the native provider, replay
-the `PolyT` proof of its query function and use the pinned `stPolyPlug`
-certificate for the retained context and suspended grouping state.
+The focused replay used `.lake/check_adapter.py` under the
+`sparse-machine-adapter` heavy slot with one compiler and the project watchdog.
+It used the solver library at `dd2a8a6` copied into the private build root,
+the pinned replay library and the shared read-only Mathlib package paths.
+Lean resolves `DSPP` from the first library root containing that package, so
+the copied solver objects and adapter outputs occupy that same root.
+The upstream replay completed all 633 modules. The five entry points listed
+in `CountingNotes.md` passed the audit with `propext`, `Classical.choice` and
+`Quot.sound`. This closure also supports the checked
+`CountingAdapterNetwork`, `CountingAdapterGrouping` and
+`CountingAdapterPieces` modules.
 
 The provider in `CountingProviderRecord` and `CountingProvider` stores
 ordinary lists, numbers, and tags. It enumerates the trie keys with a set
@@ -105,9 +101,12 @@ Collecting them also has a quadratic bound in the trie size in the native
 record model, including list-spine copying.
 For per-operation tape degree `degree`, the exponent becomes the operation
 exponent plus `degree` times the maximum of the row and other workspace
-exponents. `CountingProviderBounds` drafts these estimates and the absorption
-of the row exponent using the harmonic height. `CountingProviderFuel` bounds
-the binary fuel length by a fixed sixth power of the metadata size.
+exponents. `CountingProviderBounds` proves these estimates and bounds the
+row contribution by `512224 * degree * sparseExponent k` when the harmonic
+height is at least two. The tape degree is fixed before the input.
+`CountingProviderFuel` bounds the binary fuel length by a fixed sixth power
+of the metadata size. `CountingAdapterInput` bounds the encoded grouping
+metadata by `40 * (I.bits + 1)`.
 
 The focused provider replay used `.lake/check_provider.ps1` and targeted
 reruns of the remaining modules via `.lake/check_adapter.py`, under the
@@ -119,12 +118,10 @@ bad indices and widths, an absent positive row, and zero-width slots. The
 all-wire agreement theorem uses `propext`, `Classical.choice` and `Quot.sound`.
 The agreement and fuel replays emitted tactic style warnings.
 
-`CountingProviderPoly` needs the pinned list closure modules, and
-`CountingProviderSimulation` needs the pinned `stPolyPlug` certificate.
-`CountingProviderGrouping` uses that composition with the actual grouped
-machine once its imports are built. The exponent calculation in
-`CountingProviderBounds` needs a local build of `SolverBitWork` and
-`SolverSlots`.
+`CountingProviderPoly` replayed the finite transition certificate with the
+pinned list closure. `CountingProviderSimulation` replayed the composition
+with `stPolyPlug`, which retains the record and suspended grouping state.
+The simulation replay emitted an unused-variable style warning.
 
 The wrapper's `Exact` statement is independent of `TapeMeter`. To obtain
 `Counted`, connect the compiled run to the meter, bound the encoded context

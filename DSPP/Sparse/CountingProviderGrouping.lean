@@ -27,8 +27,9 @@ theorem exists_grouped_tape (seed C₀ C₁ : ℕ) (E : QueryMachine TableQuery 
   cases hK : boundedCountingLevel seed I.level I.lengths.length with
   | none => simp [hK] at h
   | some K =>
-    refine ⟨K, hK, ?_⟩
+    refine ⟨K, rfl, ?_⟩
     dsimp only
-    exact hTape Q hv (groupingInputOn K I) _ v p (by simpa only [hK, Option.bind_some] using h)
+    rw [hK] at h
+    exact hTape Q hv (groupingInputOn K I) _ v p h
 
 end DSPP.Sparse.CountingProvider
