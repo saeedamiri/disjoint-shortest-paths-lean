@@ -46,7 +46,7 @@ theorem decideSparseRational_correct (hM : M.Exact) :
   by_cases hr : (prepareBinary B src tgt s t index arcs).data.reachable = true
   · simp only [hr, ↓reduceIte]
     exact hCorrect
-  · simp only [hr, ↓reduceIte]
+  · simp only [hr]
     exact ⟨by simp, fun h => (hr (hReach h)).elim⟩
 
 namespace IndexedBinaryInput

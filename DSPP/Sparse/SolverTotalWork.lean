@@ -1,5 +1,4 @@
-import DSPP.Sparse.SolverJoinCharge
-import DSPP.Sparse.SolverReplay
+import DSPP.Sparse.SolverOperationCharge
 import DSPP.Sparse.SolverDecision
 
 namespace DSPP.Sparse.EncodedTable
@@ -176,6 +175,52 @@ theorem traversalWork_le (M : CountingMachine) (level : Option ℕ) (input : Tab
   split
   · simpa only [Finset.card_univ, fuel, input.length_vertices] using hRecover
   · exact Nat.zero_le _
+
+/-- Full row and split probe counts at one replay cell, plus the single ordered
+    pattern search and its conditioned prefix attempts. -/
+def replayProbeSlots (N k width sparseLimit trial conditioned : ℕ) : ℕ :=
+  let pattern := patternVisitLimit k width sparseLimit trial
+  let split := splitSlots N k * (pattern + 1)
+  let demand := (k * N ^ 2 + 1) ^ width
+  demand * (2 + split) + split + pattern + (N ^ 2 * max (2 * width) sparseLimit + 1) * (conditioned + 1)
+
+/-- Use the native operations of the actual grouped or direct run at each trial.
+    The replay node charge includes the actual prior table sweep and an upper
+    budget for all local probes. `conditioned` bounds a single prefix attempt. -/
+def nativeTraversalWork (M : CountingMachine) (level : Option ℕ) (input : TableInput G) (index : V ≃ Fin n)
+    (T : Comparisons V k) (width sparseLimit trial conditioned : ℕ) (s t : Fin k → V) : ℕ :=
+  let charges := operationTrials M level input index width
+  traversalWork M level input index T width sparseLimit s t charges fun U _ =>
+    tableVisitWork M level input index T width sparseLimit U.card charges +
+      replayProbeSlots (Fintype.card V) k width sparseLimit trial conditioned
+
+theorem nativeTraversalWork_le (M : CountingMachine) (level : Option ℕ) (input : TableInput G)
+    (index : V ≃ Fin n) (T : Comparisons V k) (width sparseLimit trial conditioned : ℕ) (s t : Fin k → V)
+    (hV : (Finset.univ : Finset V).Nonempty)
+    (hTrial : ∀ size < input.vertices.length + 1, PatternChargeBound input T width sparseLimit trial
+      (operationTrials M level input index width (stages M level input index T width sparseLimit size))) :
+    let N := Fintype.card V
+    nativeTraversalWork M level input index T width sparseLimit trial conditioned s t ≤
+      sweepSlots N k width sparseLimit trial + (N + 1) * N *
+        (sweepSlots N k width sparseLimit trial + replayProbeSlots N k width sparseLimit trial conditioned) := by
+  let charges := operationTrials M level input index width
+  let N := Fintype.card V
+  unfold nativeTraversalWork
+  apply traversalWork_le M level input index T width sparseLimit s t hV charges _ trial _ hTrial
+  intro U D
+  apply Nat.add_le_add_right
+  have hSize : U.card ≤ N := U.card_le_univ
+  have hCells : (orderedCells input T).length ≤ rowSlots N k 0 := by
+    rw [orderedCells_length, rowSlots, pow_zero, Nat.mul_one, ← cellDescription_card]
+    exact cells_bound T
+  refine (tableVisitWork_le M level input index T width sparseLimit U.card trial charges ?_).trans ?_
+  · intro size hs
+    apply hTrial size
+    rw [input.length_vertices]
+    omega
+  · unfold sweepSlots
+    exact Nat.mul_le_mul (hSize.trans (Nat.le_succ N))
+      (Nat.add_le_add_right hCells _)
 
 /-- Combine a bound on complete pattern trials with a bound on the local work
     at each entered replay node. The extra stage and tree visits add three

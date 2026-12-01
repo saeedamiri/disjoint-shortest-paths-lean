@@ -44,7 +44,8 @@ private theorem candidateRows_demands_le (input : TableInput G) (T : Comparisons
   unfold candidateRows at h
   obtain ⟨_, _, hLists⟩ := List.mem_flatMap.mp h
   obtain ⟨es, he, heq⟩ := List.mem_map.mp hLists
-  rw [← congrArg Prod.snd heq]
+  have hds : es = ds := congrArg Prod.snd heq
+  rw [← hds]
   exact (demandLists_spec input he).2.1
 
 def candidatePatterns (input : TableInput G) (T : Comparisons V k) (width sparseLimit : ℕ)
