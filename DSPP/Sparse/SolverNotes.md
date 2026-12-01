@@ -16,12 +16,32 @@ preparation. Stage and replay counts use the same ordered cells, split
 candidates, and crossing patterns as the solver. Replay also checks the
 conditioned counts along the chosen assignment.
 
+The checked theorem `exists_rational_solver_bit_envelope` bounds this
+per-input ledger by a polynomial in the explicit input size plus
+`f(k) * (n + 2) ^ (2 * C * manuscriptExponent (pairCount k))`. The
+constants and the grouped tape are quantified before the input.
+`pairCount k` equals `k` for two or more demands and pads the smaller
+cases to two demands.
+
+`SolverWire` gives the graph driver a first-order encoding with vertex,
+arc and demand records. Decoding validates dimensions, endpoint indices and
+positive weights. The encoded length is at least the explicit input size and
+at most quadratic in that size. The reconstructed input has the same decision
+and arc-labelled witness as the native driver.
+`exists_rational_wire_driver` includes the graph record validation and
+decoding allowance in its work envelope.
+
 The work envelope prices the rational driver and represented queries. A
 finite tape theorem for the whole graph driver would also need a checked
 implementation of graph preparation, table traversal and witness assembly on
 the caller's tape. The finite tape supplied by the counting dependency runs
 the prepared grouped subroutine. The existence theorem leaves the fixed
 integer constants existential.
+
+The outer implementation can start from `GraphWire` and use the replay
+selection in `observeReplayLocal_result` with `conditionedPreparedTape` for
+the grouped calls. Its finite-tape cost needs a simulation proof for the
+cached graph and table state.
 
 ## Replay
 
@@ -41,3 +61,7 @@ The default endpoint is `DSPP.Sparse.SolverChecks`. To replay against the
 same pinned counting closure in a sibling worktree, pass
 `--counting-lib ../exponent-lean-counting/.counting/lib`. For a focused replay,
 pass `--only` followed by the required Lean module names.
+
+The focused replay with the pinned counting overlay checked the solver
+modules, the repository root, and `DSPP.Sparse.SolverChecks` on Lean 4.36.
+The audited theorems use `propext`, `Classical.choice`, and `Quot.sound`.

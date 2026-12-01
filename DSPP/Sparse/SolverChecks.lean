@@ -4,8 +4,11 @@ import DSPP.Sparse.SolverPreparedTape
 import DSPP.Sparse.SolverPrefixCharge
 import DSPP.Sparse.SolverRationalCertificate
 import DSPP.Sparse.SolverRationalWork
+import DSPP.Sparse.SolverWireCertificate
 
 namespace DSPP.Sparse
+
+open Logarithmic.Preprocess.IndexedBinaryInput
 
 #guard heightFloor 3 == 1
 #guard heightFloor 4 == 2
@@ -26,6 +29,11 @@ private def unreachableInput : Logarithmic.Preprocess.IndexedBinaryInput 2 0 1 w
 
 example (M : CountingMachine) : unreachableInput.runSparse M = (false, none) := by
   rfl
+
+private def invalidDenominator : GraphWire :=
+  ((1, 1, 0), [()], [(0, 0, 1, 0)], [])
+
+#guard (!(fromGraphWire invalidDenominator).isSome)
 
 #print axioms EncodedTable.decideRoot_correct
 #print axioms EncodedTable.recoverRoot_sound
@@ -50,5 +58,6 @@ example (M : CountingMachine) : unreachableInput.runSparse M = (false, none) := 
 #print axioms EncodedTable.observedBitTraversalWork_le
 #print axioms Logarithmic.Preprocess.IndexedBinaryInput.sparseBitWork_le_manuscript
 #print axioms exists_rational_solver_bit_envelope
+#print axioms exists_rational_wire_driver
 
 end DSPP.Sparse

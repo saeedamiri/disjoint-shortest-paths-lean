@@ -20,6 +20,7 @@ REQUIRED_AUDITS = {
     "DSPP.Sparse.CountingProvider.exists_counted_prepared_tape",
     "DSPP.Sparse.exists_concrete_rational_solver",
     "DSPP.Sparse.exists_rational_solver_bit_envelope",
+    "DSPP.Sparse.exists_rational_wire_driver",
 }
 
 
