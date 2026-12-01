@@ -1,4 +1,5 @@
 import DSPP.Sparse.SolverRationalCache
+import DSPP.Logarithmic.PreparedBitTables
 import ToTuring.EncLemmas
 
 namespace DSPP.Logarithmic.Preprocess.IndexedBinaryInput
@@ -37,6 +38,18 @@ private theorem readAt_ofFn {α : Type} {count : ℕ} (f : Fin count → α)
     readAt (List.ofFn f) h i = f i := by
   simp [readAt]
 
+private def graphWireFields {n m k : ℕ} (arc : Fin m → ArcRecord) (demand : Fin k → DemandRecord)
+    (hArc : ∀ e, (arc e).1 < n ∧ (arc e).2.1 < n ∧ 0 < (arc e).2.2.1 ∧ 0 < (arc e).2.2.2)
+    (hDemand : ∀ i, (demand i).1 < n ∧ (demand i).2 < n) : IndexedBinaryInput n m k where
+  tails := Vector.ofFn fun e => ⟨(arc e).1, (hArc e).1⟩
+  heads := Vector.ofFn fun e => ⟨(arc e).2.1, (hArc e).2.1⟩
+  sources := Vector.ofFn fun i => ⟨(demand i).1, (hDemand i).1⟩
+  targets := Vector.ofFn fun i => ⟨(demand i).2, (hDemand i).2⟩
+  numerators := Vector.ofFn fun e => (arc e).2.2.1
+  denominators := Vector.ofFn fun e => (arc e).2.2.2
+  numerator_pos := by intro e; simpa only [Vector.get_ofFn] using (hArc e).2.2.1
+  denominator_pos := by intro e; simpa only [Vector.get_ofFn] using (hArc e).2.2.2
+
 /-- Validate the dimensions, indexed endpoints, and positive weight fields
     before constructing the typed input used for decision and recovery. -/
 def fromGraphWire (w : GraphWire) : Option (IndexedBinaryInput w.1.1 w.1.2.1 w.1.2.2) :=
@@ -54,15 +67,7 @@ def fromGraphWire (w : GraphWire) : Option (IndexedBinaryInput w.1.1 w.1.2.1 w.1
               of_decide_eq_true (List.all_eq_true.mp hv _ (List.get_mem _ _))
             have hDemand (i : Fin w.1.2.2) : (demand i).1 < w.1.1 ∧ (demand i).2 < w.1.1 :=
               of_decide_eq_true (List.all_eq_true.mp ht _ (List.get_mem _ _))
-            some {
-              tails := Vector.ofFn fun e => ⟨(arc e).1, (hArc e).1⟩
-              heads := Vector.ofFn fun e => ⟨(arc e).2.1, (hArc e).2.1⟩
-              sources := Vector.ofFn fun i => ⟨(demand i).1, (hDemand i).1⟩
-              targets := Vector.ofFn fun i => ⟨(demand i).2, (hDemand i).2⟩
-              numerators := Vector.ofFn fun e => (arc e).2.2.1
-              denominators := Vector.ofFn fun e => (arc e).2.2.2
-              numerator_pos := by intro e; simpa only [Vector.get_ofFn] using (hArc e).2.2.1
-              denominator_pos := by intro e; simpa only [Vector.get_ofFn] using (hArc e).2.2.2 }
+            some (graphWireFields arc demand hArc hDemand)
           else none
         else none
       else none
@@ -88,7 +93,273 @@ theorem fromGraphWire_toGraphWire : fromGraphWire B.toGraphWire = some B := by
   rw [dite_eq_left hLenA, dite_eq_left hLenD, dite_eq_left ha, dite_eq_left hd]
   apply congrArg some
   cases B
-  simp [arcRecords, demandRecords, readAt_ofFn, Vector.get]
+  simp [graphWireFields, arcRecords, demandRecords, readAt_ofFn, Vector.get]
+
+private def wireLength {α : Type} (field : ℕ) : List α → PreparedBitRun ℕ
+  | [] => (0, field)
+  | _ :: xs =>
+    let tail := wireLength field xs
+    (tail.1 + 1, tail.2 + 5 * field)
+
+private theorem wireLength_result {α : Type} (field : ℕ) (xs : List α) :
+    (wireLength field xs).1 = xs.length := by
+  induction xs with
+  | nil => rfl
+  | cons a xs ih => simp only [wireLength, List.length_cons, ih]
+
+private theorem wireLength_work {α : Type} (field : ℕ) (xs : List α) :
+    (wireLength field xs).2 = (5 * xs.length + 1) * field := by
+  induction xs with
+  | nil => simp [wireLength]
+  | cons a xs ih => simp only [wireLength, List.length_cons, ih]; ring
+
+private def wireRead {α : Type} (field : ℕ) : (xs : List α) → Fin xs.length → PreparedBitRun α
+  | a :: xs, i => Fin.cases (a, 4 * field)
+      (fun j => let rest := wireRead field xs j; (rest.1, rest.2 + 5 * field)) i
+
+private theorem wireRead_result {α : Type} (field : ℕ) (xs : List α) (i : Fin xs.length) :
+    (wireRead field xs i).1 = xs.get i := by
+  induction xs with
+  | nil => exact Fin.elim0 i
+  | cons a xs ih =>
+    refine Fin.cases ?_ (fun j => ?_) i
+    · rfl
+    · exact ih j
+
+private theorem wireRead_work {α : Type} (field : ℕ) (xs : List α) (i : Fin xs.length) :
+    (wireRead field xs i).2 ≤ 5 * (i.val + 1) * field := by
+  induction xs with
+  | nil => exact Fin.elim0 i
+  | cons a xs ih =>
+    refine Fin.cases ?_ (fun j => ?_) i
+    · change 4 * field ≤ 5 * field
+      omega
+    · change (wireRead field xs j).2 + 5 * field ≤ 5 * (j.val + 1 + 1) * field
+      calc
+        _ ≤ 5 * (j.val + 1) * field + 5 * field := Nat.add_le_add_right (ih j) _
+        _ = _ := by ring
+
+private def wireArcTest (field n : ℕ) (e : ArcRecord) : PreparedBitRun Bool :=
+  (arcFits n e, (ArithmeticStep.compare e.1 n).bitWork +
+    (ArithmeticStep.compare e.2.1 n).bitWork + (ArithmeticStep.compare 0 e.2.2.1).bitWork +
+    (ArithmeticStep.compare 0 e.2.2.2).bitWork + 12 * field)
+
+private def wireDemandTest (field n : ℕ) (i : DemandRecord) : PreparedBitRun Bool :=
+  (demandFits n i, (ArithmeticStep.compare i.1 n).bitWork +
+    (ArithmeticStep.compare i.2 n).bitWork + 8 * field)
+
+private def wireDecodeFields (field : ℕ) (w : GraphWire)
+    (ha : w.2.2.1.length = w.1.2.1) (hd : w.2.2.2.length = w.1.2.2)
+    (hv : w.2.2.1.all (arcFits w.1.1) = true) (ht : w.2.2.2.all (demandFits w.1.1) = true) :
+    PreparedBitRun (IndexedBinaryInput w.1.1 w.1.2.1 w.1.2.2) :=
+  let a := fun e => wireRead field w.2.2.1 (Fin.cast ha.symm e)
+  let d := fun i => wireRead field w.2.2.2 (Fin.cast hd.symm i)
+  have hArc (e : Fin w.1.2.1) :
+      (a e).1.1 < w.1.1 ∧ (a e).1.2.1 < w.1.1 ∧ 0 < (a e).1.2.2.1 ∧ 0 < (a e).1.2.2.2 := by
+    simp only [a, wireRead_result]
+    exact of_decide_eq_true (List.all_eq_true.mp hv _ (List.get_mem _ _))
+  have hDemand (i : Fin w.1.2.2) : (d i).1.1 < w.1.1 ∧ (d i).1.2 < w.1.1 := by
+    simp only [d, wireRead_result]
+    exact of_decide_eq_true (List.all_eq_true.mp ht _ (List.get_mem _ _))
+  (graphWireFields (fun e => (a e).1) (fun i => (d i).1) hArc hDemand,
+    4 * (∑ e : Fin w.1.2.1, (a e).2 + 8 * field) +
+      2 * (∑ i : Fin w.1.2.2, (d i).2 + 8 * field) + 24 * field)
+
+private theorem wireDecodeFields_result (field : ℕ) (w : GraphWire)
+    (ha : w.2.2.1.length = w.1.2.1) (hd : w.2.2.2.length = w.1.2.2)
+    (hv : w.2.2.1.all (arcFits w.1.1) = true) (ht : w.2.2.2.all (demandFits w.1.1) = true) :
+    (wireDecodeFields field w ha hd hv ht).1 =
+      graphWireFields (readAt w.2.2.1 ha) (readAt w.2.2.2 hd)
+        (fun _ => of_decide_eq_true (List.all_eq_true.mp hv _ (List.get_mem _ _)))
+        (fun _ => of_decide_eq_true (List.all_eq_true.mp ht _ (List.get_mem _ _))) := by
+  unfold wireDecodeFields graphWireFields readAt
+  simp only [wireRead_result]
+
+/-- Follow the wire driver's validation order. Padded fields include the
+address, record tags and length/index counters. Arithmetic comparisons
+use their actual binary operand widths. The six successful reconstruction
+loops pay for their list reads and vector field writes separately. -/
+def decodeGraphWireWithWork (field : ℕ) (w : GraphWire) :
+    PreparedBitRun (Option (IndexedBinaryInput w.1.1 w.1.2.1 w.1.2.2)) :=
+  let n := wireLength field w.2.1
+  let nWork := n.2 + (ArithmeticStep.compare n.1 w.1.1).bitWork + 6 * field
+  if hn : n.1 = w.1.1 then
+    let a := wireLength field w.2.2.1
+    let aWork := nWork + a.2 + (ArithmeticStep.compare a.1 w.1.2.1).bitWork + 6 * field
+    if ha : a.1 = w.1.2.1 then
+      let d := wireLength field w.2.2.2
+      let dWork := aWork + d.2 + (ArithmeticStep.compare d.1 w.1.2.2).bitWork + 6 * field
+      if hd : d.1 = w.1.2.2 then
+        let arcs := preparedAll (wireArcTest field w.1.1) field w.2.2.1
+        let aCheck := dWork + arcs.2 + 4 * field
+        if hv : arcs.1 = true then
+          let demands := preparedAll (wireDemandTest field w.1.1) field w.2.2.2
+          let dCheck := aCheck + demands.2 + 4 * field
+          if ht : demands.1 = true then
+            let result := wireDecodeFields field w
+              ((wireLength_result ..).symm.trans ha) ((wireLength_result ..).symm.trans hd)
+              ((preparedAll_result ..).symm.trans hv) ((preparedAll_result ..).symm.trans ht)
+            (some result.1, dCheck + result.2)
+          else (none, dCheck)
+        else (none, aCheck)
+      else (none, dWork)
+    else (none, aWork)
+  else (none, nWork)
+
+theorem decodeGraphWireWithWork_result (field : ℕ) (w : GraphWire) :
+    (decodeGraphWireWithWork field w).1 = fromGraphWire w := by
+  unfold decodeGraphWireWithWork fromGraphWire
+  dsimp only
+  simp only [wireLength_result, preparedAll_result, wireArcTest, wireDemandTest]
+  split <;> try rfl
+  split <;> try rfl
+  split <;> try rfl
+  split <;> try rfl
+  split <;> try rfl
+  rw [wireDecodeFields_result]
+
+private theorem wireLen_element {α : Type} [Enc α] (xs : List α) {v : α} (hv : v ∈ xs) :
+    len v ≤ len xs := by
+  induction xs with
+  | nil => simp at hv
+  | cons a xs ih =>
+    rw [len_cons]
+    rcases List.mem_cons.mp hv with rfl | hv
+    · omega
+    · have h := ih hv
+      omega
+
+private theorem wireAll_work_on {α : Type} (p : α → PreparedBitRun Bool)
+    (field : ℕ) (xs : List α) (cap : ℕ) (h : ∀ a ∈ xs, (p a).2 ≤ cap) :
+    (preparedAll p field xs).2 ≤ xs.length * (cap + 3 * field) + field := by
+  induction xs with
+  | nil => simp [preparedAll]
+  | cons a xs ih =>
+    have hHead := h a (by simp)
+    have hTail := ih (fun b hb => h b (List.mem_cons_of_mem _ hb))
+    have hPad := Nat.zero_le (xs.length * (cap + 3 * field))
+    unfold preparedAll
+    rw [List.length_cons, Nat.succ_mul]
+    dsimp only
+    split <;> omega
+
+private theorem wireDecodeFields_work (field L : ℕ) (w : GraphWire)
+    (ha : w.2.2.1.length = w.1.2.1) (hd : w.2.2.2.length = w.1.2.2)
+    (hv : w.2.2.1.all (arcFits w.1.1) = true) (ht : w.2.2.2.all (demandFits w.1.1) = true)
+    (hA : w.2.2.1.length ≤ L) (hD : w.2.2.2.length ≤ L) :
+    (wireDecodeFields field w ha hd hv ht).2 ≤
+      6 * L * (5 * L * field + 8 * field) + 24 * field := by
+  have hRead {α : Type} (xs : List α) (h : xs.length ≤ L) (i : Fin xs.length) :
+      (wireRead field xs i).2 + 8 * field ≤ 5 * L * field + 8 * field := by
+    have hi : i.val + 1 ≤ L := (Nat.succ_le_of_lt i.isLt).trans h
+    exact Nat.add_le_add_right ((wireRead_work field xs i).trans (by gcongr)) _
+  have hS (c : ℕ) (f : Fin c → ℕ) (hc : c ≤ L)
+      (hf : ∀ j, f j ≤ 5 * L * field + 8 * field) :
+      (∑ j, f j) ≤ L * (5 * L * field + 8 * field) := by
+    calc
+      _ ≤ ∑ _j : Fin c, (5 * L * field + 8 * field) := Finset.sum_le_sum (fun j _ => hf j)
+      _ = c * (5 * L * field + 8 * field) := by simp
+      _ ≤ _ := Nat.mul_le_mul_right _ hc
+  unfold wireDecodeFields
+  dsimp only
+  calc
+    _ ≤ 4 * (L * (5 * L * field + 8 * field)) + 2 * (L * (5 * L * field + 8 * field)) +
+          24 * field := by
+      gcongr
+      · exact hS _ _ (ha ▸ hA) (fun j => hRead _ hA _)
+      · exact hS _ _ (hd ▸ hD) (fun j => hRead _ hD _)
+    _ = _ := by ring
+
+/-- Every header field, list record, counter and address of the wire decoder
+fits in padding linear in the encoded input length. -/
+def graphWireFieldWork (w : GraphWire) : ℕ := 8 * (len w + 1)
+
+theorem decodeGraphWireWithWork_le (w : GraphWire) :
+    (decodeGraphWireWithWork (graphWireFieldWork w) w).2 ≤ 1024 * (len w + 1) ^ 3 := by
+  rcases w with ⟨⟨n, m, k⟩, vertices, arcs, demands⟩
+  let w : GraphWire := ((n, m, k), vertices, arcs, demands)
+  let L := len w
+  let f := graphWireFieldWork w
+  change (decodeGraphWireWithWork f w).2 ≤ _
+  have hFields : len n ≤ L ∧ len m ≤ L ∧ len k ≤ L ∧
+      len vertices ≤ L ∧ len arcs ≤ L ∧ len demands ≤ L := by
+    unfold L w
+    simp only [len_pair]
+    omega
+  obtain ⟨hn, hm, hk, hv, ha, hd⟩ := hFields
+  have hV := (length_le_len vertices).trans hv
+  have hA := (length_le_len arcs).trans ha
+  have hD := (length_le_len demands).trans hd
+  have hSize (a : ℕ) (h : len a ≤ L) : a.size ≤ L := by
+    rw [len_nat] at h
+    omega
+  have hCompare {a b : ℕ} (ha : a.size ≤ L) (hb : b.size ≤ L) :
+      (ArithmeticStep.compare a b).bitWork ≤ f := by
+    have h : max (a.size + 1) (b.size + 1) ≤ L + 1 := max_le (by omega) (by omega)
+    have hf : L + 1 ≤ f := by unfold L f graphWireFieldWork; omega
+    simpa [ArithmeticStep.bitWork, ArithmeticStep.width, ArithmeticStep.wordSize] using h.trans hf
+  have hHeader {α : Type} (xs : List α) (j : ℕ) (hx : xs.length ≤ L) (hj : len j ≤ L) :
+      (wireLength f xs).2 + (ArithmeticStep.compare (wireLength f xs).1 j).bitWork + 6 * f ≤
+        (5 * L + 8) * f := by
+    rw [wireLength_work, wireLength_result]
+    have hc := hCompare ((preparedSize_le xs.length).trans hx) (hSize j hj)
+    calc
+      _ ≤ (5 * L + 1) * f + f + 6 * f := by gcongr
+      _ = _ := by ring
+  have hArcs : (preparedAll (wireArcTest f n) f arcs).2 + 4 * f ≤ (19 * L + 5) * f := by
+    have hw := wireAll_work_on (wireArcTest f n) f arcs (16 * f) (by
+      intro e he
+      have h := (wireLen_element _ he).trans ha
+      simp only [len_pair] at h
+      have h₁ := hCompare (hSize e.1 (by omega)) (hSize n hn)
+      have h₂ := hCompare (hSize e.2.1 (by omega)) (hSize n hn)
+      have h₃ := hCompare (show (0 : ℕ).size ≤ L by simp) (hSize e.2.2.1 (by omega))
+      have h₄ := hCompare (show (0 : ℕ).size ≤ L by simp) (hSize e.2.2.2 (by omega))
+      unfold wireArcTest
+      dsimp only
+      omega)
+    have hm := Nat.mul_le_mul_right (16 * f + 3 * f) hA
+    calc
+      _ ≤ L * (16 * f + 3 * f) + f + 4 * f := by omega
+      _ = _ := by ring
+  have hDemands : (preparedAll (wireDemandTest f n) f demands).2 + 4 * f ≤ (13 * L + 5) * f := by
+    have hw := wireAll_work_on (wireDemandTest f n) f demands (10 * f) (by
+      intro d hMem
+      have h := (wireLen_element _ hMem).trans hd
+      simp only [len_pair] at h
+      have h₁ := hCompare (hSize d.1 (by omega)) (hSize n hn)
+      have h₂ := hCompare (hSize d.2 (by omega)) (hSize n hn)
+      unfold wireDemandTest
+      dsimp only
+      omega)
+    have hm := Nat.mul_le_mul_right (10 * f + 3 * f) hD
+    calc
+      _ ≤ L * (10 * f + 3 * f) + f + 4 * f := by omega
+      _ = _ := by ring
+  have h₁ := hHeader vertices n hV hn
+  have h₂ := hHeader arcs m hA hm
+  have h₃ := hHeader demands k hD hk
+  let C := 3 * ((5 * L + 8) * f) + (19 * L + 5) * f + (13 * L + 5) * f +
+    (6 * L * (5 * L * f + 8 * f) + 24 * f)
+  have hCap : (decodeGraphWireWithWork f w).2 ≤ C := by
+    unfold decodeGraphWireWithWork
+    dsimp only [w]
+    unfold C
+    split <;> try omega
+    split <;> try omega
+    split <;> try omega
+    split <;> try omega
+    split <;> try omega
+    have h := wireDecodeFields_work f L w _ _ _ _ hA hD
+    exact (by omega : _)
+  apply hCap.trans
+  change C ≤ 1024 * (L + 1) ^ 3
+  unfold C
+  have hf : f = 8 * (L + 1) := rfl
+  rw [hf]
+  have hCube : 0 ≤ L * L * L := Nat.zero_le _
+  have hSquare : 0 ≤ L * L := Nat.zero_le _
+  nlinarith
 
 private theorem listEncoding_le {α : Type} [Enc α] (xs : List α) (bound : ℕ)
     (hBound : ∀ a ∈ xs, len a ≤ bound) : len xs ≤ xs.length * (bound + 2) + 2 := by
