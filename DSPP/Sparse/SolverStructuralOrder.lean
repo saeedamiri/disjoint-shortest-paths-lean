@@ -41,20 +41,25 @@ def sortRun (field : ℕ) (cmp : α → α → Run Bool) : List α → Run (List
     let out := placeRun field cmp a tail.1
     (out.1, tail.2 + out.2 + 4 * field)
 
-private theorem sortRun_result (field : ℕ) (cmp : α → α → Run Bool) (r : α → α → Prop)
+theorem sortRun_result (field : ℕ) (cmp : α → α → Run Bool) (r : α → α → Prop)
     [DecidableRel r] (hr : ∀ a b, (cmp a b).1 = decide (r a b)) (xs : List α) :
     (sortRun field cmp xs).1 = xs.insertionSort r := by
   induction xs with
   | nil => rfl
   | cons a xs ih => simp only [sortRun, placeRun_result field cmp r hr, ih, List.insertionSort_cons]
 
-theorem sortSetRun_result (field : ℕ) (cmp : α → α → Run Bool) (r : α → α → Prop)
-    [DecidableRel r] [IsTrans α r] [Std.Antisymm r] [Std.Total r]
-    (hr : ∀ a b, (cmp a b).1 = decide (r a b)) (xs : Finset α) :
-    (sortRun field cmp xs.toList).1 = xs.sort r := by
-  rw [sortRun_result field cmp r hr, ← List.mergeSort_eq_insertionSort r]
+theorem insertionSort_toFinset [DecidableEq α] (r : α → α → Prop)
+    [DecidableRel r] [IsTrans α r] [Std.Antisymm r] [Std.Total r] (xs : List α) (h : xs.Nodup) :
+    xs.insertionSort r = xs.toFinset.sort r := by
+  rw [← List.mergeSort_eq_insertionSort r]
   unfold Finset.sort
-  rw [← Finset.coe_toList xs, Multiset.coe_sort]
+  rw [List.toFinset_eq h, Multiset.coe_sort]
+
+theorem sortSetRun_result [DecidableEq α] (field : ℕ) (cmp : α → α → Run Bool) (r : α → α → Prop)
+    [DecidableRel r] [IsTrans α r] [Std.Antisymm r] [Std.Total r]
+    (hr : ∀ a b, (cmp a b).1 = decide (r a b)) (xs : List α) (h : xs.Nodup) :
+    (sortRun field cmp xs).1 = xs.toFinset.sort r := by
+  rw [sortRun_result field cmp r hr, insertionSort_toFinset r _ h]
 
 theorem sortRun_work (field cap : ℕ) (cmp : α → α → Run Bool) (r : α → α → Prop)
     [DecidableRel r] (hr : ∀ a b, (cmp a b).1 = decide (r a b)) (xs : List α)
@@ -88,7 +93,7 @@ theorem sortRun_work (field cap : ℕ) (cmp : α → α → Run Bool) (r : α �
 variable {V : Type*} [Fintype V] [DecidableEq V] {k : ℕ} {G : Instance V k}
 
 def maskKeyRun (field : ℕ) (input : TableInput G) (A : Finset V) : Run (List Bool) :=
-  mapRun field (fun v => memRun field field v A.toList) input.vertices
+  mapRun field (fun v => memFinsetRun field field v A) input.vertices
 
 @[simp] theorem maskKeyRun_result (field : ℕ) (input : TableInput G) (A : Finset V) :
     (maskKeyRun field input A).1 = input.vertices.map (fun v => decide (v ∈ A)) := by
@@ -99,11 +104,10 @@ def maskKeyBudget (field vertices : ℕ) : ℕ :=
 
 theorem maskKeyRun_work (field : ℕ) (input : TableInput G) (A : Finset V) :
     (maskKeyRun field input A).2 ≤ maskKeyBudget field (Fintype.card V) := by
-  have h := Finset.card_le_univ A
-  have hA : A.toList.length ≤ Fintype.card V := by simpa only [Finset.length_toList] using h
+  have hA := Finset.card_le_univ A
   have hw := mapRun_work field (Fintype.card V * (field + 3 * field) + 2 * field)
-    (fun v => memRun field field v A.toList) input.vertices fun v _ =>
-      (memRun_work field field v A.toList).trans (Nat.add_le_add_right (Nat.mul_le_mul_right _ hA) _)
+    (fun v => memFinsetRun field field v A) input.vertices fun _ _ =>
+      Nat.add_le_add_right (Nat.mul_le_mul_right _ hA) _
   simpa only [maskKeyRun, maskKeyBudget, input.length_vertices] using hw
 
 /-- The two key scans each perform a sequence of vertex membership tests.
@@ -130,20 +134,20 @@ theorem maskCmpRun_work (field : ℕ) (input : TableInput G) (A B : Finset V) :
 
 def orderedCellsRun (field : ℕ) (input : TableInput G) (T : Comparisons V k) : Run (List (Finset V)) :=
   let cells := cellsRun field input T
-  let ordered := sortRun field (maskCmpRun field input) cells.1.toList
+  let ordered := sortRun field (maskCmpRun field input) cells.1
   (ordered.1, cells.2 + ordered.2 + 3 * field)
 
-private def cellOrder (input : TableInput G) (A B : Finset V) : Prop :=
+def cellOrder (input : TableInput G) (A B : Finset V) : Prop :=
   input.vertices.map (fun v => decide (v ∈ A)) ≤ input.vertices.map (fun v => decide (v ∈ B))
 
-private instance (input : TableInput G) : DecidableRel (cellOrder input) :=
+instance (input : TableInput G) : DecidableRel (cellOrder input) :=
   fun A B => inferInstanceAs (Decidable (input.vertices.map (fun v => decide (v ∈ A)) ≤
     input.vertices.map (fun v => decide (v ∈ B))))
 
-private instance (input : TableInput G) : IsTrans (Finset V) (cellOrder input) :=
+instance (input : TableInput G) : IsTrans (Finset V) (cellOrder input) :=
   ⟨fun _ _ _ a b => le_trans a b⟩
 
-private instance (input : TableInput G) : Std.Antisymm (cellOrder input) :=
+instance (input : TableInput G) : Std.Antisymm (cellOrder input) :=
   ⟨fun A B hab hba => by
     have h : input.vertices.map (fun v => decide (v ∈ A)) =
         input.vertices.map (fun v => decide (v ∈ B)) := le_antisymm hab hba
@@ -151,14 +155,15 @@ private instance (input : TableInput G) : Std.Antisymm (cellOrder input) :=
     have hv := List.map_inj_left.mp h v (input.vertices_complete v)
     simpa only [decide_eq_true_eq] using Bool.eq_iff_iff.mp hv⟩
 
-private instance (input : TableInput G) : Std.Total (cellOrder input) :=
+instance (input : TableInput G) : Std.Total (cellOrder input) :=
   ⟨fun _ _ => le_total _ _⟩
 
 theorem orderedCellsRun_result (field : ℕ) (input : TableInput G) (T : Comparisons V k) :
     (orderedCellsRun field input T).1 = EncodedTable.orderedCells input T := by
   unfold orderedCellsRun
   dsimp only
-  rw [cellsRun_result, sortSetRun_result field _ (cellOrder input) (maskCmpRun_result field input)]
+  rw [sortSetRun_result field _ (cellOrder input) (maskCmpRun_result field input) _ (cellsRun_nodup field input T),
+    cellsRun_result]
   rfl
 
 theorem orderedCellsRun_work (field : ℕ) (input : TableInput G) (T : Comparisons V k) :
@@ -167,9 +172,9 @@ theorem orderedCellsRun_work (field : ℕ) (input : TableInput G) (T : Compariso
         (maskCmpBudget field (Fintype.card V) + 10 * field) + 3 * field := by
   let cells := cellsRun field input T
   have h := sortRun_work field _ (maskCmpRun field input) (cellOrder input)
-    (maskCmpRun_result field input) cells.1.toList (fun a _ b _ => maskCmpRun_work field input a b)
-  have hc : cells.1.toList.length ≤ Fintype.card (CellDescription V k) := by
-    rw [Finset.length_toList, cellsRun_result]
+    (maskCmpRun_result field input) cells.1 (fun a _ b _ => maskCmpRun_work field input a b)
+  have hc : cells.1.length ≤ Fintype.card (CellDescription V k) := by
+    rw [← List.toFinset_card_of_nodup (cellsRun_nodup field input T), cellsRun_result]
     exact cells_bound T
   have hb := h.trans (Nat.mul_le_mul_right _ (Nat.pow_le_pow_left (Nat.add_le_add_right hc 1) 2))
   exact Nat.add_le_add_right (Nat.add_le_add (cellsRun_work field input T) hb) _

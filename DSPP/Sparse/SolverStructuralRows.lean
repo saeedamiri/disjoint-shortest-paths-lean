@@ -125,8 +125,8 @@ private def rowAllowedRun (field : ℕ) (U : Finset V) (ds : List (Demand V k)) 
   let distinct := nodupRun field (8 * field) ds
   if distinct.1 then
     let allowed := allRun field (fun d =>
-      let s := memRun field field d.2.1 U.toList
-      let t := memRun field field d.2.2 U.toList
+      let s := memFinsetRun field field d.2.1 U
+      let t := memFinsetRun field field d.2.2 U
       (s.1 && t.1, s.2 + t.2 + 5 * field)) ds
     (allowed.1, distinct.2 + allowed.2 + field)
   else (false, distinct.2 + field)
@@ -144,18 +144,14 @@ private theorem rowAllowedRun_work (field : ℕ) (U : Finset V) (ds : List (Dema
   have h₁ := (nodupRun_work field (8 * field) ds).trans
     (Nat.mul_le_mul_right _ (Nat.pow_le_pow_left (Nat.add_le_add_right h 1) _))
   let allowed (d : Demand V k) :=
-    let s := memRun field field d.2.1 U.toList
-    let t := memRun field field d.2.2 U.toList
+    let s := memFinsetRun field field d.2.1 U
+    let t := memFinsetRun field field d.2.2 U
     (s.1 && t.1, s.2 + t.2 + 5 * field)
   have h₂ : (allRun field allowed ds).2 ≤ W * (8 * field * U.card + 12 * field) + field := by
     refine (allRun_work field (8 * field * U.card + 9 * field) allowed ds ?_).trans ?_
     · intro d _
-      have hs := memRun_work field field d.2.1 U.toList
-      have ht := memRun_work field field d.2.2 U.toList
-      simp only [Finset.length_toList] at hs ht
-      simp only [allowed]
-      rw [show 8 * field * U.card = 2 * (U.card * (field + 3 * field)) by ring]
-      omega
+      simp only [allowed, memFinsetRun]
+      exact le_of_eq (by ring)
     · rw [show 8 * field * U.card + 9 * field + 3 * field =
          8 * field * U.card + 12 * field by omega]
       exact Nat.add_le_add_right (Nat.mul_le_mul_right _ h) _
@@ -240,7 +236,7 @@ variable {n : ℕ}
 def keyRun (field : ℕ) (index : V ≃ Fin n) (U : Finset V) (ds : List (Demand V k)) :
     Run (List Bool) :=
   let vertices := List.finRange n
-  let mask := mapRun field (fun i => memRun field field (index.symm i) U.toList) vertices
+  let mask := mapRun field (fun i => memFinsetRun field field (index.symm i) U) vertices
   let encoded := mapRun field (fun d => (EncodedTable.demand index d, 8 * field)) ds
   let demands := mapRun field (fun d => memRun field (8 * field) d encoded.1)
     (EncodedFactors.demandAlphabet n k)
@@ -260,13 +256,12 @@ def keyBudget (field vertices roles width : ℕ) : ℕ :=
 
 theorem keyRun_work (field : ℕ) (index : V ≃ Fin n) (U : Finset V) (ds : List (Demand V k))
     {width : ℕ} (h : ds.length ≤ width) : (keyRun field index U ds).2 ≤ keyBudget field n k width := by
-  have hU : U.toList.length ≤ n := by
-    rw [Finset.length_toList, ← Fintype.card_fin n, ← Fintype.card_congr index]
+  have hU : U.card ≤ n := by
+    rw [← Fintype.card_fin n, ← Fintype.card_congr index]
     exact Finset.card_le_univ U
   have hMask := mapRun_work field (n * (field + 3 * field) + 2 * field)
-    (fun i => memRun field field (index.symm i) U.toList) (List.finRange n) fun i _ =>
-      (memRun_work field field (index.symm i) U.toList).trans
-        (Nat.add_le_add_right (Nat.mul_le_mul_right _ hU) _)
+    (fun i => memFinsetRun field field (index.symm i) U) (List.finRange n) fun i _ =>
+      Nat.add_le_add_right (Nat.mul_le_mul_right _ hU) _
   let encoded := mapRun field (fun d => (EncodedTable.demand index d, 8 * field)) ds
   have hEncoded := (mapRun_work field (8 * field)
     (fun d => (EncodedTable.demand index d, 8 * field)) ds (fun _ _ => le_rfl)).trans

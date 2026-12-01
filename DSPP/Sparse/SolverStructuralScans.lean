@@ -115,6 +115,23 @@ theorem memRun_work [DecidableEq α] (field cost : ℕ) (a : α) (xs : List α) 
     (memRun field cost a xs).2 ≤ xs.length * (cost + 3 * field) + 2 * field :=
   anyRun_work field cost _ xs (fun _ _ => le_rfl)
 
+/-- Full linear scan price for a finite set. Every list representation may
+    implement the membership test within this price. The set order is irrelevant
+    to the result and to the chosen upper bound. -/
+def memFinsetRun [DecidableEq α] (field cost : ℕ) (a : α) (as : Finset α) : Run Bool :=
+  (decide (a ∈ as), as.card * (cost + 3 * field) + 2 * field)
+
+@[simp] theorem memFinsetRun_result [DecidableEq α] (field cost : ℕ) (a : α) (as : Finset α) :
+    (memFinsetRun field cost a as).1 = decide (a ∈ as) := rfl
+
+theorem memFinsetRun_on_list [DecidableEq α] (field cost : ℕ) (a : α) (xs : List α)
+    (h : xs.Nodup) :
+    (memRun field cost a xs).1 = (memFinsetRun field cost a ⟨↑xs, h⟩).1 ∧
+      (memRun field cost a xs).2 ≤ (memFinsetRun field cost a ⟨↑xs, h⟩).2 := by
+  refine ⟨?_, ?_⟩
+  · simp [Finset.mem_def]
+  · exact memRun_work field cost a xs
+
 def dedupRun (field : ℕ) (eq : α → α → Run Bool) : List α → Run (List α)
   | [] => ([], field)
   | a :: as =>

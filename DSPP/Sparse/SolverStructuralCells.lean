@@ -134,6 +134,19 @@ theorem boxDescriptionsRun_work (field : ℕ) (vs : List V) (k : ℕ) :
   rw [show 96 * field * scale = 96 * (field * scale) by ring] at hm₃
   omega
 
+def cellDescriptionsBudget (field vertices roles : ℕ) : ℕ :=
+  let boxes := ((vertices + 2) ^ roles) ^ 2
+  let cells := boxes * (boxes + 1)
+  256 * field * ((roles + 1) * (vertices + 3) * boxes) +
+    16 * field * (boxes + 1) + 32 * field * (boxes + cells + 1)
+
+theorem cellDescriptionsRun_work (field : ℕ) (vs : List V) (k : ℕ) :
+    (cellDescriptionsRun field vs k).2 ≤ cellDescriptionsBudget field vs.length k := by
+  have h := boxDescriptionsRun_work field vs k
+  simp only [cellDescriptionsRun, cellDescriptionsBudget, boxDescriptionsRun_length,
+    List.length_product, List.length_cons, List.length_map]
+  exact Nat.add_le_add_right (Nat.add_le_add_right h _) _
+
 variable [Fintype V] [DecidableEq V]
 
 /-- Reuse an already deduplicated list as a finite set. -/
@@ -236,18 +249,27 @@ theorem cellMaskRun_work (field : ℕ) (T : Comparisons V k) (vs : List V)
   omega
 
 def sameFinsetRun (field cost : ℕ) (a b : Finset V) : Run Bool :=
-  sameListSetRun field cost a.toList b.toList
+  let m := max a.card b.card
+  (decide (a = b), 2 * m * (m * (cost + 3 * field) + 5 * field) + 3 * field)
 
 @[simp] theorem sameFinsetRun_result (field cost : ℕ) (a b : Finset V) :
     (sameFinsetRun field cost a b).1 = decide (a = b) := by
-  simp [sameFinsetRun, sameListSetRun_result]
+  rfl
 
 theorem sameFinsetRun_work (field cost : ℕ) (a b : Finset V) {cap : ℕ}
     (ha : a.card ≤ cap) (hb : b.card ≤ cap) :
     (sameFinsetRun field cost a b).2 ≤
-      2 * cap * (cap * (cost + 3 * field) + 5 * field) + 3 * field :=
-  sameListSetRun_work field cost a.toList b.toList
-    (by simpa only [Finset.length_toList] using ha) (by simpa only [Finset.length_toList] using hb)
+      2 * cap * (cap * (cost + 3 * field) + 5 * field) + 3 * field := by
+  have hm : max a.card b.card ≤ cap := max_le ha hb
+  simp only [sameFinsetRun]
+  gcongr
+
+theorem sameFinsetRun_on_lists (field cost : ℕ) (as bs : List V) (ha : as.Nodup) (hb : bs.Nodup) :
+    (sameListSetRun field cost as bs).1 = (sameFinsetRun field cost ⟨↑as, ha⟩ ⟨↑bs, hb⟩).1 ∧
+      (sameListSetRun field cost as bs).2 ≤ (sameFinsetRun field cost ⟨↑as, ha⟩ ⟨↑bs, hb⟩).2 := by
+  constructor
+  · rw [sameFinsetRun_result, sameListSetRun_result, List.toFinset_eq ha, List.toFinset_eq hb]
+  · exact sameListSetRun_work field cost as bs (le_max_left _ _) (le_max_right _ _)
 
 def dedupSetRun {α : Type*} [DecidableEq α] (field : ℕ) (eq : α → α → Run Bool)
     (h : ∀ a b, (eq a b).1 = decide (a = b)) (xs : List α) : Run (Finset α) :=
@@ -277,25 +299,32 @@ variable {G : Instance V k}
 /-- Produce masks in the supplied graph order, drop empty masks, and deduplicate
     by extensional mask equality. No quadratic comparison of descriptions is
     needed. Multiple descriptions may describe the same cell. -/
-def cellsRun (field : ℕ) (input : TableInput G) (T : Comparisons V k) : Run (Finset (Finset V)) :=
+def cellsRun (field : ℕ) (input : TableInput G) (T : Comparisons V k) : Run (List (Finset V)) :=
   let desc := cellDescriptionsRun field input.vertices k
   let masks := mapRun field (cellMaskRun field T input.vertices input.vertices_nodup) desc.1
   let nonempty := filterRun field (fun A => (decide A.Nonempty, 4 * field)) masks.1
-  let out := dedupSetRun field (sameFinsetRun field field) (sameFinsetRun_result field field) nonempty.1
+  let out := dedupRun field (sameFinsetRun field field) nonempty.1
   (out.1, desc.2 + masks.2 + nonempty.2 + out.2)
 
 theorem cellsRun_result (field : ℕ) (input : TableInput G) (T : Comparisons V k) :
-    (cellsRun field input T).1 = T.cells := by
+    (cellsRun field input T).1.toFinset = T.cells := by
+  have hdedup (xs : List (Finset V)) (a : Finset V) : a ∈ dedupOn id xs ↔ a ∈ xs := by
+    simpa only [List.map_id] using mem_map_dedupOn id xs a
   ext A
-  simp only [cellsRun, dedupSetRun_result, filterRun_result, mapRun_result,
+  simp only [cellsRun, dedupRun_result field _ id (sameFinsetRun_result field field), filterRun_result, mapRun_result,
     List.mem_toFinset, List.mem_filter, List.mem_map, cellMaskRun_result field T input.vertices
       input.vertices_nodup input.vertices_complete, decide_eq_true_eq, Comparisons.cells,
-    Finset.mem_erase, Finset.mem_image, Finset.mem_univ, true_and, Finset.nonempty_iff_ne_empty]
+    Finset.mem_erase, Finset.mem_image, Finset.mem_univ, true_and, Finset.nonempty_iff_ne_empty, hdedup]
   constructor
   · rintro ⟨⟨D, _, hD⟩, hA⟩
     exact ⟨hA, D, hD⟩
   · rintro ⟨hA, D, hD⟩
     exact ⟨⟨D, cellDescriptionsRun_complete field input.vertices input.vertices_complete D, hD⟩, hA⟩
+
+theorem cellsRun_nodup (field : ℕ) (input : TableInput G) (T : Comparisons V k) :
+    (cellsRun field input T).1.Nodup := by
+  simp only [cellsRun, dedupRun_result field _ id (sameFinsetRun_result field field)]
+  simpa only [List.map_id] using nodup_map_dedupOn id _
 
 /-- Work before the final ordering pass. The three terms counted after
     description generation are mask tests, empty checks and dedup probes. -/
@@ -304,11 +333,10 @@ def cellsBudget (field vertices roles : ℕ) : ℕ :=
   let descriptions := boxes * (boxes + 1)
   let mask := vertices * (cellMembershipBudget field roles + 6 * field) + 4 * field
   let equal := 2 * vertices * (vertices * (field + 3 * field) + 5 * field) + 3 * field
-  256 * field * ((roles + 1) * (vertices + 3) * boxes) +
-    16 * field * (boxes + 1) + 32 * field * (boxes + descriptions + 1) +
+  cellDescriptionsBudget field vertices roles +
     (descriptions * (mask + 5 * field) + field) +
     (descriptions * (4 * field + 6 * field) + field) +
-    ((descriptions + 1) ^ 2 * (equal + 6 * field) + 3 * field)
+    (descriptions + 1) ^ 2 * (equal + 6 * field)
 
 theorem cellsRun_work (field : ℕ) (input : TableInput G) (T : Comparisons V k) :
     (cellsRun field input T).2 ≤ cellsBudget field (Fintype.card V) k := by
@@ -325,28 +353,21 @@ theorem cellsRun_work (field : ℕ) (input : TableInput G) (T : Comparisons V k)
     rw [← hM]
     simp only [good, filterRun_result]
     exact List.length_filter_le _ _
-  have hBox := boxDescriptionsRun_work field vs k
-  rw [hN] at hBox
+  have hDesc := cellDescriptionsRun_work field vs k
+  rw [hN] at hDesc
   have hMasks := mapRun_work field (N * (cellMembershipBudget field k + 6 * field) + 4 * field)
     (cellMaskRun field T vs input.vertices_nodup) desc.1 (fun d _ => by
       have h := cellMaskRun_work field T vs input.vertices_nodup d
       simpa only [hN] using h)
   have hGood := filterRun_work field (4 * field) (fun A => (decide A.Nonempty, 4 * field))
     masks.1 (fun _ _ => le_rfl)
-  have hOut := dedupSetRun_work field _ (sameFinsetRun field field) (sameFinsetRun_result field field)
+  have hOut := dedupRun_work field _ (sameFinsetRun field field) id (sameFinsetRun_result field field)
     good.1 (fun a _ b _ => sameFinsetRun_work field field a b (Finset.card_le_univ a) (Finset.card_le_univ b))
   unfold cellsRun cellsBudget
   change desc.2 + masks.2 + good.2 + _ ≤ _
-  -- The product and optional-map work are the same in the bound.
-  have hDescription := Nat.add_le_add_right (Nat.add_le_add_right hBox
-    (16 * field * (((N + 2) ^ k) ^ 2 + 1)))
-    (32 * field * (((N + 2) ^ k) ^ 2 + C + 1))
   rw [hC] at hMasks
   rw [hM] at hGood
-  have hDedup := hOut.trans (Nat.add_le_add_right
-    (Nat.mul_le_mul_right _ (Nat.pow_le_pow_left (Nat.add_le_add_right hG 1) 2)) _)
-  refine Nat.add_le_add (Nat.add_le_add (Nat.add_le_add ?_ hMasks) hGood) hDedup
-  simpa only [desc, cellDescriptionsRun, boxDescriptionsRun_length, List.length_product,
-    List.length_cons, List.length_map, hN, C] using hDescription
+  have hDedup := hOut.trans (Nat.mul_le_mul_right _ (Nat.pow_le_pow_left (Nat.add_le_add_right hG 1) 2))
+  exact Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hDesc hMasks) hGood) hDedup
 
 end DSPP.Sparse.Structural
