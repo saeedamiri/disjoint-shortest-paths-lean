@@ -1,4 +1,3 @@
-import DSPP.Sparse.SolverOuterDriver
 import DSPP.Sparse.SolverOuterJoin
 import DSPP.Sparse.SolverOuterRoot
 

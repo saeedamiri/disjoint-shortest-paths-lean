@@ -156,15 +156,22 @@ the final wire certificate to price the same run whose value it states.
 
 ### Round 2 resumed checks
 
-The focused checks reached the sparse interface after compiling the
-imported arithmetic, exact normalization, relaxation, and rank-sort
-modules with the new linear preparation dimension. The cached table
-interface and original-label projection compiled in the front-end
-passes. The latest wire, setup, and front composition corrections
-still need a focused pass. Later source adds an explicit full-buffer
-copy charge on label writes and fits the preparation address and
-payload in the same bit field. The positive label and copy guards are
-in `SolverOuterChecks.lean`.
+The focused checks compiled the arithmetic, exact normalization,
+relaxation and rank-sort modules at the linear preparation dimension.
+The front-end passes also checked the wire decoding value and cost,
+cached table preparation, parameter setup, original-label projection
+and reachable front dispatch. A label write pays for copying the full
+buffer if shared. The preparation field fits both its address and its
+payload. The graph-driver checks in `SolverOuterChecks.lean` cover the
+positive label, copy, validation and unreachable branches.
+
+`SolverStructuralTrace.lean` checks the ordered sweep, including the
+entry callback on the actual preceding trie. `SolverStructuralPower.lean`
+checks that the ordered cells, eager split generation and deduplication,
+ordered rows, and persistent trie insertion are bounded by the structural
+exponent with a coefficient depending only on the parameters. The
+`sparse-outer-structure6.log` pass checked both budget projections after
+reducing the coefficient and degree of the expanded composition.
 
 The composition draft now uses the actual preceding trie for each
 row, builds the ordered split and row lists once at each replay step,
@@ -178,8 +185,10 @@ These last two modules still need elaboration and the axiom audit.
 The front-end focused logs are `.heavy/sparse-outer-front*.log`.
 `replay_outer.py` is the reproducible focused checker for the complete
 outer trace. It accepts `--keep-going` for batches of independent
-modules, explicit module names for resuming, and overrides for the
-read-only base and counted-provision libraries. Run it from the
+modules, explicit module names for resuming, a batch time limit, and
+overrides for the read-only base and counted-provision libraries. The
+default base is the checked join build in the solver worktree at
+`8bd138b`. Run it from the
 worktree under the same heavy-slot command above, replacing the scratch
 script with `tracks/exponent-lean-sparse-solver/replay_outer.py`.
 Arithmetic spot checks agreed with the replay budget's quartic

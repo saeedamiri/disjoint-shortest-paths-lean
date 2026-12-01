@@ -150,10 +150,15 @@ private theorem chainWithWork_spec (field : ℕ) (i : Fin k) (u target : V) (es 
   | nil => simp [chainWithWork, chainL]
   | cons e es ih =>
     rcases ih e.2 with ⟨hValue, hWork, hLen⟩
-    have hLen' := hLen
-    rw [hValue] at hLen'
-    simp only [chainWithWork, chainL, List.length_cons, hLen', hWork, hValue, true_and]
-    constructor <;> first | ring | omega
+    constructor
+    · change (i, u, e.1) :: (chainWithWork field i target e.2 es).1 =
+        (i, u, e.1) :: chainL i e.2 es target
+      rw [hValue]
+    · constructor
+      · change (chainWithWork field i target e.2 es).2 + 8 * field = ((e :: es).length + 1) * (8 * field)
+        simp only [hWork, List.length_cons, Nat.add_mul, Nat.one_mul]
+      · change (chainWithWork field i target e.2 es).1.length + 1 = (e :: es).length + 1
+        rw [hLen, List.length_cons]
 
 @[simp] private theorem chainWithWork_value (field : ℕ) (i : Fin k)
     (u target : V) (es : List (V × V)) :
@@ -170,9 +175,10 @@ def subChainWithWork (field : ℕ) (code : List (ArcDemand V k)) (d : Demand V k
 @[simp] theorem subChainWithWork_result (field : ℕ) (code : List (ArcDemand V k)) (d : Demand V k) :
     (subChainWithWork field code d).1 = subChain code d := by
   have h : (code.filter fun e => decide (e.2 = d)).map Prod.fst = assignedArcs code d := by
+    unfold assignedArcs
     induction code with
     | nil => rfl
-    | cons e es ih => by_cases q : e.2 = d <;> simp [List.filter_cons, assignedArcs, q, ← ih]
+    | cons e es ih => by_cases q : e.2 = d <;> simp [q, ih]
   simp [subChainWithWork, subChain, h]
 
 theorem subChainWithWork_le (field : ℕ) (code : List (ArcDemand V k)) (d : Demand V k) :
@@ -180,7 +186,8 @@ theorem subChainWithWork_le (field : ℕ) (code : List (ArcDemand V k)) (d : Dem
       (subChainWithWork field code d).1.length ≤ code.length + 1 := by
   let chosen := filterRun field (fun e : ArcDemand V k => (decide (e.2 = d), 8 * field)) code
   let arcs := mapRun field (fun e : ArcDemand V k => (e.1, 2 * field)) chosen.1
-  have hF := filterRun_work field (8 * field) _ code (fun e _ => le_rfl)
+  have hF := filterRun_work field (8 * field)
+    (fun e : ArcDemand V k => (decide (e.2 = d), 8 * field)) code (fun _ _ => le_rfl)
   have hf : chosen.1.length ≤ code.length := by
     rw [filterRun_result]
     exact List.length_filter_le _ _
@@ -314,7 +321,7 @@ private theorem readPieceWithWork_result (field : ℕ) (cs : List (Finset V))
           Prod.snd).getD (fun _ => [])) d := by
   unfold readPieceWithWork owner
   dsimp only
-  simp only [findWithWork_result, listFind_map_result, setMemWithWork, sameFinsetRun_result]
+  simp only [findWithWork_result, listFind_map_result, Function.comp_def, setMemWithWork, sameFinsetRun_result]
   split
   · rfl
   · rename_i A _
@@ -354,17 +361,20 @@ theorem concatPathsWithWork_result (field : ℕ) (ds : List (Demand V k)) (cs : 
     (concatPathsWithWork field ds cs records code).1.witness =
       concatReplayPaths ds cs (records.map fun r => (r.1, r.2.witness)) code := by
   funext d
-  unfold concatPathsWithWork ReplayPaths.witness ReplayPaths.read concatReplayPaths storePaths
+  change ropeVertices ((concatPathsWithWork field ds cs records code).1.read 0 d).1 = _
+  unfold concatPathsWithWork concatReplayPaths storePaths
   dsimp only
-  simp only [findWithWork_result, mapRun_result, listFind_map_result, subChainWithWork_result]
+  simp only [ReplayPaths.read, findWithWork_result, mapRun_result, listFind_map_result,
+    Function.comp_def, subChainWithWork_result]
   cases h : ds.find? (fun e => decide (e = d)) with
   | none => rfl
   | some e =>
-    simp only [Function.comp_def, h, Option.map_some, Option.getD_some]
+    simp only [Option.map_some, Option.getD_some]
     rw [foldRopesWithWork_result]
     congr 1
     funext a
-    simpa only [listFind_map_result] using readPieceWithWork_result field cs records a
+    rw [readPieceWithWork_result]
+    cases hOwner : owner cs a.2.1 <;> simp only [hOwner, listFind_map_result, Function.comp_def]
 
 def replayChainCount (width crossings : ℕ) : ℕ := width * (crossings + 1)
 

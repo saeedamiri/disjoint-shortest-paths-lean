@@ -1,4 +1,5 @@
 import DSPP.Sparse.SolverOuterPower
+import DSPP.Sparse.SolverOuterDriver
 import DSPP.Sparse.SolverWireCertificate
 
 namespace DSPP.Logarithmic.Preprocess.IndexedBinaryInput

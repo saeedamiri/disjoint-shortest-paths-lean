@@ -1,4 +1,4 @@
-"""Replay outer solver modules against the unchanged sparse and counting imports."""
+"""Replay outer solver modules against the checked join and counting imports."""
 import argparse
 import os
 import shutil
@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 LOCAL = ROOT / '.lake/sparse-outer/lib'
-BASE = ROOT.parent / 'exponent-lean-sparse-solver/.lake/sparse-focus/lib'
+BASE = ROOT.parent / 'exponent-lean-sparse-solver/.lake/build/lib/lean'
 COUNTING = ROOT.parent / 'exponent-lean-counting/.counting/lib'
 sys.path.insert(0, str(ROOT / '.counting'))
 import build
@@ -56,8 +56,11 @@ def main():
     parser.add_argument('--keep-going', action='store_true')
     parser.add_argument('--base-lib', type=Path, default=BASE)
     parser.add_argument('--counting-lib', type=Path, default=COUNTING)
+    parser.add_argument('--time-limit', type=int, default=2400, help='maximum batch duration in seconds')
     parser.add_argument('modules', nargs='*', metavar='MODULE')
     args = parser.parse_args()
+    if args.time_limit < 1:
+        parser.error('Time limit must be positive')
     unknown = set(args.modules) - set(MODULES)
     if unknown:
         parser.error('Unknown modules: ' + ', '.join(sorted(unknown)))
@@ -71,16 +74,20 @@ def main():
     _, *packages = env['LEAN_PATH'].split(os.pathsep)
     env['LEAN_PATH'] = os.pathsep.join(map(str, [LOCAL, args.counting_lib.resolve(), *packages]))
     options = [opt for opt in build.LEAN_OPTIONS if not opt.startswith('-Dexponentiation.threshold=')]
-    deadline = time.monotonic() + 2400
+    deadline = time.monotonic() + args.time_limit
     failed = False
     for module in (args.modules or MODULES):
+        remaining = deadline - time.monotonic()
+        if remaining < 1:
+            print(f'Batch deadline reached before {module}', file=sys.stderr)
+            sys.exit(1)
         path = Path(*module.split('.'))
         target = LOCAL / path.with_suffix('.olean')
         target.parent.mkdir(parents=True, exist_ok=True)
         print(module, flush=True)
         result = build.run_checked(
             [build.LEAN, *options, '-R', ROOT, '-o', target, ROOT / path.with_suffix('.lean')],
-            max(1, min(300, deadline - time.monotonic())), env,
+            min(300, remaining), env,
         )
         print(result.stdout, end='', flush=True)
         if result.returncode:

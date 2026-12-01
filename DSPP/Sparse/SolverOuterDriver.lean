@@ -29,20 +29,24 @@ def sparseReadyResult (M : CountingMachine) (p : BinaryPrepared (Fin m) N₀ k)
 def SparseReadyAgrees (M : CountingMachine) (run : B.SparseReadyRun) : Prop :=
   ∀ p hp prep setup, (run p hp prep setup).1 = B.sparseReadyResult M p hp prep setup
 
+private def finishSparseRun (solve : B.SparseReadyRun) (front : B.SparseOuterFront) (earlier : ℕ) :
+    PreparedBitRun (Bool × Option (Vector (List (Fin m × Fin n)) k)) :=
+  match front.ready with
+  | none => ((false, none), earlier + 4 * B.preparedAccess)
+  | some (prepared, setup) =>
+    let rows := solve front.data front.agrees prepared setup
+    let beforeOutput := earlier + rows.2 + 8 * B.preparedAccess
+    match rows.1.2 with
+    | none => ((rows.1.1, none), beforeOutput)
+    | some Q =>
+      let out := recoverWithWork B.preparedAccess ι₀ front.data.labels Q
+      ((rows.1.1, some out.1), beforeOutput + out.2 + 4 * B.preparedAccess)
+
 /-- Execute the prepared outer driver using a supplied priced ready stage. -/
 def runSparseWithOuterWork (M : CountingMachine) (solve : B.SparseReadyRun) :
     PreparedBitRun (Bool × Option (Vector (List (Fin m × Fin n)) k)) :=
   let front := B.sparseOuterFrontWithWork M
-  match front.1.ready with
-  | none => ((false, none), front.2 + 4 * B.preparedAccess)
-  | some (prepared, setup) =>
-    let rows := solve front.1.data front.1.agrees prepared setup
-    let beforeOutput := front.2 + rows.2 + 8 * B.preparedAccess
-    match rows.1.2 with
-    | none => ((rows.1.1, none), beforeOutput)
-    | some Q =>
-      let out := recoverWithWork B.preparedAccess ι₀ front.1.data.labels Q
-      ((rows.1.1, some out.1), beforeOutput + out.2 + 4 * B.preparedAccess)
+  B.finishSparseRun solve front.1 front.2
 
 theorem runSparseWithOuterWork_result (M : CountingMachine) (solve : B.SparseReadyRun)
     (hSolve : B.SparseReadyAgrees M solve) :
@@ -56,19 +60,24 @@ theorem runSparseWithOuterWork_result (M : CountingMachine) (solve : B.SparseRea
       (chosen.1, (chosen.2.map (ArcScan.recoverWithTable ι₀ b.labels)).map Vector.ofFn)
     else (false, none) := rfl
   unfold SparseReadyAgrees at hSolve
-  rw [hNative]
   unfold runSparseWithOuterWork
   dsimp only
-  simp only [B.sparseOuterFrontWithWork_result]
-  by_cases h : b.data.reachable = true
-  · have hb : B.preparedForInput.data.reachable = true := h
-    simp only [h, hb, ↓reduceIte, hSolve]
-    rw [show B.sparseReadyResult M B.preparedForInput rfl (table, comparisons) setup = chosen from rfl]
+  rw [hNative, B.sparseOuterFrontWithWork_result]
+  cases h : B.preparedForInput.data.reachable with
+  | false => simp [finishSparseRun]
+  | true =>
+    simp only [↓reduceIte, finishSparseRun]
+    rw [hSolve B.preparedForInput rfl
+      ((B.preparedTableForInput B.preparedForInput rfl).cacheTests ι₀,
+        cacheComparisons (cappedComparisons B.preparedForInput.data.table ι₀ source sink) ι₀)
+      (selectedLevel M K₀, Sparse.solverWidth K₀, solverCrossings K₀)]
+    rw [show B.sparseReadyResult M B.preparedForInput rfl
+      ((B.preparedTableForInput B.preparedForInput rfl).cacheTests ι₀,
+        cacheComparisons (cappedComparisons B.preparedForInput.data.table ι₀ source sink) ι₀)
+      (selectedLevel M K₀, Sparse.solverWidth K₀, solverCrossings K₀) = chosen from rfl]
     cases hR : chosen.2 with
     | none => rfl
     | some Q => simp [recoverWithWork_result]
-  · have hb : ¬B.preparedForInput.data.reachable = true := h
-    simp only [h, hb, ↓reduceIte]
 
 theorem runSparseWithOuterWork_le (M : CountingMachine) (hM : M.Exact) (solve : B.SparseReadyRun)
     (hSolve : B.SparseReadyAgrees M solve) (readyBudget : ℕ)
@@ -82,10 +91,12 @@ theorem runSparseWithOuterWork_le (M : CountingMachine) (hM : M.Exact) (solve : 
   change front.2 ≤ 30000 * x ^ 8 + (solverSetupWithWork M K₀).2 at hFront
   have h2 : x ^ 2 ≤ x ^ 8 := Nat.pow_le_pow_right B.preparationDimensions_le.1 (by decide)
   have h6 : x ^ 6 ≤ x ^ 8 := Nat.pow_le_pow_right B.preparationDimensions_le.1 (by decide)
-  unfold runSparseWithOuterWork
-  dsimp only
-  rw [show B.sparseOuterFrontWithWork M = front from rfl]
-  cases hReady : front.1.ready with
+  have hSetupResult := congrArg (fun s : B.SparseOuterFront => s.ready.map Prod.snd)
+    (B.sparseOuterFrontWithWork_result M)
+  change (B.finishSparseRun solve front.1 front.2).2 ≤ _
+  generalize hF : front.1 = data
+  unfold finishSparseRun
+  cases hReady : data.ready with
   | none =>
     dsimp only
     change front.2 + 4 * (32 * x ^ 2) ≤ 32000 * x ^ 8 + _ + _
@@ -93,20 +104,20 @@ theorem runSparseWithOuterWork_le (M : CountingMachine) (hM : M.Exact) (solve : 
   | some ready =>
     obtain ⟨prepared, setup⟩ := ready
     obtain ⟨level, width, cap⟩ := setup
-    let ran := solve front.1.data front.1.agrees prepared (level, width, cap)
+    let ran := solve data.data data.agrees prepared (level, width, cap)
     have hSetup : (level, width, cap) = (selectedLevel M K₀, Sparse.solverWidth K₀, solverCrossings K₀) := by
-      have h := congrArg (fun s : B.SparseOuterFront => s.ready.map Prod.snd) (B.sparseOuterFrontWithWork_result M)
-      dsimp only at h
-      rw [show B.sparseOuterFrontWithWork M = front from rfl, hReady] at h
-      split at h
-      · exact Option.some.inj h
+      change front.1.ready.map Prod.snd = _ at hSetupResult
+      rw [hF, hReady] at hSetupResult
+      dsimp only at hSetupResult
+      split at hSetupResult
+      · exact Option.some.inj hSetupResult
       · contradiction
     have hRan : ran.2 ≤ readyBudget := by
       unfold ran
       rw [hSetup]
       exact hBudget _ _ _
     dsimp only
-    rw [show solve front.1.data front.1.agrees prepared (level, width, cap) = ran from rfl]
+    rw [show solve data.data data.agrees prepared (level, width, cap) = ran from rfl]
     cases hQ : ran.1.2 with
     | none =>
       dsimp only
@@ -118,16 +129,24 @@ theorem runSparseWithOuterWork_le (M : CountingMachine) (hM : M.Exact) (solve : 
         rw [hSolve] at hQ
         exact hQ
       have hSol := EncodedTable.recoverRoot_sound M hM level prepared.1 ι₀ prepared.2 width cap hR
-      have hWork := B.sparseExtract_le front.1.data.labels Q (sparseSolutionLengths hSol)
-      change (recoverWithWork B.preparedAccess ι₀ front.1.data.labels Q).2 ≤ 712 * x ^ 6 at hWork
+      have hWork := B.sparseExtract_le data.data.labels Q (sparseSolutionLengths hSol)
+      change (recoverWithWork B.preparedAccess ι₀ data.data.labels Q).2 ≤ 712 * x ^ 6 at hWork
       dsimp only
       change front.2 + ran.2 + 8 * (32 * x ^ 2) +
-        (recoverWithWork B.preparedAccess ι₀ front.1.data.labels Q).2 + 4 * (32 * x ^ 2) ≤
+        (recoverWithWork B.preparedAccess ι₀ data.data.labels Q).2 + 4 * (32 * x ^ 2) ≤
         32000 * x ^ 8 + _ + _
       omega
 
-/-- Decode and encode the first-order graph interface around the same work
-valued run used by the typed driver. -/
+private def finishSparseWireRun (rows : PreparedBitRun (Bool × Option (Vector (List (Fin m × Fin n)) k)))
+    (decodedWork wireField : ℕ) : PreparedBitRun (Option ResultWire) :=
+  let work := decodedWork + rows.2 + 8 * wireField
+  match rows.1.2 with
+  | none => (some (rows.1.1, none), work)
+  | some witness =>
+    let out := witnessWireWithWork B.preparedAccess witness
+    (some (rows.1.1, some out.1), work + out.2 + 4 * wireField)
+
+/-- Decode and encode around the same work-valued run used by the typed driver. -/
 def runSparseWireWithOuterWork (M : CountingMachine)
     (solve : ∀ {n m k}, (input : IndexedBinaryInput n m k) → input.SparseReadyRun)
     (wire : GraphWire) : PreparedBitRun (Option ResultWire) :=
@@ -136,12 +155,7 @@ def runSparseWireWithOuterWork (M : CountingMachine)
   | none => (none, decoded.2 + 4 * graphWireFieldWork wire)
   | some input =>
     let rows := input.runSparseWithOuterWork M (solve input)
-    let work := decoded.2 + rows.2 + 8 * graphWireFieldWork wire
-    match rows.1.2 with
-    | none => (some (rows.1.1, none), work)
-    | some witness =>
-      let out := witnessWireWithWork input.preparedAccess witness
-      (some (rows.1.1, some out.1), work + out.2 + 4 * graphWireFieldWork wire)
+    input.finishSparseWireRun rows decoded.2 (graphWireFieldWork wire)
 
 theorem runSparseWireWithOuterWork_result (M : CountingMachine)
     (solve : ∀ {n m k}, (input : IndexedBinaryInput n m k) → input.SparseReadyRun)
@@ -153,7 +167,7 @@ theorem runSparseWireWithOuterWork_result (M : CountingMachine)
   cases h : fromGraphWire wire with
   | none => rfl
   | some input =>
-    dsimp only
+    simp only [finishSparseWireRun]
     rw [input.runSparseWithOuterWork_result M _ (hSolve input)]
     cases hr : (input.runSparse M).2 <;> simp [witnessWireWithWork_result, hr]
 
@@ -170,6 +184,7 @@ private theorem runSparse_pathLengths (M : CountingMachine) (hM : M.Exact)
   simp only [MGraph.verts, List.length_cons, List.length_map, Fintype.card_fin] at hVertices
   omega
 
+set_option maxHeartbeats 1000000 in
 theorem runSparseWireWithOuterWork_le (M : CountingMachine) (hM : M.Exact)
     (solve : ∀ {n m k}, (input : IndexedBinaryInput n m k) → input.SparseReadyRun)
     (hSolve : B.SparseReadyAgrees M (solve B)) (readyBudget : ℕ)
@@ -210,7 +225,8 @@ theorem runSparseWireWithOuterWork_le (M : CountingMachine) (hM : M.Exact)
       simp only [pow_one] at h
       change 8 * (L + 1) ≤ 16 * L ^ 8
       omega
-    have hD : 1024 * (L + 1) ^ 3 ≤ 8192 * L ^ 8 := Nat.mul_le_mul_left 1024 hCub
+    have hD : 1024 * (L + 1) ^ 3 ≤ 8192 * L ^ 8 :=
+      (Nat.mul_le_mul_left 1024 hCub).trans_eq (by ring)
     change prep.2 ≤ 1024 * (L + 1) ^ 3 at hDecode
     exact (Nat.add_le_add (hDecode.trans hD) (Nat.mul_le_mul_left 12 hPad)).trans
       (by rw [← Nat.mul_assoc, ← Nat.add_mul]; gcongr <;> decide)
@@ -231,7 +247,9 @@ theorem runSparseWireWithOuterWork_le (M : CountingMachine) (hM : M.Exact)
   dsimp only
   rw [show decodeGraphWireWithWork (graphWireFieldWork wire) wire = prep from rfl, hdec]
   dsimp only
-  rw [show B.runSparseWithOuterWork M (solve B) = rows from rfl]
+  change (B.finishSparseWireRun rows prep.2 pad).2 ≤ (33000 * 32 ^ 8 + 9000) * L ^ 8 + setup + readyBudget
+  unfold finishSparseWireRun
+  dsimp only
   rw [Nat.add_mul]
   cases hp : rows.1.2 with
   | none => dsimp only; omega
