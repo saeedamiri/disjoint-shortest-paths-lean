@@ -3,6 +3,7 @@ import DSPP.Sparse.SolverStructuralOrder
 namespace DSPP.Sparse.Structural
 
 open Instance Logarithmic EncodedTable
+open scoped List
 
 private def permRun {α : Type*} [DecidableEq α] (field : ℕ) :
     List α → Run (List (Equiv.Perm α))
@@ -37,9 +38,13 @@ private theorem permRun_work {α : Type*} [DecidableEq α] (field : ℕ) (as : L
     rw [length_permsOfList, List.length_cons]
     change _ ≤ 32 * field * ((as.length + 1 + 1) * (as.length + 1 + F + 1))
     refine (Nat.add_le_add_right hw _).trans ?_
-    rw [show (as.length + 1 + 1) * (as.length + 1 + F + 1) =
-      (as.length + 1) * (as.length + 1 + F + 1) + (as.length + 1 + F + 1) by ring, Nat.mul_add]
-    exact Nat.add_le_add_left (Nat.mul_le_mul_left _ (by omega)) _
+    change 32 * field * ((as.length + 1) * (as.length + 1 + F + 1)) +
+      32 * field * (as.length + F + 1) ≤ _
+    calc
+      _ ≤ 32 * field * ((as.length + 1) * (as.length + 1 + F + 1)) +
+          32 * field * (as.length + 1 + F + 1) :=
+        Nat.add_le_add_left (Nat.mul_le_mul_left _ (by omega)) _
+      _ = _ := by ring
 
 variable {V : Type*} [Fintype V] [DecidableEq V] {k : ℕ} {G : Instance V k}
 
@@ -65,9 +70,9 @@ theorem splitDescriptionsRun_complete (field : ℕ) (input : TableInput G) (d : 
   · simp [splitDescriptionsRun, hb, permRun_result, hp]
 
 theorem splitDescriptionsRun_length (field : ℕ) (input : TableInput G) :
-    (splitDescriptionsRun field input).1.length = splitSlots (Fintype.card V) k := by
-  unfold splitDescriptionsRun splitSlots
-  simp [cellDescriptionsRun_length, boxDescriptionsRun_length, input.length_vertices,
+    (splitDescriptionsRun field input).1.length = EncodedTable.splitSlots (Fintype.card V) k := by
+  unfold splitDescriptionsRun EncodedTable.splitSlots
+  simp [cellDescriptionsRun_length, boxDescriptionsRun_length, input.length_vertices, product_length,
     permRun_result, length_permsOfList, pow_two]
 
 private def codeRun (field : ℕ) (T : Comparisons V k)
@@ -89,10 +94,10 @@ private theorem codeAlphabet_length : (codeAlphabet k).length = 2 * k + 1 := by
   simp [codeAlphabet, List.length_flatMap, Nat.mul_comm]
 
 private def fiberFromRun (field : ℕ) (codes : List (V × Code k)) (z : Code k) : Run (Finset V) :=
-  let matches := filterRun field (fun r => (decide (r.2 = z), 8 * field)) codes
-  let vertices := mapRun field (fun r => (r.1, 2 * field)) matches.1
+  let selected := filterRun field (fun r => (decide (r.2 = z), 8 * field)) codes
+  let vertices := mapRun field (fun r => (r.1, 2 * field)) selected.1
   let set := dedupSetRun field (fun a b : V => (decide (a = b), field)) (fun _ _ => rfl) vertices.1
-  (set.1, matches.2 + vertices.2 + set.2)
+  (set.1, selected.2 + vertices.2 + set.2)
 
 private theorem fiberFromRun_result (field : ℕ) (input : TableInput G) (U : Finset V)
     (code : V → Code k) (z : Code k) :
@@ -151,16 +156,19 @@ private def childFamilyEqRun (field : ℕ) (a b : List (Finset V)) : Run Bool :=
   if ab.1 then let ba := subset b a; (ba.1, ab.2 + ba.2 + field)
   else (false, ab.2 + field)
 
+private theorem containsMaskRun_result (field : ℕ) (x : Finset V) (ys : List (Finset V)) :
+    (anyRun field (sameFinsetRun field field x) ys).1 = decide (x ∈ ys) := by
+  simpa only [anyRun_result, sameFinsetRun_result, memRun] using memRun_result field field x ys
+
 private theorem childFamilyEqRun_result (field : ℕ) (a b : List (Finset V)) :
     (childFamilyEqRun field a b).1 = decide (a.toFinset = b.toFinset) := by
-  have hm (x : Finset V) (ys : List (Finset V)) :
-      (anyRun field (sameFinsetRun field field x) ys).1 = decide (x ∈ ys) := by
-    apply Bool.eq_iff_iff.mpr
-    simp [List.any_eq_true, eq_comm]
   have hr : (childFamilyEqRun field a b).1 =
       (a.all (fun A => decide (A ∈ b)) && b.all (fun B => decide (B ∈ a))) := by
-    simp only [childFamilyEqRun, allRun_result, hm]
-    split <;> simp_all
+    unfold childFamilyEqRun
+    dsimp only
+    cases h : (allRun field (fun x => anyRun field (sameFinsetRun field field x) b) a).1 <;>
+      simp_all only [allRun_result, containsMaskRun_result, Bool.false_eq_true, Bool.false_and,
+        Bool.true_and, ↓reduceIte]
   apply Bool.eq_iff_iff.mpr
   simp only [hr, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq]
   constructor
@@ -183,7 +191,9 @@ theorem splitCandidatesRun_result (field : ℕ) (input : TableInput G) (T : Comp
     ((splitCandidatesRun field input T U).1.map List.toFinset).toFinset = T.splitCandidates U := by
   ext children
   simp only [splitCandidatesRun, dedupRun_result field _ List.toFinset (childFamilyEqRun_result field),
-    mapRun_result, List.mem_toFinset, mem_map_dedupOn, List.map_map, List.mem_map, Function.comp_apply,
+    List.mem_toFinset]
+  rw [mem_map_dedupOn]
+  simp only [mapRun_result, List.map_map, List.mem_map, Function.comp_apply,
     splitFamilyRun_result, Comparisons.splitCandidates, Finset.mem_image, Finset.mem_univ, true_and]
   exact ⟨fun ⟨d, _, h⟩ => ⟨d, h⟩, fun ⟨d, h⟩ => ⟨d, splitDescriptionsRun_complete field input d, h⟩⟩
 
@@ -226,6 +236,8 @@ private theorem disjointRun_result (field : ℕ) (input : TableInput G) (a b : F
     (disjointRun field input a b).1 = decide (Disjoint a b) := by
   apply Bool.eq_iff_iff.mpr
   simp [disjointRun, List.all_eq_true, Finset.disjoint_left, input.vertices_complete, not_and]
+  exact ⟨fun h _ ha => (h _).resolve_left (not_not.mpr ha),
+    fun h a => Classical.or_iff_not_imp_left.mpr (fun hn => @h a (not_not.mp hn))⟩
 
 private def properRun (field : ℕ) (input : TableInput G) (U A : Finset V) : Run Bool :=
   let sub := subsetRun field input A U
@@ -334,16 +346,14 @@ private theorem legalSplitRun_result (field : ℕ) (input : TableInput G) (regul
     (legalSplitRun field input regular U children).1 =
       (partitionTest U children.toFinset && decide (children.toFinset.card ≤ 2 ∨
         ∀ A ∈ children.toFinset, A ∈ regular.toFinset)) := by
-  have hm (A : Finset V) : (anyRun field (sameFinsetRun field field A) regular).1 =
-      decide (A ∈ regular) := by
-    apply Bool.eq_iff_iff.mpr
-    simp [List.any_eq_true, eq_comm]
   have hAll : (allRun field (fun A => anyRun field (sameFinsetRun field field A) regular)
       children).1 = decide (∀ A ∈ children, A ∈ regular) := by
     apply Bool.eq_iff_iff.mpr
-    simp [hm, List.all_eq_true]
+    simp [containsMaskRun_result, List.all_eq_true]
   cases hp : partitionTest U children.toFinset <;> by_cases hc : children.length ≤ 2 <;>
-    simp [legalSplitRun, partitionRun_result, hp, hc, hAll, List.toFinset_card_of_nodup hs]
+    simp only [legalSplitRun, partitionRun_result, hp, hc, hAll, List.toFinset_card_of_nodup hs,
+      List.mem_toFinset, Bool.not_false, Bool.not_true, Bool.false_eq_true, if_false,
+      ↓reduceIte, Bool.false_and, Bool.true_and, false_or, true_or, decide_true]
 
 def inputSplitsRun (field : ℕ) (input : TableInput G) (T : Comparisons V k) (U : Finset V) :
     Run (List (List (Finset V))) :=
@@ -491,7 +501,7 @@ theorem splitDescriptionsRun_work (field : ℕ) (input : TableInput G) :
   simp only [List.length_finRange] at hp
   unfold splitDescriptionsRun splitDescriptionsBudget
   simp only [boxDescriptionsRun_length, cellDescriptionsRun_length, permRun_result, length_permsOfList,
-    List.length_map, List.length_product, List.length_finRange, input.length_vertices, rowSlots, pow_zero, Nat.mul_one]
+    List.length_map, product_length, List.length_finRange, input.length_vertices, rowSlots, pow_zero, Nat.mul_one]
   exact Nat.add_le_add_right (Nat.add_le_add_right (Nat.add_le_add (Nat.add_le_add hb hc) hp) _) _
 
 def fiberBudget (field N : ℕ) : ℕ :=
@@ -506,9 +516,11 @@ private theorem fiberFromRun_work (field : ℕ) (codes : List (V × Code k)) (z 
     simp only [good, filterRun_result]
     exact (List.length_filter_le _ _).trans h
   have hv : vs.1.length ≤ N := by simpa only [vs, mapRun_result, List.length_map] using hg
-  have h₁ := (filterRun_work field (8 * field) _ codes (fun _ _ => le_rfl)).trans
+  have h₁ := (filterRun_work field (8 * field) (fun r : V × Code k => (decide (r.2 = z), 8 * field))
+    codes (fun _ _ => le_rfl)).trans
     (Nat.add_le_add_right (Nat.mul_le_mul_right _ h) _)
-  have h₂ := (mapRun_work field (2 * field) _ good.1 (fun _ _ => le_rfl)).trans
+  have h₂ := (mapRun_work field (2 * field) (fun r : V × Code k => (r.1, 2 * field)) good.1
+    (fun _ _ => le_rfl)).trans
     (Nat.add_le_add_right (Nat.mul_le_mul_right _ hg) _)
   have h₃ := (dedupSetRun_work field field (fun a b : V => (decide (a = b), field))
     (fun _ _ => rfl) vs.1 (fun _ _ _ _ => le_rfl)).trans
@@ -545,12 +557,13 @@ private theorem fibersRun_work (field : ℕ) (input : TableInput G) (T : Compari
   have h₁ := filterRun_work field _ (fun v => memFinsetRun field field v U) input.vertices
     (fun v _ => vertexMem_work field v U)
   rw [input.length_vertices] at h₁
-  have h₂ := (mapRun_work field (64 * field * (k + 1) ^ 2 + 4 * field) _ inside.1
+  have h₂ := (mapRun_work field (64 * field * (k + 1) ^ 2 + 4 * field)
+    (fun v => let code := codeRun field T D σ v; ((v, code.1), code.2 + 4 * field)) inside.1
     (fun _ _ => le_rfl)).trans (Nat.add_le_add_right (Nat.mul_le_mul_right _ hInside) _)
   have h₃ := mapRun_work field _ (fiberFromRun field codes.1) (codeAlphabet k)
     (fun z _ => fiberFromRun_work field codes.1 z hCodes)
   rw [codeAlphabet_length] at h₃
-  have h₄ := filterRun_work field (4 * field) _ masks.1 (fun _ _ => le_rfl)
+  have h₄ := filterRun_work field (4 * field) (fun A => (decide A.Nonempty, 4 * field)) masks.1 (fun _ _ => le_rfl)
   rw [hMasks] at h₄
   have h₅ := (dedupRun_work field _ (sameFinsetRun field field) id (sameFinsetRun_result field field)
     good.1 (fun a _ b _ => maskEquality_work field a b)).trans
@@ -607,9 +620,8 @@ private theorem childFamilyEqRun_work (field : ℕ) (a b : List (Finset V)) {c :
     · intro a _
       exact (anyRun_work field e (sameFinsetRun field field a) ys (fun b _ => maskEquality_work field a b)).trans
         (Nat.add_le_add_right (Nat.mul_le_mul_right _ hy) _)
-    · have h := Nat.mul_le_mul_right (c * (e + 3 * field) + 2 * field + 3 * field) hx
-      rw [show c * (e + 3 * field) + 2 * field + 3 * field = c * (e + 3 * field) + 5 * field by omega] at h
-      exact Nat.add_le_add_right h field
+    · rw [show c * (e + 3 * field) + 2 * field + 3 * field = c * (e + 3 * field) + 5 * field by omega]
+      exact Nat.add_le_add_right (Nat.mul_le_mul_right _ hx) field
   have h₁ := hs a b ha hb
   have h₂ := hs b a hb ha
   unfold childFamilyEqRun childFamilyEqualityBudget
@@ -620,7 +632,7 @@ private theorem childFamilyEqRun_work (field : ℕ) (a b : List (Finset V)) {c :
   split <;> omega
 
 def splitCandidatesBudget (field N k : ℕ) : ℕ :=
-  let s := splitSlots N k
+  let s := EncodedTable.splitSlots N k
   splitDescriptionsBudget field N k + (s * (splitFamilyBudget field N k + 5 * field) + field) +
     (s + 1) ^ 2 * (childFamilyEqualityBudget field N (splitChildBound k) + 6 * field)
 
@@ -629,7 +641,7 @@ private theorem splitCandidatesRun_work (field : ℕ) (input : TableInput G)
     (splitCandidatesRun field input T U).2 ≤ splitCandidatesBudget field (Fintype.card V) k := by
   let d := splitDescriptionsRun field input
   let built := mapRun field (splitFamilyRun field input T U) d.1
-  have hLength : built.1.length = splitSlots (Fintype.card V) k := by
+  have hLength : built.1.length = EncodedTable.splitSlots (Fintype.card V) k := by
     simp only [built, mapRun_result, List.length_map, d, splitDescriptionsRun_length]
   have hShape (xs) (h : xs ∈ built.1) : xs.length ≤ splitChildBound k := by
     simp only [built, mapRun_result, List.mem_map] at h
@@ -638,7 +650,7 @@ private theorem splitCandidatesRun_work (field : ℕ) (input : TableInput G)
   have hDesc := splitDescriptionsRun_work field input
   have hBuilt := mapRun_work field _ (splitFamilyRun field input T U) d.1
     (fun a _ => splitFamilyRun_work field input T U a)
-  rw [show d.1.length = splitSlots (Fintype.card V) k from splitDescriptionsRun_length field input] at hBuilt
+  rw [show d.1.length = EncodedTable.splitSlots (Fintype.card V) k from splitDescriptionsRun_length field input] at hBuilt
   have hOut := dedupRun_work field _ (childFamilyEqRun field) List.toFinset (childFamilyEqRun_result field)
     built.1 (fun a ha b hb => childFamilyEqRun_work field a b (hShape a ha) (hShape b hb))
   rw [hLength] at hOut
@@ -655,7 +667,7 @@ private theorem splitCandidatesRun_childLength (field : ℕ) (input : TableInput
 
 private theorem splitCandidatesRun_length (field : ℕ) (input : TableInput G)
     (T : Comparisons V k) (U : Finset V) :
-    (splitCandidatesRun field input T U).1.length ≤ splitSlots (Fintype.card V) k := by
+    (splitCandidatesRun field input T U).1.length ≤ EncodedTable.splitSlots (Fintype.card V) k := by
   simp only [splitCandidatesRun, dedupRun_result field _ List.toFinset (childFamilyEqRun_result field)]
   refine (dedupOn_sublist List.toFinset _).length_le.trans ?_
   simp only [mapRun_result, List.length_map, splitDescriptionsRun_length]
@@ -685,7 +697,7 @@ private theorem regularCellsRun_work (field : ℕ) (input : TableInput G) (T : C
   have hm := mapRun_work field _ (fun B => cellMaskRun field T input.vertices input.vertices_nodup (B, none))
     desc.1 (fun B _ => mask_work field input T (B, none))
   rw [hL] at hm
-  have hg := filterRun_work field (4 * field) _ masks.1 (fun _ _ => le_rfl)
+  have hg := filterRun_work field (4 * field) (fun A => (decide A.Nonempty, 4 * field)) masks.1 (fun _ _ => le_rfl)
   rw [hM] at hg
   have hOut := (dedupRun_work field _ (sameFinsetRun field field) id (sameFinsetRun_result field field)
     good.1 (fun a _ b _ => maskEquality_work field a b)).trans
@@ -704,20 +716,20 @@ def vertexPairBudget (field N : ℕ) : ℕ := N * (vertexMemBudget field N + ver
 private theorem subsetRun_work (field : ℕ) (input : TableInput G) (A B : Finset V) :
     (subsetRun field input A B).2 ≤ vertexPairBudget field (Fintype.card V) := by
   unfold subsetRun
-  apply (allRun_work field _ _ input.vertices ?_).trans_eq
-  · intro v _
-    exact Nat.add_le_add_right (Nat.add_le_add (vertexMem_work field v A) (vertexMem_work field v B)) _
-  · rw [vertexPairBudget, input.length_vertices]
-    ring
+  refine (allRun_work field (vertexMemBudget field (Fintype.card V) +
+    vertexMemBudget field (Fintype.card V) + 5 * field) _ input.vertices (fun v _ =>
+      Nat.add_le_add_right (Nat.add_le_add (vertexMem_work field v A) (vertexMem_work field v B)) _)).trans_eq ?_
+  rw [vertexPairBudget, input.length_vertices]
+  ring
 
 private theorem disjointRun_work (field : ℕ) (input : TableInput G) (A B : Finset V) :
     (disjointRun field input A B).2 ≤ vertexPairBudget field (Fintype.card V) := by
   unfold disjointRun
-  apply (allRun_work field _ _ input.vertices ?_).trans_eq
-  · intro v _
-    exact Nat.add_le_add_right (Nat.add_le_add (vertexMem_work field v A) (vertexMem_work field v B)) _
-  · rw [vertexPairBudget, input.length_vertices]
-    ring
+  refine (allRun_work field (vertexMemBudget field (Fintype.card V) +
+    vertexMemBudget field (Fintype.card V) + 5 * field) _ input.vertices (fun v _ =>
+      Nat.add_le_add_right (Nat.add_le_add (vertexMem_work field v A) (vertexMem_work field v B)) _)).trans_eq ?_
+  rw [vertexPairBudget, input.length_vertices]
+  ring
 
 def partitionBudget (field N c : ℕ) : ℕ :=
   let e := maskEqualityBudget field N
@@ -780,10 +792,11 @@ private theorem legalSplitRun_work (field : ℕ) (input : TableInput G) (regular
   have hs := (allRun_work field _ hit children (fun A _ => hm A)).trans
     (Nat.add_le_add_right (Nat.mul_le_mul_right _ hc) _)
   have hp := partitionRun_work field input U children hc
+  change (partitionRun field input U children).2 ≤ partitionBudget field N c at hp
   have hw := Nat.mul_le_mul_left (8 * field) (Nat.add_le_add_right hc 1)
   unfold legalSplitRun legalSplitBudget
   dsimp only
-  change (if !(partitionRun field input U children).1 then _ else _).2 ≤
+  change ((if !(partitionRun field input U children).1 then _ else _) : Run Bool).2 ≤
     partitionBudget field N c + c * (r * (e + 3 * field) + 2 * field + 3 * field) +
       field + 8 * field * (c + 1)
   split
@@ -794,7 +807,7 @@ private theorem legalSplitRun_work (field : ℕ) (input : TableInput G) (regular
       omega
 
 def inputSplitsBudget (field N k : ℕ) : ℕ :=
-  let s := splitSlots N k
+  let s := EncodedTable.splitSlots N k
   let b := ((N + 2) ^ k) ^ 2
   splitCandidatesBudget field N k + regularCellsBudget field N k +
     (s * (legalSplitBudget field N (splitChildBound k) b + 6 * field) + field)
@@ -841,7 +854,7 @@ private theorem splitCmpRun_work (field : ℕ) (input : TableInput G) (a b : Lis
     (Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ (Nat.add_le_add_right (Nat.add_le_add ha hb) 1)))
 
 def orderedSplitsBudget (field N k : ℕ) : ℕ :=
-  let s := splitSlots N k
+  let s := EncodedTable.splitSlots N k
   let c := splitChildBound k
   inputSplitsBudget field N k + (s + 1) ^ 2 * (splitCmpBudget field N c + 10 * field) +
     (s * ((c + 1) ^ 2 * (maskEqualityBudget field N + 6 * field) + 3 * field + 5 * field) + field)
@@ -863,7 +876,7 @@ theorem orderedSplitsRun_work (field : ℕ) (input : TableInput G) (T : Comparis
     (fun a ha b hb => splitCmpRun_work field input a b (hcs a ha) (hcs b hb))).trans
     (Nat.mul_le_mul_right _ (Nat.pow_le_pow_left (Nat.add_le_add_right hLen 1) 2))
   have hs : sorted.1 = splits.1.insertionSort r := sortRun_result field _ r hr _
-  have hSorted : sorted.1.length ≤ splitSlots (Fintype.card V) k := by
+  have hSorted : sorted.1.length ≤ EncodedTable.splitSlots (Fintype.card V) k := by
     rw [hs, List.length_insertionSort]
     exact hLen
   have hBound (cs) (hm : cs ∈ sorted.1) : cs.length ≤ splitChildBound k := by
