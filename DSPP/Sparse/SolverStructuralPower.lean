@@ -65,6 +65,47 @@ private def rowVertexPower (N k width : ℕ) : VertexPower (N + 2) (rowsPerCell 
     refine (Nat.pow_le_pow_left (rowBase_le N k) width).trans_eq ?_
     rw [mul_pow, ← pow_mul]⟩
 
+open Lean in
+private partial def vertexPowerTerm (base positive : Expr) (atoms : Array (Expr × Expr))
+    (amount : Expr) : Expr := Id.run do
+  let amount := amount.consumeMData
+  for (size, bound) in atoms do
+    if amount == size then return bound
+  let op := amount.getAppFn.constName?
+  let args := amount.getAppArgs
+  if op == some ``HAdd.hAdd || op == some ``Nat.add then
+    let a := args[args.size - 2]!
+    let b := args[args.size - 1]!
+    return mkAppN (mkConst ``VertexPower.add) #[base, a, b, positive,
+      vertexPowerTerm base positive atoms a, vertexPowerTerm base positive atoms b]
+  if op == some ``HMul.hMul || op == some ``Nat.mul then
+    let a := args[args.size - 2]!
+    let b := args[args.size - 1]!
+    return mkAppN (mkConst ``VertexPower.mul) #[base, a, b,
+      vertexPowerTerm base positive atoms a, vertexPowerTerm base positive atoms b]
+  if op == some ``HPow.hPow || op == some ``Nat.pow then
+    let a := args[args.size - 2]!
+    let d := args[args.size - 1]!
+    return mkAppN (mkConst ``VertexPower.pow) #[base, a, vertexPowerTerm base positive atoms a, d]
+  return mkAppN (mkConst ``VertexPower.scalar) #[base, amount]
+
+open Lean Meta Elab Tactic in
+local elab "composeVertexPower " positive:ident atoms:ident* : tactic => do
+  let goal ← getMainGoal
+  goal.withContext do
+    let target ← whnf (← goal.getType)
+    unless target.isAppOfArity ``VertexPower 2 do throwError "expected a vertex power goal, got {target}"
+    let args := target.getAppArgs
+    let positive := mkFVar (← getFVarId positive)
+    let atoms ← atoms.mapM fun atom => do
+      let a := mkFVar (← getFVarId atom)
+      let target ← whnf (← inferType a)
+      unless target.isAppOfArity ``VertexPower 2 do throwError "expected a vertex power bound, got {target}"
+      return (target.getAppArgs.back!, a)
+    goal.assign (vertexPowerTerm args[0]! positive atoms args[1]!)
+  replaceMainGoal []
+
+set_option maxHeartbeats 1000000 in
 /-- Compose the bounds by addition, multiplication and fixed-size powers.
     Both projections used for the final estimate are independent of `N`. -/
 private def stageVertexPower (N k width : ℕ) : VertexPower (N + 2) (stagesBudget 1 N k width (N + 1) 0) := by
@@ -75,16 +116,7 @@ private def stageVertexPower (N k width : ℕ) : VertexPower (N + 2) (stagesBudg
   let rows := rowVertexPower N k width
   have positive : 0 < N + 2 := by omega
   expandStageBudgets
-  repeat' first
-    | exact rows
-    | exact splits
-    | exact cells
-    | exact boxes
-    | exact vertex
-    | apply VertexPower.add positive
-    | apply VertexPower.mul
-    | apply VertexPower.pow
-    | exact VertexPower.scalar _ _
+  composeVertexPower positive rows splits cells boxes vertex
 
 def stagesVertexCoefficient (k width : ℕ) : ℕ := (stageVertexPower 0 k width).coefficient
 
