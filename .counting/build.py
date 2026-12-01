@@ -171,6 +171,17 @@ EXACT_PORT = {
         (('rw [← Real.exp_one_pow]', 'rw [show Real.exp (m : ℝ) = Real.exp 1 ^ m from by\n'
                                     '    simpa only [mul_one] using Real.exp_nat_mul 1 m]'),),
     ),
+    'ToTuring.Lib.Int': (
+        '8b01a60c1fb793f78c4e75c40519257f1b936bfb71a32462755a5a162a82daf3',
+        (
+            ('PolyT (fun x => (s x && decide (n x ≠ 0), n x)) := by fun_prop',
+             'PolyT (fun x => (s x && decide (n x ≠ 0), n x)) :=\n'
+             '    prodMk (and\' hs (decide_ne hn (const 0))) hn'),
+            ('decide ((sgn p.1, p.1.natAbs) = (sgn p.2, p.2.natAbs))) := by fun_prop',
+             'decide ((sgn p.1, p.1.natAbs) = (sgn p.2, p.2.natAbs))) :=\n'
+             '    decide_eq (by fun_prop) (by fun_prop)'),
+        ),
+    ),
     'ToTuring.Lib.List1': (
         'b1a2ba4a7b2015bae71790d7c727420079a680a74e51ef90cb6ae486e18641dd',
         (
@@ -181,6 +192,50 @@ EXACT_PORT = {
              '| cons e r ih =>\n      simp at ih\n'
              '      cases hfe : f x e <;> simp [ih, hfe]\n\nend Groundwork.PolyT'),
         ),
+    ),
+    'ToTuring.Lib.List1b': (
+        'c69d3eeb9bbcb2977db78e05f1a4277d6752d4efd41c395b39a8222950b09991',
+        (('(f := fun p c r => (p.1.1 && decide (p.2 = c), r)) '
+          '(by fun_prop) (by fun_prop) (by fun_prop)).congr',
+          '(f := fun p c r => (p.1.1 && decide (p.2 = c), r)) '
+          '(by fun_prop) (by fun_prop) (by\n'
+          '      exact prodMk (and\' (by fun_prop) (decide_eq (by fun_prop) (by fun_prop)))\n'
+          '        (by fun_prop))).congr'),),
+    ),
+    'ToTuring.Lib.List3': (
+        '2c383dd74dedd0b49809226eae32ff7a18cf9d3adada97f471f974c2f22d87aa',
+        (
+            ('PolyT (fun x => (l x).any fun e => decide (b x = e)) := by fun_prop',
+             'PolyT (fun x => (l x).any fun e => decide (b x = e)) :=\n'
+             '    any (decide_eq (by fun_prop) (by fun_prop)) hl'),
+            ('| cons e r ih => cases hfe : f x e <;> simp [ih, hfe]\n\n/-- The list without',
+             '| cons e r ih =>\n      simp at ih\n'
+             '      cases hfe : f x e <;> simp [ih, hfe]\n\n/-- The list without'),
+        ),
+    ),
+    'ToTuring.Lib.Nat1': (
+        '9eb8a0ecdd9377150aba7dc7d97d2968c2b9a3e53f0d5536a3f6fb2e191acd7b',
+        (('decide (Nat.bits p.1 = Nat.bits p.2)) := by fun_prop',
+          'decide (Nat.bits p.1 = Nat.bits p.2)) :=\n'
+          '    decide_eq (by fun_prop) (by fun_prop)'),),
+    ),
+    'ToTuring.Lib.Nat1b': (
+        '4b879890829f3bf4f98a33fcb38e9fe41f5ab3f3040d5ad83c54f6a4d7d28dd8',
+        (
+            ('public import ToTuring.Lib.Nat1',
+             'public import ToTuring.Lib.Nat1\nimport Mathlib.Data.Nat.Bitwise'),
+            ('(countP (f := fun x e => decide (e = b x)) (by fun_prop) hl).congr',
+             '(countP (f := fun x e => decide (e = b x)) '
+             '(decide_eq (by fun_prop) (by fun_prop)) hl).congr'),
+            ('foldr (g := fun x e c => if e = b x then 0 else c + 1) hl (by fun_prop) (by fun_prop)',
+             'foldr (g := fun x e c => if e = b x then 0 else c + 1) hl (by fun_prop)\n'
+             '      (ite\' (decide_eq (by fun_prop) (by fun_prop)) (by fun_prop) (by fun_prop))'),
+        ),
+    ),
+    'ToTuring.Poly.Decode': (
+        '0705e26315ae8d1b3505d2af22e04e9e0758bef6b303dda88b212b8f61a69606',
+        (('PolyT.take (by fun_prop) hr',
+          'PolyT.take (PolyT.div (PolyT.length hb) (PolyT.mul (PolyT.const 3) hw)) hr'),),
     ),
 }
 IMPORT = re.compile(r'^(?:(?:public|private|meta) )*import (?:all )?([\w.]+)', re.M)
@@ -328,7 +383,7 @@ def build_order(ends, imports):
     order = tuple(graph.static_order())
     external = set().union(*(imports[x] for x in order)) - seen
     print(f'{len(order)} modules: {len(external)} external imports', flush=True)
-    if ends == tuple(ENTRY_POINTS) and (len(order), len(external)) != (633, 142):
+    if ends == tuple(ENTRY_POINTS) and (len(order), len(external)) != (633, 143):
         sys.exit('Unexpected import closure for the five entry points')
     return order
 
