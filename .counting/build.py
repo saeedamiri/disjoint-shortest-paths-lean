@@ -310,11 +310,16 @@ IMPORT = re.compile(r'^(?:(?:public|private|meta) )*import (?:all )?([\w.]+)', r
 
 
 def require_resources():
-    try:
-        timestamp = WATCHDOG.read_text(encoding='utf-8').splitlines()[0][:19]
-        heartbeat = datetime.datetime.strptime(timestamp, '%Y-%m-%d %H:%M:%S')
-    except (OSError, ValueError, IndexError):
-        sys.exit(f'Cannot read the project watchdog heartbeat at {WATCHDOG}')
+    for attempt in range(3):
+        try:
+            timestamp = WATCHDOG.read_text(encoding='utf-8').splitlines()[0][:19]
+            heartbeat = datetime.datetime.strptime(timestamp, '%Y-%m-%d %H:%M:%S')
+            break
+        except (OSError, ValueError, IndexError):
+            if attempt == 2:
+                sys.exit(f'Cannot read the project watchdog heartbeat at {WATCHDOG}')
+            # The watchdog truncates its heartbeat file before rewriting it.
+            time.sleep(0.1)
     age = (datetime.datetime.now() - heartbeat).total_seconds()
     if not 0 <= age < 120:
         sys.exit(f'Project watchdog heartbeat is outside its 120-second window ({age:.0f} seconds)')

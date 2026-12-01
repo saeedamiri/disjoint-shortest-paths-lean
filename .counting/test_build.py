@@ -21,6 +21,15 @@ class ReplayChecks(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, '120-second window'):
                 build.require_resources()
 
+    def test_watchdog_rewrite_is_retried_before_launch(self):
+        watchdog = Mock(**{'read_text.side_effect': ['', str(datetime.datetime.now())]})
+        with (patch.object(build, 'WATCHDOG', watchdog),
+              patch('shutil.disk_usage', return_value=SimpleNamespace(free=build.FREE_SPACE_FLOOR)),
+              patch('time.sleep') as delay):
+            build.require_resources()
+        delay.assert_called_once_with(0.1)
+        self.assertEqual(watchdog.read_text.call_count, 2)
+
     def test_low_disk_stops_the_runner(self):
         watchdog = Mock(**{'read_text.return_value': str(datetime.datetime.now())})
         with (patch.object(build, 'WATCHDOG', watchdog),
