@@ -7,28 +7,20 @@ namespace DSPP.Sparse.CountingProvider
 
 open Groundwork Groundwork.TM QueryMachines CountingAdapter
 
-private theorem size_bits_le_len (bits : List Bool) : size bits ≤ len bits := by
-  induction bits with
-  | nil => decide
-  | cons b bits ih =>
-    have h : size (b :: bits) = size bits + 2 := by simp
-    rw [h, len_cons, len_bool]
-    omega
-
 theorem size_wire_le_len (w : CountingQuery.Wire) : size w ≤ len w := by
   rcases w with ⟨i, w⟩ | (⟨i, w⟩ | (⟨⟨i, j⟩, w, v⟩ | ⟨⟨i, j⟩, w, v⟩))
-  · have := size_bits_le_len w
+  · have := size_boolWord_le_len w
     simp only [size_inl, size_prod, size_nat, len_inl, len_pair, len_nat]
     omega
-  · have := size_bits_le_len w
+  · have := size_boolWord_le_len w
     simp only [size_inr, size_inl, size_prod, size_nat, len_inr, len_inl, len_pair, len_nat]
     omega
-  · have := size_bits_le_len w
-    have := size_bits_le_len v
+  · have := size_boolWord_le_len w
+    have := size_boolWord_le_len v
     simp only [size_inr, size_inl, size_prod, size_nat, len_inr, len_inl, len_pair, len_nat]
     omega
-  · have := size_bits_le_len w
-    have := size_bits_le_len v
+  · have := size_boolWord_le_len w
+    have := size_boolWord_le_len v
     simp only [size_inr, size_prod, size_nat, len_inr, len_pair, len_nat]
     omega
 

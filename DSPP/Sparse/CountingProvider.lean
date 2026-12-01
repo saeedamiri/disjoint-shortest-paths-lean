@@ -23,7 +23,7 @@ theorem allMap_eq_mapM {α β : Type} (f : α → Option β) (xs : List α) :
       unfold allMap at ih ⊢
       simp only [List.filterMap_cons, h, List.length_cons, Nat.add_right_cancel_iff, List.mapM_cons]
       rw [← ih]
-      split <;> rfl
+      split <;> rename_i hLen <;> simp [hLen]
 
 def block (alphabet : ℕ) (bits : List Bool) : Option ℕ :=
   let value := ofWord bits
@@ -140,7 +140,8 @@ theorem program_runs (data : Record) (wire : CountingQuery.Wire) (v : ℤ)
   · change size data + size wire + 1 ≤ _
     omega
   · apply Stepped.Reaches.halt h
-    change size v + 1 + 1 ≤ _
+    change size (Sum.inr (answer (data, wire)) : (Record × CountingQuery.Wire) ⊕ Option ℤ) ≤ _
+    rw [h, size_inr, size_some]
     omega
 
 end DSPP.Sparse.CountingProvider
