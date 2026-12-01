@@ -25,7 +25,8 @@ theorem flattenRun_work (field len : ℕ) (as : List (List α)) (h : ∀ a ∈ a
   | cons a as ih =>
     have ht := ih (fun xs hs => h xs (by simp [hs]))
     have ha := Nat.mul_le_mul_left (5 * field) (Nat.add_le_add_right (h a (by simp)) 1)
-    simp only [flattenRun, List.length_cons, Nat.succ_mul]
+    simp only [flattenRun, List.length_cons]
+    rw [Nat.succ_mul as.length (5 * field * (len + 1))]
     omega
 
 variable {V : Type*} [Fintype V] [DecidableEq V] {n k : ℕ} {G : Instance V k}
@@ -163,14 +164,15 @@ private theorem flatten_length_bound (xs : List (List α)) (len : ℕ) (h : ∀ 
   | cons a xs ih =>
     have ht := ih (fun as ha => h as (by simp [ha]))
     have ha := h a (by simp)
-    simp only [List.flatten_cons, List.length_append, List.length_cons, Nat.succ_mul]
+    simp only [List.flatten_cons, List.length_append, List.length_cons]
+    rw [Nat.succ_mul xs.length len]
     omega
 
 private theorem stageRowsRun_length (field : ℕ) (input : TableInput G) (T : Comparisons V k) (width : ℕ)
     (entry : EntryRun V k) (cells : List (Finset V)) (trie : EncodedRowTrie) (m : ℕ) :
     (stageRowsRun field input T width entry cells trie m).1.length ≤ cells.length * rowsPerCell (Fintype.card V) k width := by
   simp only [stageRowsRun, flattenRun_result, mapRun_result, filterRun_result]
-  refine (flatten_length_bound _ _ ?_).trans ?_
+  refine (flatten_length_bound _ (rowsPerCell (Fintype.card V) k width) ?_).trans ?_
   · intro rows h
     obtain ⟨U, _, rfl⟩ := List.mem_map.mp h
     exact rowsForCellRun_length field input T width entry trie U
@@ -244,11 +246,19 @@ theorem stagesOnRun_work_prefix (field : ℕ) (input : TableInput G) (index : V 
     have hInsert := (insertRowsRun_work field index trie rows.1
       (stageRowsRun_width field input T width entry cells trie m)).trans
         (Nat.add_le_add_right (Nat.mul_le_mul_right _ hLen) _)
-    simp only [stagesOnRun, Nat.succ_mul]
+    simp only [stagesOnRun]
+    rw [Nat.succ_mul m (stageBudget field n k width cells.length cap)]
     change (stagesOnRun field input index T width entry cells m).2 + rows.2 +
       (insertRowsRun field index trie rows.1).2 + 8 * field ≤ _
-    unfold stageBudget
-    omega
+    change rows.2 ≤ stageRowsBudget field n k width cells.length cap at hRows
+    have hStep : rows.2 + (insertRowsRun field index trie rows.1).2 + 8 * field ≤
+        stageBudget field n k width cells.length cap := by
+      unfold stageBudget
+      omega
+    calc
+      _ = (stagesOnRun field input index T width entry cells m).2 +
+          (rows.2 + (insertRowsRun field index trie rows.1).2 + 8 * field) := by ac_rfl
+      _ ≤ _ := (Nat.add_le_add hPrev hStep).trans_eq (by ac_rfl)
 
 def stagesBudget (field N k width m cap : ℕ) : ℕ :=
   orderedCellsBudget field N k +
