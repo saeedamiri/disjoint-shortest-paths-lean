@@ -3,6 +3,8 @@ import Mathlib.Data.Nat.Size
 
 namespace DSPP.Sparse.CountingAdapter
 
+open scoped BigOperators
+
 theorem fuel_size (K g P B lam width C₀ C₁ : ℕ) :
     (fuel K g P B lam width C₀ C₁).size = fuelExponent K g P B lam width C₀ C₁ + 1 := by
   unfold fuel
