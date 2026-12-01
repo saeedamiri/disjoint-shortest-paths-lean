@@ -70,6 +70,22 @@ theorem preparedBitCharge_covers_meter {n k c x a : ℕ} (p q C₀ C₁ j dimens
     rw [hMeasured, hNative]
     exact ⟨rfl, le_rfl⟩
 
+/-- The tape accepts any valid prepared grouped request and returns its
+    signed count within the caller's bit-step allowance. -/
+def PreparedTapeAgrees (M : CountingMachine) (degree : ℕ) (tape : Host.FrIO) : Prop :=
+  ∀ {n k children x a : ℕ} (j dimension : ℕ)
+    (Q : PreparedQueries n k children x a (M.groups j)),
+    Q.plan.Fits Q.factors dimension → Q.width ≤ dimension →
+    (Q.plan.countingJoin Q.width Q.factors).network.Valid Q.budget 1 →
+    let N := (Q.plan.countingJoin Q.width Q.factors).network
+    let I := CountingMachineInput.ofNetwork j Q.budget 1 N
+    let input := groupingInputOn (M.level j) I
+    let out := Q.run M j dimension
+    out.value = N.value ∧
+      tape.Within (withIO [] (st (wd (encode Q, input) ++ []) [] [] []))
+        (preparedBitCharge M j dimension degree Q)
+        (withIO [true] (st (wd (some out.value : Option ℤ) ++ []) [] [] []))
+
 /-- One choice of counting constants and one finite grouped tape serve every
     indexed graph. The native decision and recovery use the same signed count. -/
 theorem exists_concrete_rational_solver :
@@ -77,19 +93,7 @@ theorem exists_concrete_rational_solver :
       let M := solverMachine p c C₀ C₁
       let seed := piecesSeed p c
       M.Counted (Levels.Gen.e (1 / Real.sqrt 2) seed) (↑(3 * seed + 6 : ℕ) : ℝ) C₀ (2 * C₁) ∧
-      RationalSolverCorrect M ∧
-      ∀ {n k children x a : ℕ} (j dimension : ℕ)
-        (Q : PreparedQueries n k children x a (M.groups j)),
-        Q.plan.Fits Q.factors dimension → Q.width ≤ dimension →
-        (Q.plan.countingJoin Q.width Q.factors).network.Valid Q.budget 1 →
-        let N := (Q.plan.countingJoin Q.width Q.factors).network
-        let I := CountingMachineInput.ofNetwork j Q.budget 1 N
-        let input := groupingInputOn (M.level j) I
-        let out := Q.run M j dimension
-        out.value = N.value ∧
-          tape.Within (withIO [] (st (wd (encode Q, input) ++ []) [] [] []))
-            (preparedBitCharge M j dimension degree Q)
-            (withIO [true] (st (wd (some out.value : Option ℤ) ++ []) [] [] [])) := by
+      RationalSolverCorrect M ∧ PreparedTapeAgrees M degree tape := by
   obtain ⟨p, c, C₀, C₁, degree, tape, hCounted, hTape⟩ := exists_counted_prepared_tape
   let M := solverMachine p c C₀ C₁
   have hM : M.Counted (Levels.Gen.e (1 / Real.sqrt 2) (piecesSeed p c))
