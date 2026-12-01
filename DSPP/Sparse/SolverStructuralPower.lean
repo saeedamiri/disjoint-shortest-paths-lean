@@ -117,4 +117,14 @@ theorem stagesBudget_vertex (field N k width : ℕ) :
       Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by omega) (stageVertexPower_degree N k width)))
     _ = _ := by ring
 
+theorem stagesBudget_prefix_vertex (field N k width m cap : ℕ) (hm : m ≤ N + 1) :
+    stagesBudget field N k width m cap ≤
+      stagesVertexCoefficient k width * (field * (N + 2) ^ (32 * k + 4 * width + 6)) +
+        m * rowSlots N k 0 * rowsPerCell N k width * cap := by
+  rw [stagesBudget_entry]
+  apply Nat.add_le_add_right
+  refine le_trans ?_ (stagesBudget_vertex field N k width)
+  unfold stagesBudget
+  gcongr
+
 end DSPP.Sparse.Structural
