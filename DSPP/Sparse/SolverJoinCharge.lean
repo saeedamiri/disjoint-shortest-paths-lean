@@ -12,8 +12,8 @@ variable {n k c x a : ℕ}
     rejected by an early child is charged for all of its children here. -/
 def directAssignmentWork (F : EncodedFactors n k c x a) : ℕ :=
   ∑ z : EndpointQuery.Assignment x a,
-    1 + ∑ i : Fin c,
-      (F.childAnswer i (F.endpointQuery.localSetting i z) (F.children.get i).ports.length).2
+    (1 + ∑ i : Fin c,
+      (F.childAnswer i (F.endpointQuery.localSetting i z) (F.children.get i).ports.length).2)
 
 theorem directAssignmentWork_le (F : EncodedFactors n k c x a) {d : ℕ}
     (hn : n ≤ d) (hk : k ≤ d) (hc : c ≤ d)
@@ -24,7 +24,7 @@ theorem directAssignmentWork_le (F : EncodedFactors n k c x a) {d : ℕ}
   unfold directAssignmentWork
   let W := childWorkBound d d d d d d
   calc
-    _ ≤ ∑ _ : EndpointQuery.Assignment x a, 1 + d * W := by
+    _ ≤ ∑ _ : EndpointQuery.Assignment x a, (1 + d * W) := by
       apply Finset.sum_le_sum
       intro z _
       apply Nat.add_le_add_left
@@ -33,7 +33,7 @@ theorem directAssignmentWork_le (F : EncodedFactors n k c x a) {d : ℕ}
           (F.childAnswer_work i _ _).trans (childWorkBound_mono hn hk (hp i) (hp i) (ht i) hf)
         _ = c * W := by simp
         _ ≤ _ := Nat.mul_le_mul_right _ hc
-    _ = _ := by simp [W]
+    _ = _ := by simp only [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, Nat.cast_id, W]
 
 end EncodedFactors
 
@@ -54,7 +54,7 @@ theorem directAssignments_at_level_le (input : TableInput G) (level : Option ℕ
     apply Nat.pow_le_pow_right (by positivity)
     cases level with
     | none =>
-      unfold directExponent
+      change 4 * width ≤ 2 * max (2 * width) sparseLimit
       have h := Nat.mul_le_mul_left 2 (le_max_left (2 * width) sparseLimit)
       omega
     | some _ => rfl
