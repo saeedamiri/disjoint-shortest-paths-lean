@@ -366,8 +366,14 @@ theorem decodeGraphWireWithWork_le (w : GraphWire) :
     split <;> try omega
     split <;> try omega
     split <;> try omega
-    have h := wireDecodeFields_work f L w _ _ _ _ hA hD
-    exact (by omega : _)
+    rename_i _hn hArcLen hDemandLen hArcTest hDemandTest
+    have h := wireDecodeFields_work f L w
+      ((wireLength_result f arcs).symm.trans hArcLen)
+      ((wireLength_result f demands).symm.trans hDemandLen)
+      ((wireArcs_result f n arcs).symm.trans hArcTest)
+      ((wireDemands_result f n demands).symm.trans hDemandTest) hA hD
+    dsimp only [w] at h ⊢
+    omega
   apply hCap.trans
   change C ≤ 1024 * (L + 1) ^ 3
   unfold C

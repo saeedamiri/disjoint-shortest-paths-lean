@@ -47,20 +47,28 @@ def runSparseWithOuterWork (M : CountingMachine) (solve : B.SparseReadyRun) :
 theorem runSparseWithOuterWork_result (M : CountingMachine) (solve : B.SparseReadyRun)
     (hSolve : B.SparseReadyAgrees M solve) :
     (B.runSparseWithOuterWork M solve).1 = B.runSparse M := by
-  unfold runSparseWithOuterWork runSparse
+  let b := B.preparedForInput
+  let table := (B.preparedTableForInput b rfl).cacheTests ι₀
+  let comparisons := cacheComparisons (cappedComparisons b.data.table ι₀ source sink) ι₀
+  let setup := (selectedLevel M K₀, Sparse.solverWidth K₀, solverCrossings K₀)
+  let chosen := B.sparseReadyResult M b rfl (table, comparisons) setup
+  have hNative : B.runSparse M = if b.data.reachable then
+      (chosen.1, (chosen.2.map (ArcScan.recoverWithTable ι₀ b.labels)).map Vector.ofFn)
+    else (false, none) := rfl
+  unfold SparseReadyAgrees at hSolve
+  rw [hNative]
+  unfold runSparseWithOuterWork
   dsimp only
   simp only [B.sparseOuterFrontWithWork_result]
-  change ((match (if B.preparedForInput.data.reachable then some _ else none) with
-    | none => _
-    | some _ => _) : PreparedBitRun (Bool × Option (Vector (List (Fin m × Fin n)) k))).1 = _
-  change _ = (if B.preparedForInput.data.reachable then _ else _)
-  by_cases h : B.preparedForInput.data.reachable = true
-  · simp only [h, ↓reduceIte, hSolve, sparseReadyResult]
-    rw [← EncodedTable.recoverRoot]
-    cases hR : EncodedTable.recoverRoot M _ _ ι₀ _ _ _ source sink with
+  by_cases h : b.data.reachable = true
+  · have hb : B.preparedForInput.data.reachable = true := h
+    simp only [h, hb, ↓reduceIte, hSolve]
+    rw [show B.sparseReadyResult M B.preparedForInput rfl (table, comparisons) setup = chosen from rfl]
+    cases hR : chosen.2 with
     | none => rfl
     | some Q => simp [recoverWithWork_result]
-  · simp only [h, ↓reduceIte]
+  · have hb : ¬B.preparedForInput.data.reachable = true := h
+    simp only [h, hb, ↓reduceIte]
 
 theorem runSparseWithOuterWork_le (M : CountingMachine) (hM : M.Exact) (solve : B.SparseReadyRun)
     (hSolve : B.SparseReadyAgrees M solve) (readyBudget : ℕ)
@@ -75,8 +83,8 @@ theorem runSparseWithOuterWork_le (M : CountingMachine) (hM : M.Exact) (solve : 
   have h2 : x ^ 2 ≤ x ^ 8 := Nat.pow_le_pow_right B.preparationDimensions_le.1 (by decide)
   have h6 : x ^ 6 ≤ x ^ 8 := Nat.pow_le_pow_right B.preparationDimensions_le.1 (by decide)
   unfold runSparseWithOuterWork
-  change ((match front.1.ready with | none => _ | some _ => _) :
-    PreparedBitRun (Bool × Option (Vector (List (Fin m × Fin n)) k))).2 ≤ _
+  dsimp only
+  rw [show B.sparseOuterFrontWithWork M = front from rfl]
   cases hReady : front.1.ready with
   | none =>
     dsimp only
@@ -88,8 +96,8 @@ theorem runSparseWithOuterWork_le (M : CountingMachine) (hM : M.Exact) (solve : 
     let ran := solve front.1.data front.1.agrees prepared (level, width, cap)
     have hSetup : (level, width, cap) = (selectedLevel M K₀, Sparse.solverWidth K₀, solverCrossings K₀) := by
       have h := congrArg (fun s : B.SparseOuterFront => s.ready.map Prod.snd) (B.sparseOuterFrontWithWork_result M)
-      change front.1.ready.map Prod.snd = (if _ then some _ else none).map Prod.snd at h
-      rw [hReady] at h
+      dsimp only at h
+      rw [show B.sparseOuterFrontWithWork M = front from rfl, hReady] at h
       split at h
       · exact Option.some.inj h
       · contradiction
@@ -97,8 +105,8 @@ theorem runSparseWithOuterWork_le (M : CountingMachine) (hM : M.Exact) (solve : 
       unfold ran
       rw [hSetup]
       exact hBudget _ _ _
-    change ((match ran.1.2 with | none => _ | some q => _) :
-      PreparedBitRun (Bool × Option (Vector (List (Fin m × Fin n)) k))).2 ≤ _
+    dsimp only
+    rw [show solve front.1.data front.1.agrees prepared (level, width, cap) = ran from rfl]
     cases hQ : ran.1.2 with
     | none =>
       dsimp only
@@ -202,10 +210,10 @@ theorem runSparseWireWithOuterWork_le (M : CountingMachine) (hM : M.Exact)
       simp only [pow_one] at h
       change 8 * (L + 1) ≤ 16 * L ^ 8
       omega
-    have hD := Nat.mul_le_mul_left 1024 hCub
-    rw [← Nat.mul_assoc] at hD
-    change prep.2 ≤ _ at hDecode
-    omega
+    have hD : 1024 * (L + 1) ^ 3 ≤ 8192 * L ^ 8 := Nat.mul_le_mul_left 1024 hCub
+    change prep.2 ≤ 1024 * (L + 1) ^ 3 at hDecode
+    exact (Nat.add_le_add (hDecode.trans hD) (Nat.mul_le_mul_left 12 hPad)).trans
+      (by rw [← Nat.mul_assoc, ← Nat.add_mul]; gcongr <;> decide)
   have hEncode (paths : Vector (List (Fin m × Fin n)) k)
       (hPaths : (B.runSparse M).2 = some paths) :
       (witnessWireWithWork B.preparedAccess paths).2 ≤ 672 * x ^ 4 := by
@@ -220,9 +228,10 @@ theorem runSparseWireWithOuterWork_le (M : CountingMachine) (hM : M.Exact)
       _ = 256 * x ^ 4 + 352 * x ^ 3 + 64 * x ^ 2 := by ring
       _ ≤ _ := by omega
   unfold runSparseWireWithOuterWork
-  change ((match prep.1 with | none => _ | some _ => _) : PreparedBitRun (Option ResultWire)).2 ≤ _
-  rw [hdec]
-  change ((match rows.1.2 with | none => _ | some _ => _) : PreparedBitRun (Option ResultWire)).2 ≤ _
+  dsimp only
+  rw [show decodeGraphWireWithWork (graphWireFieldWork wire) wire = prep from rfl, hdec]
+  dsimp only
+  rw [show B.runSparseWithOuterWork M (solve B) = rows from rfl]
   rw [Nat.add_mul]
   cases hp : rows.1.2 with
   | none => dsimp only; omega

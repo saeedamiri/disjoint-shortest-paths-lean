@@ -3,7 +3,7 @@ import DSPP.Sparse.SolverStructuralTrace
 
 namespace DSPP.Sparse.EncodedTable
 
-open Logarithmic Structural CrossingPattern
+open Instance Logarithmic Structural CrossingPattern
 
 variable {V : Type*} [Fintype V] [DecidableEq V] {n k : ℕ} {G : Instance V k}
 

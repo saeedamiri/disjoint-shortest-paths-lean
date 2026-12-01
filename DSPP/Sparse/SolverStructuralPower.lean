@@ -120,14 +120,20 @@ private def stageVertexPower (N k width : ℕ) : VertexPower (N + 2) (stagesBudg
 
 def stagesVertexCoefficient (k width : ℕ) : ℕ := (stageVertexPower 0 k width).coefficient
 
+set_option maxHeartbeats 6000000 in
 private theorem stageVertexPower_coefficient (N k width : ℕ) :
-    (stageVertexPower N k width).coefficient = stagesVertexCoefficient k width := rfl
+    (stageVertexPower N k width).coefficient = stagesVertexCoefficient k width := by
+  simp only [stagesVertexCoefficient, stageVertexPower, id, VertexPower.add, VertexPower.mul,
+    VertexPower.pow, VertexPower.scalar, baseVertexPower, boxVertexPower, cellVertexPower,
+    splitVertexPower, rowVertexPower]
 
+set_option maxHeartbeats 1500000 in
 private theorem stageVertexPower_degree (N k width : ℕ) :
     (stageVertexPower N k width).degree ≤ 32 * k + 4 * width + 6 := by
-  simp (disch := omega) only [stageVertexPower, VertexPower.add, VertexPower.mul, VertexPower.pow,
+  simp (disch := omega) only [stageVertexPower, id, VertexPower.add, VertexPower.mul, VertexPower.pow,
     VertexPower.scalar, baseVertexPower, boxVertexPower, cellVertexPower, splitVertexPower,
-    rowVertexPower, Nat.max_eq_left, Nat.max_eq_right, Nat.zero_mul, Nat.zero_add, Nat.add_zero] <;> omega
+    rowVertexPower, Nat.max_eq_left, Nat.max_eq_right, Nat.zero_mul, Nat.mul_zero,
+    Nat.one_mul, Nat.mul_one, Nat.zero_add, Nat.add_zero] <;> omega
 
 private theorem stagesBudget_factor (field N k width : ℕ) :
     stagesBudget field N k width (N + 1) 0 = field * stagesBudget 1 N k width (N + 1) 0 := by

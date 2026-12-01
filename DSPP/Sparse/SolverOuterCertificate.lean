@@ -37,8 +37,8 @@ theorem measuredReadyExponent_le_indexed (M : CountingMachine) (R : ℝ)
     (k C₀ C₁ degree preparation : ℕ) :
     EncodedTable.measuredReadyExponent M R k C₀ C₁ degree preparation ≤
       indexedBitExponent M R k C₀ C₁ degree preparation := by
-  have h0 : 3 ≤ structuralExponent k (solverWidth k) := by unfold structuralExponent; omega
-  have h : (3 : ℝ) ≤ structuralExponent k (solverWidth k) := by exact_mod_cast h0
+  have h0 : 3 ≤ structuralExponent k (Sparse.solverWidth k) := by unfold structuralExponent; omega
+  have h : (3 : ℝ) ≤ structuralExponent k (Sparse.solverWidth k) := by exact_mod_cast h0
   unfold EncodedTable.measuredReadyExponent indexedBitExponent
   rw [← structural_add_localBitExponent]
   push_cast
@@ -47,7 +47,7 @@ theorem measuredReadyExponent_le_indexed (M : CountingMachine) (R : ℝ)
 def measuredSparseParameter (M : CountingMachine) (C₁ degree C k : ℕ) : ℕ :=
   let K := pairCount k
   (solverSetupWithWork M K).2 +
-    EncodedTable.measuredReadyCoefficient K (solverWidth K) (solverCrossings K) *
+    EncodedTable.measuredReadyCoefficient K (Sparse.solverWidth K) (solverCrossings K) *
       (localBitCoefficient M K C₁ degree + 2) * (K + 1) ^ (C * K ^ 2)
 
 theorem measuredSparseWire_le_manuscript (M : CountingMachine) (e : ℕ → ℝ) (R : ℝ)
@@ -59,7 +59,7 @@ theorem measuredSparseWire_le_manuscript (M : CountingMachine) (e : ℕ → ℝ)
         measuredSparseParameter M C₁ degree C k * ((n : ℝ) + 2) ^ (2 * C * manuscriptExponent K₀) := by
   let K := K₀
   let N := N₀
-  let W := solverWidth K
+  let W := Sparse.solverWidth K
   let S := solverCrossings K
   let J := EncodedTable.roundedBitBudget M R N K C₀ C₁ degree preparation
   let budget := EncodedTable.measuredReadyBudget (EncodedTable.outerFieldWork N K W S) N K W S J

@@ -1,7 +1,6 @@
 import DSPP.Sparse.SolverOuterDriver
 import DSPP.Sparse.SolverOuterJoin
 import DSPP.Sparse.SolverOuterRoot
-import DSPP.Sparse.SolverStructuralPower
 
 namespace DSPP.Sparse.EncodedTable
 

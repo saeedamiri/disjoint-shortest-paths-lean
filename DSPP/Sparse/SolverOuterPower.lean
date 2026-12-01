@@ -1,4 +1,5 @@
 import DSPP.Sparse.SolverOuterComposition
+import DSPP.Sparse.SolverStructuralPower
 
 namespace DSPP.Sparse.EncodedTable
 
@@ -488,8 +489,7 @@ private theorem productSize (a b : ℕ) : (a * b).size ≤ a.size + b.size := by
 private theorem powerSize (a e : ℕ) : (a ^ e).size ≤ e * a.size + 1 := by
   induction e with
   | zero =>
-    change (1 : ℕ).size ≤ 1
-    decide
+    simpa only [pow_zero, Nat.zero_mul, Nat.zero_add] using (show (1 : ℕ).size ≤ 1 by decide)
   | succ e ih =>
     rw [pow_succ]
     have h := (productSize (a ^ e) a).trans (Nat.add_le_add_right ih _)

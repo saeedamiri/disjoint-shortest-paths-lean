@@ -125,8 +125,7 @@ def preparedAccess : Nat := 32 * I.preparedSizeBound ^ 2
 private theorem size_pow_le (a e : Nat) : (a ^ e).size ≤ e * a.size + 1 := by
   induction e with
   | zero =>
-    change (1 : Nat).size ≤ 1
-    decide
+    simpa only [pow_zero, Nat.zero_mul, Nat.zero_add] using (show (1 : Nat).size ≤ 1 by decide)
   | succ e ih =>
     rw [pow_succ]
     have h := (size_mul_le (a ^ e) a).trans (Nat.add_le_add_right ih a.size)
