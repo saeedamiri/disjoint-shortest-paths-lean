@@ -86,15 +86,11 @@ were unavailable in this compiler window.
 
 Replay `CountingAdapterNetwork`, `CountingAdapterGrouping`,
 `CountingAdapterPieces`, and `CountingAdapter` against the completed upstream
-closure. To apply the checked tape composition, encode `PreparedQueries` in
-one uniform finite record type, keeping the child rows and the group plan in
-the retained context. Prove a stepped provider reads that representation and
-returns the four answers of `PreparedQueries.wire`. A one-step provider in
-the abstract model needs a `PolyT` proof of its query function, including
-trie lookup, and a bound on the provider's encoded state size. Then use the
-pinned `stPolyPlug` certificate to compile grouping with that provider.
+closure. To apply the checked tape composition to the native provider, replay
+the `PolyT` proof of its query function and use the pinned `stPolyPlug`
+certificate for the retained context and suspended grouping state.
 
-The provider draft in `CountingProviderRecord` and `CountingProvider` stores
+The provider in `CountingProviderRecord` and `CountingProvider` stores
 ordinary lists, numbers, and tags. It enumerates the trie keys with a set
 present bit and searches those keys on the tape. Its four answers are
 compared to the first projection of `PreparedQueries.wire`, whose second
@@ -107,17 +103,26 @@ Collecting them also has a quadratic bound in the trie size in the native
 record model, including list-spine copying.
 For per-operation tape degree `degree`, the exponent becomes the operation
 exponent plus `degree` times the maximum of the row and other workspace
-exponents. `CountingProviderBounds` expresses these estimates and absorbs
-the row exponent using the harmonic height. `CountingProviderFuel` bounds
+exponents. `CountingProviderBounds` drafts these estimates and the absorption
+of the row exponent using the harmonic height. `CountingProviderFuel` bounds
 the binary fuel length by a fixed sixth power of the metadata size.
 
-The focused provider runner is `.lake/check_provider.ps1`. It takes the
-granted deadline as a Unix timestamp and checks the record, executable
-provider, native guards, agreement, fuel, and metadata modules in that order. The
-provider modules remain drafts until replay. `CountingProviderPoly` needs
-the pinned list closure modules, and `CountingProviderSimulation` needs the
-pinned `stPolyPlug` certificate. `CountingProviderGrouping` uses that
-composition with the actual grouped machine once its imports are built.
+The focused provider replay used `.lake/check_provider.ps1` and targeted
+reruns of the remaining modules via `.lake/check_adapter.py`, under the
+`sparse-machine-adapter` heavy slot. Lean 4.36 with implicit insertion disabled
+compiled `CountingProviderRecord`, `CountingProvider`,
+`CountingProviderChecks`, `CountingProviderExact`, `CountingProviderFuel`,
+and `CountingProviderMetadata`. The native guards covered all four wire tags,
+bad indices and widths, an absent positive row, and zero-width slots. The
+all-wire agreement theorem uses `propext`, `Classical.choice` and `Quot.sound`.
+The agreement and fuel replays emitted tactic style warnings.
+
+`CountingProviderPoly` needs the pinned list closure modules, and
+`CountingProviderSimulation` needs the pinned `stPolyPlug` certificate.
+`CountingProviderGrouping` uses that composition with the actual grouped
+machine once its imports are built. The exponent calculation in
+`CountingProviderBounds` needs a local build of `SolverBitWork` and
+`SolverSlots`.
 
 The wrapper's `Exact` statement is independent of `TapeMeter`. To obtain
 `Counted`, connect the compiled run to the meter, bound the encoded context

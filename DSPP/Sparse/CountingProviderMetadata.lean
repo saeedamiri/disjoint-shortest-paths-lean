@@ -20,20 +20,18 @@ private theorem size_list_power {α : Type} [HasSize α] (items : List α) {X c 
   have hBase (e : ℕ) : 1 ≤ X ^ e := Nat.one_le_pow _ _ (by omega)
   have hCost : c * X ^ d + 1 ≤ (c + 1) * X ^ d := by
     rw [Nat.add_mul, Nat.one_mul]
-    omega
+    exact Nat.add_le_add_left (hBase d) _
   rw [size_list]
   calc
     _ ≤ items.length * (c * X ^ d + 1) + 1 := Nat.add_le_add_right (hSum items hItem) _
     _ ≤ X ^ m * ((c + 1) * X ^ d) + 1 :=
       Nat.add_le_add_right (Nat.mul_le_mul hCount hCost) _
     _ = (c + 1) * X ^ (m + d) + 1 := by rw [pow_add]; ring
-    _ ≤ _ := by
-      have hh := Nat.mul_le_mul_left 1 (hBase (m + d))
-      rw [show c + 2 = (c + 1) + 1 by omega, Nat.add_mul, Nat.one_mul]
-      omega
+    _ ≤ (c + 1) * X ^ (m + d) + X ^ (m + d) := Nat.add_le_add_left (hBase _) _
+    _ = _ := by ring
 
 private theorem size_fin_le {n X : ℕ} (i : Fin n) (h : n ≤ X) : size i.val ≤ X := by
-  have hs := Nat.size_le_self i.val
+  have hs : i.val.size ≤ i.val := Nat.size_le.mpr Nat.lt_two_pow_self
   have hi := i.isLt
   rw [size_nat]
   omega
@@ -76,8 +74,8 @@ theorem metadata_size_le {n k c x a g b : ℕ} (Q : PreparedQueries n k c x a g)
   have hArc (p : Fin n × Fin n) : size (p.1.val, p.2.val) ≤ 2 * X := by
     have h1 := size_exported_index p.1 h.vertices
     have h2 := size_exported_index p.2 h.vertices
-    dsimp [X]
-    rw [size_prod]
+    simp only [size_nat] at h1 h2
+    simp only [size_prod, size_nat, X]
     omega
   have hArcs : size (encode Q).2.1.1 ≤ 4 * X ^ 2 := by
     apply size_list_power (c := 2) (m := 1) (d := 1) _ hX
@@ -106,11 +104,11 @@ theorem metadata_size_le {n k c x a g b : ℕ} (Q : PreparedQueries n k c x a g)
         have h1 := size_exported_index t.1 h.roles
         have h2 := size_endCode h.vertices h.crossings t.2.1
         have h3 := size_endCode h.vertices h.crossings t.2.2
-        simp only [size_prod, pow_one]
+        simp only [size_nat] at h1
+        simp only [size_prod, size_nat, pow_one]
         dsimp [X]
         omega
-    simp only [childRecord, size_prod] at hTemplates ⊢
-    dsimp [child] at hMask hPorts hTemplates
+    change size child.mask.toList + (size (child.ports.map Fin.val) + size (childRecord child).2.2) ≤ _
     omega
   have hChildren : size (encode Q).2.1.2.2.1 ≤ 17 * X ^ 3 := by
     apply size_list_power (c := 15) (m := 1) (d := 2) _ hX
@@ -129,7 +127,8 @@ theorem metadata_size_le {n k c x a g b : ℕ} (Q : PreparedQueries n k c x a g)
       have h1 := size_exported_index t.1 h.roles
       have h2 := size_exported_index t.2.1 h.vertices
       have h3 := size_exported_index t.2.2 h.vertices
-      simp only [demandCode, size_prod, pow_one]
+      simp only [size_nat] at h1 h2 h3
+      simp only [demandCode, size_prod, size_nat, pow_one]
       dsimp [X]
       omega
   have hConditions : size (encode Q).2.1.2.2.2.2.2 ≤ 4 * X ^ 2 := by
@@ -140,7 +139,8 @@ theorem metadata_size_le {n k c x a g b : ℕ} (Q : PreparedQueries n k c x a g)
       obtain ⟨p, _, rfl⟩ := List.mem_map.mp hv
       have h1 := size_exported_index p.1 h.crossings
       have h2 := size_exported_index p.2 h.alphabet
-      simp only [size_prod, pow_one]
+      simp only [size_nat] at h1 h2
+      simp only [size_prod, size_nat, pow_one]
       dsimp [X]
       omega
   have hGroup (i : Fin g) : size (groupRecord Q.plan i) ≤ 11 * X ^ 3 := by
