@@ -96,7 +96,7 @@ theorem choosePatternBudget_power (f N k w s B : ℕ) (hf : 1 ≤ f) :
     16 * ((max (2 * w) s + 1) * R + max (2 * w) s * (w * a ^ 2)) + 8 * R + 16
   have he (f N B : ℕ) : choosePatternBudget f N k w s B =
       listedChildrenBudget f N a + f * E + R * (B + 1) := by
-    unfold choosePatternBudget productBudget E a R
+    unfold choosePatternBudget E a R productBudget
     ring
   have hC := listedChildrenBudget_power f N a
   have hX : 1 ≤ X := Nat.one_le_pow _ _ (by omega)
@@ -189,7 +189,8 @@ theorem entryBudget_power (f N k w s B : ℕ) (hf : 1 ≤ f) :
     calc
       _ ≤ 8 * f * X ^ 4 + 8 * f * X ^ 4 + f * X ^ 4 := Nat.add_le_add (Nat.add_le_add h₁ h₂) h₃
       _ = 17 * f * X ^ 4 := by ring
-      _ ≤ 25 * f * X ^ 4 := by gcongr <;> decide
+      _ ≤ 25 * f * X ^ 4 :=
+        Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (by decide : 17 ≤ 25))
       _ ≤ _ := Nat.le_mul_of_pos_right _ (by omega)
   have hJoin := measuredTryJoinBudget_power f N k w s B hf
   have hSplit : chooseSplitBudget f N k (measuredTryJoinBudget f N k w s B) ≤
@@ -259,9 +260,13 @@ theorem replayRowProbeBudget_power (f N k w entry : ℕ) :
 
 private theorem baseParts_le_stage (f N k w : ℕ) :
     orderedSplitsBudget f N k + demandListsBudget f N k w ≤ stagesBudget f N k w (N + 1) 0 := by
-  have hCells : 1 ≤ rowSlots N k 0 := by unfold rowSlots; positivity
+  have hCells : 1 ≤ rowSlots N k 0 := by
+    change 0 < rowSlots N k 0
+    unfold rowSlots
+    positivity
   have hRow : orderedSplitsBudget f N k + demandListsBudget f N k w ≤ cellRowBudget f N k w 0 := by
     unfold cellRowBudget
+    dsimp only
     omega
   have hMul : cellRowBudget f N k w 0 ≤
       rowSlots N k 0 * (cellRowBudget f N k w 0 + 5 * f) := by
@@ -401,7 +406,9 @@ theorem measuredSelectBudget_power (f N k w s B coefficient exponent : ℕ) (hf 
       rowsPerCell N k w * (replayRowProbeBudget f N k w E + 1) + v + t +
       chooseSplitBudget f N k Q + L + 26 * f := by ring
     _ ≤ S * P + coefficient * P + ((k + 1) ^ w * (J + R + 1)) * P + 8 * P +
-        (6 * w + 1) * P + J * P + T * P + 26 * P := by gcongr; exact hPad 26
+        (6 * w + 1) * P + J * P + T * P + 26 * P := by
+      gcongr
+      simpa only [one_mul] using hPad 1
     _ = _ := by unfold S J R T P X selectPowerCoefficient; ring
 
 def readyPowerCoefficient (structureCoeff k w s : ℕ) : ℕ :=
@@ -430,7 +437,7 @@ theorem measuredReadyBudget_power (f N k w s B coefficient exponent : ℕ) (hf :
       (scaleTrial_raise S f N exponent (exponent + 2) B (by omega))
     simpa only [P, ← Nat.mul_assoc] using h
   have hRoot : rootLookupBudget f N k ≤ root * P := by
-    have h := (rootLookupBudget_power f N k).trans (scale_raise root f N 4 _ B (by omega))
+    have h := (rootLookupBudget_power f N k).trans (scale_raise root f N 4 (exponent + 2) B (by omega))
     simpa only [P, ← Nat.mul_assoc] using h
   have hReplay : (N + 1) * N * replayOuterBudget f N k w s (measuredSelectBudget f N k w s B) ≤ (A + R) * P := by
     have ha := measuredSelectBudget_power f N k w s B coefficient exponent hf hExp hStructure
@@ -446,9 +453,9 @@ theorem measuredReadyBudget_power (f N k w s B coefficient exponent : ℕ) (hf :
   have hKey : (17 * k + 8) * f + (k + 1) ^ 2 * (14 * f) ≤ (17 * k + 8 + 14 * (k + 1) ^ 2) * P :=
     (show _ = (17 * k + 8 + 14 * (k + 1) ^ 2) * f by ring).le.trans (hPad _)
   have hFlat : k * (w * (13 * f) + N * (16 * f) + 17 * f) + 4 * f ≤ (k * (13 * w + 33) + 4) * P := by
-    have hLinear : 16 * k * f * N ≤ 16 * k * P :=
-      (Nat.mul_le_mul_left _ hN).trans (by simpa only [P, pow_one, ← Nat.mul_assoc] using
-        scale_raise (16 * k) f N 1 (exponent + 2) B (by omega))
+    have hRaised := scale_raise (16 * k) f N 1 (exponent + 2) B (by omega)
+    have hLinear : 16 * k * f * N ≤ 16 * k * P := (Nat.mul_le_mul_left _ hN).trans (by
+      simpa only [P, pow_one, ← Nat.mul_assoc] using hRaised)
     calc
       _ = (k * (13 * w + 17) + 4) * f + 16 * k * f * N := by ring
       _ ≤ (k * (13 * w + 17) + 4) * P + 16 * k * P := Nat.add_le_add (hPad _) hLinear
@@ -456,7 +463,9 @@ theorem measuredReadyBudget_power (f N k w s B coefficient exponent : ℕ) (hf :
   unfold measuredReadyBudget readyStageBudget
   calc
     _ ≤ S * P + root * P + (17 * k + 8 + 14 * (k + 1) ^ 2) * P +
-        (A + R) * P + (k * (13 * w + 33) + 4) * P + 20 * P := by gcongr; exact hPad 20
+        (A + R) * P + (k * (13 * w + 33) + 4) * P + 20 * P := by
+      gcongr
+      simpa only [one_mul] using hPad 1
     _ = _ := by unfold readyPowerCoefficient S A R root P X; ring
 
 /-- The unit-priced outer arena, with join internals kept in the subroutine's
@@ -522,9 +531,10 @@ theorem outerFieldWork_power (N k w s : ℕ) :
   have ha := (powerSize (N + k + w + s + 32) 3).trans
     (Nat.add_le_add_right (Nat.mul_le_mul_left 3
       (Logarithmic.Preprocess.preparedSize_le (N + k + w + s + 32))) _)
-  unfold outerFieldWork outerFieldCoefficient
-  change _ ≤ 16 * ((C + E + 3 * k + 3 * w + 3 * s + 110) * X)
-  apply Nat.mul_le_mul_left
+  change 16 * ((outerArenaFields N k w s).size + ((N + k + w + s + 32) ^ 3).size + 1) ≤
+    (16 * (C + E + 3 * k + 3 * w + 3 * s + 110)) * X
+  rw [Nat.mul_assoc 16 (C + E + 3 * k + 3 * w + 3 * s + 110) X]
+  refine Nat.mul_le_mul_left 16 ?_
   calc
     _ ≤ C + (E + 2) * X + 1 + (3 * (N + k + w + s + 32) + 1) + 1 := by omega
     _ ≤ (C + E + 3 * k + 3 * w + 3 * s + 110) * X := by
@@ -552,9 +562,8 @@ theorem measuredReadyBudget_selectedField (N k w s B : ℕ) :
         (outerFieldWork_pos N k w s) hExp (stagesBudget_structural f N k w)
     _ ≤ C * (F * (N + 2)) * (N + 2) ^ (E + 2) * (B + 1) := by gcongr; exact outerFieldWork_power N k w s
     _ = _ := by
-      unfold measuredReadyCoefficient
-      rw [show structuralExponent k w + 3 = 1 + (E + 2) by unfold E; omega, pow_add, pow_one]
-      unfold C F
+      change _ = C * F * (N + 2) ^ (E + 3) * (B + 1)
+      rw [show E + 3 = 1 + (E + 2) by omega, pow_add (N + 2) 1 (E + 2), pow_one]
       ring
 
 noncomputable def measuredReadyExponent (M : CountingMachine) (R : ℝ)
