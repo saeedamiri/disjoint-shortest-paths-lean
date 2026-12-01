@@ -49,7 +49,8 @@ theorem exists_piecesProgram : ∃ p c : ℕ,
   have hSizes (lam : ℕ) (hl : 1 ≤ lam) : |shift lam| + (2 * lam) ^ k < 2 ^ (2 * lam) ^ k := by
     have hpw : 1 ≤ (2 * lam) ^ k := Nat.one_le_pow _ _ (by omega)
     have ht := PiecesCounted.half_add_lt (hP.card lam hl) hpw
-    rw [shift, PiecesCounted.halfShift, abs_neg, Nat.abs_cast]
+    dsimp only [shift]
+    rw [PiecesCounted.halfShift, abs_neg, Nat.abs_cast]
     exact_mod_cast ht
   let D := PiecesCounted.ofPadded F GeneralPieces.halfA k shift
   have hD : D.Is (1 / Real.sqrt 2) k := PiecesCounted.ofPadded_is hP hSizes

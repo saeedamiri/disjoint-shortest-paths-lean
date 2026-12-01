@@ -41,8 +41,11 @@ theorem pinnedNetwork_wire {g : ℕ} (N : CountingNetwork g) :
     netOracle (pinnedNetwork N) = N.wireAnswer := by
   funext q
   rcases q with ⟨a, w⟩ | (⟨a, w⟩ | (⟨⟨a, b⟩, x, y⟩ | ⟨⟨a, b⟩, w, θ⟩))
-  · by_cases ha : a < g <;> simp [netOracle, CountingNetwork.wireAnswer,
-      CountingQuery.decode, ha, pinnedNetwork, CountingNetwork.answer]
+  · by_cases ha : a < g
+    · by_cases hw : w.length = N.length ⟨a, ha⟩ <;>
+        simp [netOracle, CountingNetwork.wireAnswer, CountingQuery.decode, ha, pinnedNetwork,
+          CountingNetwork.answer, hw]
+    · simp [netOracle, CountingNetwork.wireAnswer, CountingQuery.decode, ha]
   · by_cases ha : a < g
     · simp only [netOracle, CountingNetwork.wireAnswer, CountingQuery.decode, ha, dite_true,
         Option.bind_some, pinnedNetwork, CountingNetwork.answer]
@@ -51,23 +54,23 @@ theorem pinnedNetwork_wire {g : ℕ} (N : CountingNetwork g) :
       simp [CountingNetwork.mem_settings]
     · simp [netOracle, CountingNetwork.wireAnswer, CountingQuery.decode, ha]
   · by_cases hab : a < g ∧ b < g
-    · simp only [netOracle, CountingNetwork.wireAnswer, CountingQuery.decode, hab, dite_true,
-        Option.bind_some, pinnedNetwork, CountingNetwork.answer]
+    · simp only [netOracle, CountingNetwork.wireAnswer, CountingQuery.decode, hab,
+        pinnedNetwork, CountingNetwork.answer]
       change (if a ≠ b ∧ x ∈ N.settings ⟨a, hab.1⟩ ∧ y ∈ N.settings ⟨b, hab.2⟩ then _ else _) =
         (if (⟨a, hab.1⟩ : Fin g) ≠ ⟨b, hab.2⟩ ∧
           (decide (x.length = N.length ⟨a, hab.1⟩) && N.legal ⟨a, hab.1⟩ x) = true ∧
           (decide (y.length = N.length ⟨b, hab.2⟩) && N.legal ⟨b, hab.2⟩ y) = true then _ else _)
-      simp [CountingNetwork.mem_settings, ← Fin.val_ne_iff]
+      simp [CountingNetwork.mem_settings]
     · simp [netOracle, CountingNetwork.wireAnswer, CountingQuery.decode, hab]
   · by_cases hab : a < g ∧ b < g
-    · simp only [netOracle, CountingNetwork.wireAnswer, CountingQuery.decode, hab, dite_true,
-        Option.bind_some, pinnedNetwork, CountingNetwork.answer]
+    · simp only [netOracle, CountingNetwork.wireAnswer, CountingQuery.decode, hab,
+        pinnedNetwork, CountingNetwork.answer]
       change (if a ≠ b ∧ w ∈ N.settings ⟨a, hab.1⟩ ∧ θ ∈ words (N.capacity ⟨a, hab.1⟩ ⟨b, hab.2⟩)
         then _ else _) =
         (if (⟨a, hab.1⟩ : Fin g) ≠ ⟨b, hab.2⟩ ∧
           (decide (w.length = N.length ⟨a, hab.1⟩) && N.legal ⟨a, hab.1⟩ w) = true ∧
           θ.length = N.capacity ⟨a, hab.1⟩ ⟨b, hab.2⟩ then _ else _)
-      simp [CountingNetwork.mem_settings, ← Fin.val_ne_iff]
+      simp [CountingNetwork.mem_settings]
     · simp [netOracle, CountingNetwork.wireAnswer, CountingQuery.decode, hab]
 
 /-- Normalize the capacity diagonal when crossing the pinned input boundary. -/
