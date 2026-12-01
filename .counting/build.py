@@ -129,10 +129,58 @@ EXACT_PORT = {
              '(g.coeff y).coeff (Multiset.toFinsupp τ) = 0'),
         ),
     ),
+    'GeneralPieces.Half.List': (
+        '09535d68d96402b196750f3e1454b03c4f58d40476a792f97a32be75baa05799',
+        (('coeff_add', 'MvPolynomial.coeff_add'),),
+    ),
+    'GeneralPieces.Ring.Basic': (
+        'e4e7d9eb373a5e7938d32a47b71e03ac33a812d80515d70f5b4c8b8d07e28861',
+        (
+            ('exact absurd (coeff_zero _) hμ', 'exact False.elim (hμ (by simp [coef]))'),
+            ('have h0 : coef π (0 : V) = 0 := coeff_zero _',
+             'have h0 : coef π (0 : V) = 0 := by simp [coef]'),
+            ('coeff d f', 'f.coeff d'),
+            ('coeff 0 f', 'f.coeff 0'),
+        ),
+    ),
+    'GeneralPieces.Ring.LemmaQ': (
+        '7cd6ea839e34d3063811e41434589cdda3841c42dc49e1325a65eed94d00352f',
+        (('= 0 := coeff_zero _', '= 0 := by simp [coef]'),
+         ('coeff_add', 'MvPolynomial.coeff_add', 3)),
+    ),
+    'GeneralPieces.Ring.Op': (
+        '8edf1f94ff0f53f8de8049e9ce23fe4b9d129035deebd74c28e584a165ded752',
+        (('coeff_add', 'MvPolynomial.coeff_add'),),
+    ),
+    'GeneralPieces.Ring.OpFacts': (
+        '5b738677f214906096be364cc3b2c27ba48a1f2b0e716af8f171127b6efa91ce',
+        (('coeff m a', 'a.coeff m'), ('coeff_add', 'MvPolynomial.coeff_add', 2)),
+    ),
+    'GeneralPieces.Ring.Pieces': (
+        'dc93503bf2bab3d9a250cfb7869600e56035ee66189bbd9d3c8fa8289eb8e870',
+        (('coeff_add', 'MvPolynomial.coeff_add'),),
+    ),
+    'GeneralPieces.Ring.Sizes': (
+        'd18bd311ba1217b8acb1e086ba0388204c32f3d4a3e64ff0b0741f1a0dbf966f',
+        (('coeff m a', 'a.coeff m', 6), ("coeff m' b", "b.coeff m'", 2),
+         ('coeff m (angle h i a)', '(angle h i a).coeff m'),
+         ('coeff_add', 'MvPolynomial.coeff_add')),
+    ),
     'PaddedDescent.Col.Colouring': (
         'ef7cc38cd19afc746e80319b30988095d451f5d83f67a75d7c7d463d255ca6a1',
         (('rw [← Real.exp_one_pow]', 'rw [show Real.exp (m : ℝ) = Real.exp 1 ^ m from by\n'
                                     '    simpa only [mul_one] using Real.exp_nat_mul 1 m]'),),
+    ),
+    'ToTuring.Lib.List1': (
+        'b1a2ba4a7b2015bae71790d7c727420079a680a74e51ef90cb6ae486e18641dd',
+        (
+            ('| cons e r ih => cases hfe : f x e <;> simp [ih, hfe]\n\n@[fun_prop] theorem all',
+             '| cons e r ih =>\n      simp at ih\n'
+             '      cases hfe : f x e <;> simp [ih, hfe]\n\n@[fun_prop] theorem all'),
+            ('| cons e r ih => cases hfe : f x e <;> simp [ih, hfe]\n\nend Groundwork.PolyT',
+             '| cons e r ih =>\n      simp at ih\n'
+             '      cases hfe : f x e <;> simp [ih, hfe]\n\nend Groundwork.PolyT'),
+        ),
     ),
 }
 IMPORT = re.compile(r'^(?:(?:public|private|meta) )*import (?:all )?([\w.]+)', re.M)

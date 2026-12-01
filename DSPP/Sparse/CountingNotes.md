@@ -57,10 +57,11 @@ named argument `R`. The nine input files have individual digest and match
 count guards. The two-hypothesis product bounds are now named
 `Finset.prod_le_prod₀` and `Finset.prod_le_one₀`. The exponential rewrite
 uses `Real.exp_nat_mul` at one. Multivariate polynomial coefficients now take
-the polynomial before the index. The affected statement and generating-function
-modules use dot notation and specialize the zero-coefficient identity to a
-single index where needed. `ToTuring.Closure.Cases` qualifies `TM.code` to
-resolve its name in tactic arguments. The runner guards these edits by source
+the polynomial before the index. The affected statements and proofs use dot
+notation and specialize the zero-coefficient identity to a single index where
+needed. `ToTuring.Closure.Cases` qualifies `TM.code` to resolve its name in
+tactic arguments. `ToTuring.Lib.List1` normalizes Boolean conditionals in two
+induction hypotheses before using them. The runner guards these edits by source
 digest and match count. The modified copies go in `.counting/port`.
 
 Use the Lean 4.36.0 Elan toolchain and a precompiled `.lake/packages` junction
@@ -89,10 +90,10 @@ a focused replay. To run a bridge check in the same import environment, use
 The guarded source check passed for 1,047 Lean inputs, including the 633 in
 the import closure. Focused replay checked `PaddedDescent.Col.Colouring`,
 `AppHalfPiecesStatement`, and `ClauseBound.ParityChecks.Approx` with their
-compatibility edits. The latest exclusive replay checked the first 173 modules,
-including `ClauseBound.Part.Lower`, the affected generating-function modules,
-and `ToTuring.Closure.Cases`. Its window expired while checking
-`GeneralPieces.Ring.Basic`.
+compatibility edits. The latest exclusive replay checked the first 211 modules,
+including the coefficient edits in the ring proofs and the simplifier changes
+in `ToTuring.Lib.List1`. Its first diagnostic was a `fun_prop` application in
+`ToTuring.Lib.List1b`.
 Resume with an exclusive compile window and reuse the private build keys.
 The five-entry-point audit is pending. Lean 4.33.1 is absent from the local
 toolchains, and the junction supplies the 4.36 cache.
