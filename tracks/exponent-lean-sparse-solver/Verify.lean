@@ -96,4 +96,27 @@ did not evaluate to `true`
 #guard_msgs in
 #guard productFitsLedger
 
+private def shortFactors : EncodedFactors 1 1 1 1 2 where
+  arcs := #v[(0, 0), (0, 0)]
+  allowed := #v[#v[true, false]]
+  children := #v[⟨#v[true], [0], []⟩]
+  rows := .ofKeys [[true, false]]
+
+#guard EncodedTable.patternCounter unusedCounter none 2 shortFactors shortFactors == 1
+#guard EncodedTable.patternCounter unusedCounter none 2 shortFactors
+  (shortFactors.setConditions [(0, 1)]) == 0
+#guard (shortFactors.directScan 2).1 == 1
+#guard ((shortFactors.setConditions [(0, 1)]).directScan 2).1 == 0
+#guard decide ((shortFactors.directScan 2).2 ≤ shortFactors.directBitCharge 2 2)
+#guard EndpointQuery.prefixNodes 2 3 == 15
+#guard EndpointQuery.prefixNodes 0 3 == 1
+#guard (groupAssignmentScans (g := 2) (c := 4) (by decide)
+  (fun t => if t = 0 then 5 else if t = 1 then 4 else if t = 2 then 3 else 2)).1 == [1, 0, 1, 0]
+
+open Groundwork in
+#guard PreparedQueries.readCount (wd (some (197 : ℤ))) == some 197
+
+open Groundwork in
+#guard PreparedQueries.readCount (wd (some (-19 : ℤ))) == some 0
+
 end DSPP.Sparse.Verification

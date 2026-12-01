@@ -47,7 +47,8 @@ def groupedBitCoefficient (M : CountingMachine) (k C₁ degree j : ℕ) : ℕ :=
   let g := M.groups j
   let a := EncodedFactors.dimensionCoefficient k (solverCrossings k) w g
   let state := (g * (a ^ 2 + 1) + (2 * M.level j).size + 1) ^ C₁
-  degree * (4000000 * a ^ 14) * (PreparedQueries.retainedCoefficient j g a (rowBitCoefficient k w) + state + 2) ^ degree
+  (degree + 2) * (4000000 * a ^ 14) *
+    (PreparedQueries.retainedCoefficient j g a (rowBitCoefficient k w) + state + 2) ^ (degree + 2)
 
 def localBitCoefficient (M : CountingMachine) (k C₁ degree : ℕ) : ℕ :=
   let w := solverWidth k
@@ -192,11 +193,11 @@ theorem conditionedBitTrial_le [NeZero k] (M : CountingMachine) (e : ℕ → ℝ
           push_cast at h₂
           linarith only [h₂, le_max_left (d : ℝ) u,
             show (10 : ℝ) ≤ preparation by exact_mod_cast (show 10 ≤ preparation by omega)]
-        change (F.directBitCharge b (degree + 2) : ℝ) ≤ _
         have hCast : (F.directBitCharge b (degree + 2) : ℝ) ≤ direct * X ^ exponent := by
           simpa only [X, Nat.cast_mul, Nat.cast_pow, Nat.cast_add, Nat.cast_ofNat] using
             (Nat.cast_le (α := ℝ)).mpr hBound
-        refine hCast.trans ?_
+        change ((F.directScan b).2 : ℝ) ≤ _
+        refine ((Nat.cast_le (α := ℝ)).mpr (F.directScan_work b degree)).trans (hCast.trans ?_)
         exact mul_le_mul (le_add_of_nonneg_right (by positivity))
           (naturalPower_le_real (N := n) le_rfl hTime) (by positivity) (by positivity)
       | some j =>
@@ -220,30 +221,31 @@ theorem conditionedBitTrial_le [NeZero k] (M : CountingMachine) (e : ℕ → ℝ
         have hOps' : ((Q.run M j dimension).operations : ℝ) + 1 ≤ (4000000 * (a : ℝ) ^ 14) * X ^ (u + 28) := by
           rw [add_comm u]
           exact hOps
-        have hBound := preparedBitCharge_le_growth (degree := degree) (rows := rowBitCoefficient k W)
+        have hBound := preparedBitCharge_le_growth (degree := degree + 2) (rows := rowBitCoefficient k W)
           (C₁ := C₁) M Q hFit hWidth hDim hRows (u := u) (E := state) (by positivity) (by positivity) hOps' hState
         let extra := max (max 8 (2 * r)) (4 * C₁)
-        have hTime : u + 28 + degree * max (extra : ℝ) u ≤ eta := by
+        have hTime : u + 28 + ((degree + 2 : ℕ) : ℝ) * max (extra : ℝ) u ≤ eta := by
+          push_cast
           have hp : extra ≤ payload := by
             unfold payload
             exact max_le (max_le ((by omega : 8 ≤ preparation).trans (le_max_left _ _)) (le_max_right _ _))
               (hPrepState.trans (le_max_left _ _))
           have hm' : max (extra : ℝ) u ≤ max (payload : ℝ) u :=
             max_le_max (by exact_mod_cast hp) le_rfl
-          have hProd := mul_le_mul
-            (show (degree : ℝ) ≤ degree + 2 by linarith) hm'
-            ((show (0 : ℝ) ≤ extra by positivity).trans (le_max_left _ _))
-            (show (0 : ℝ) ≤ degree + 2 by positivity)
+          have hProd := mul_le_mul_of_nonneg_left hm' (show (0 : ℝ) ≤ degree + 2 by positivity)
           rw [hEta]
           linarith only [hProd, le_max_right (d : ℝ) u,
             show (28 : ℝ) ≤ preparation by exact_mod_cast hPrep28]
-        change (preparedBitCharge M j dimension degree Q : ℝ) ≤ _
+        have hValue : (Q.run M j dimension).value = F.endpointQuery.exactValue :=
+          conditionedCount_signed M hM.exact j input index trie ds p hNodup hPattern hCheck conditions
+        have hProtocol := (Nat.cast_le (α := ℝ)).mpr (Q.protocol_and_tape_le M j degree hFit hWidth hValue)
+        change ((Q.protocolBitSteps M j dimension + preparedBitCharge M j dimension degree Q : ℕ) : ℝ) ≤ _
         have hGroupEq : grouped = groupedBitCoefficient M k C₁ degree j := by simp [grouped, hj]
         have hCoeff :
-            (degree : ℝ) * (4000000 * (a : ℝ) ^ 14) *
-                ((PreparedQueries.retainedCoefficient j (M.groups j) a (rowBitCoefficient k W) : ℝ) + state + 2) ^ degree =
+            ((degree + 2 : ℕ) : ℝ) * (4000000 * (a : ℝ) ^ 14) *
+                ((PreparedQueries.retainedCoefficient j (M.groups j) a (rowBitCoefficient k W) : ℝ) + state + 2) ^ (degree + 2) =
               (grouped : ℝ) := by rw [hGroupEq]; unfold groupedBitCoefficient state; push_cast; rfl
-        refine hBound.trans ?_
+        refine hProtocol.trans (hBound.trans ?_)
         rw [hCoeff]
         exact mul_le_mul (le_add_of_nonneg_left (by positivity)) (Real.rpow_le_rpow_of_exponent_le hX hTime)
           (by positivity) (by positivity)

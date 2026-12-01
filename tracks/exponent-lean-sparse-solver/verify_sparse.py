@@ -12,8 +12,17 @@ ROOT = Path(__file__).resolve().parents[2]
 FOCUSED_OUTPUT = ROOT / '.lake/sparse-focus/lib'
 FOCUSED_MODULES = (
     'DSPP.Sparse.SolverDirectEnumeration',
+    'DSPP.Sparse.SolverJoin',
+    'DSPP.Sparse.SolverJoinCharge',
+    'DSPP.Sparse.SolverOperationCharge',
     'DSPP.Sparse.SolverConcrete',
+    'DSPP.Sparse.SolverJoinProtocol',
+    'DSPP.Sparse.SolverDirectRecords',
+    'DSPP.Sparse.SolverBitTrials',
+    'DSPP.Sparse.SolverBitBudget',
     'DSPP.Sparse.SolverPreparedTape',
+    'DSPP.Sparse.SolverBitTraversal',
+    'DSPP.Sparse.SolverPrefixCharge',
     'DSPP.Sparse.SolverReplayCharge',
     'DSPP.Sparse.SolverRationalCache',
     'DSPP.Sparse.SolverRationalBit',

@@ -1,7 +1,9 @@
-import DSPP.Sparse.SolverTapeBounds
-import DSPP.Sparse.SolverDirectEnumeration
+import DSPP.Sparse.SolverJoinProtocol
+import DSPP.Sparse.SolverDirectRecords
 
 namespace DSPP.Sparse
+
+open scoped BigOperators
 
 namespace EncodedFactors
 
@@ -10,8 +12,9 @@ variable {n k c x a : ℕ}
 def directPrepared (F : EncodedFactors n k c x a) (b : ℕ) : PreparedQueries n k c x a 1 :=
   PreparedQueries.ofFactors F (Vector.ofFn fun _ => 0) b
 
-/-- Visit the explicit assignment product with a sequential scan allowance for
-    all data retained by a direct query. No grouped counting call is made. -/
+/-- Ceiling for the prefix traversal, including scans of the retained factor
+    records and the working stack. The grouping fields supply spare room in
+    the bound on storage. -/
 def directBitCharge (F : EncodedFactors n k c x a) (b degree : ℕ) : ℕ :=
   let Q := F.directPrepared b
   let d := F.queryEnvelope 1 b
@@ -33,20 +36,153 @@ theorem directAccumulator_le (F : EncodedFactors n k c x a) (b : ℕ) :
     _ ≤ (d + 1) ^ 2 := by nlinarith
     _ ≤ _ := Nat.pow_le_pow_right (Nat.succ_pos d) (by decide)
 
+def scanAssignment (F : EncodedFactors n k c x a) (z : EndpointQuery.Assignment x a) : Bool × ℕ :=
+  let out := DirectRecords.all (fun i => F.scanChild i z) (List.finRange c)
+  (out.1, 1 + out.2)
+
+@[simp] theorem scanAssignment_value (F : EncodedFactors n k c x a) (z : EndpointQuery.Assignment x a) :
+    (F.scanAssignment z).1 = F.endpointQuery.accepts z := by
+  simp [scanAssignment, EndpointQuery.accepts, endpointQuery]
+
+theorem scanAssignment_work (F : EncodedFactors n k c x a) (z : EndpointQuery.Assignment x a) :
+    (F.scanAssignment z).2 ≤ 1 + ∑ i : Fin c,
+      (F.childAnswer i (F.endpointQuery.localSetting i z) (F.children.get i).ports.length).2 := by
+  have hr : (List.finRange c).toFinset = Finset.univ := by ext i; simp
+  refine Nat.add_le_add_left ((DirectRecords.all_work _ _).trans ?_) _
+  rw [← List.sum_toFinset _ (List.nodup_finRange _), hr]
+  exact Finset.sum_le_sum fun i _ => F.scanChild_work i z
+
+/-- A frame carries the remaining alphabet, its cursor and depth, the partial
+    count, and tags. Indices use `d + 1` bits and the count uses `a * x + 1`.
+    Assignments are read from the active frames. The reusable local workspace
+    includes the nested demand alphabet, templates materialized at one child,
+    endpoint list, row key and trie cursor. -/
+def directWorkingBits (F : EncodedFactors n k c x a) (b : ℕ) : ℕ :=
+  let d := F.queryEnvelope 1 b
+  let w := d + 1
+  (F.directPrepared b).encodingBits d +
+    (x + 1) * (a * w + 2 * w + (a * x + 1) + 5) + 12 * w ^ 4
+
+def directScanEnvelope (F : EncodedFactors n k c x a) (b : ℕ) : ℕ :=
+  let Q := F.directPrepared b
+  let d := F.queryEnvelope 1 b
+  let I := CountingMachineInput.ofNetwork 0 Q.budget 1 (Q.plan.countingJoin b F).network
+  Q.retainedTapeEnvelope d (40 * (I.bits + 1)) + (d + 1) ^ 4 + 2
+
+private theorem directWorkingBits_quarter (F : EncodedFactors n k c x a) (b : ℕ) :
+    4 * F.directWorkingBits b ≤ F.directScanEnvelope b := by
+  let Q := F.directPrepared b
+  let d := F.queryEnvelope 1 b
+  let D := d + 1
+  have hFit : Q.plan.Fits F d := F.queryEnvelope_fits (Vector.ofFn fun _ => 0) b
+  have hX : x + 1 ≤ D := Nat.add_le_add_right hFit.crossings 1
+  have hA : a ≤ D := hFit.alphabet.trans (Nat.le_succ _)
+  have hOne : 1 ≤ D := Nat.succ_pos _
+  have hd : d ≤ D := Nat.le_succ _
+  have hp (i : ℕ) (hi : i ≤ 4) : D ^ i ≤ D ^ 4 := Nat.pow_le_pow_right hOne hi
+  have h0 : 1 ≤ D ^ 4 := hp 0 (by decide)
+  have h1 : D ≤ D ^ 4 := by simpa only [pow_one] using hp 1 (by decide)
+  have h2 := hp 2 (by decide)
+  have h3 := hp 3 (by decide)
+  have hRecord : Q.encodingBits d ≤ F.rows.bits + 32 * D ^ 4 := by
+    refine (Q.encodingBits_le hFit).trans ?_
+    change F.rows.bits +
+      (7 * D + 2 * d * D + d * d + d * (1 + d + D * D + D * (3 * D + 2)) +
+        D * (2 * D + 1) + d * ((d + d + 2) * D) + d * (d * (D * D))) ≤ _
+    calc
+      _ ≤ F.rows.bits +
+        (7 * D + 2 * D * D + D * D + D * (1 + D + D * D + D * (3 * D + 2)) +
+          D * (2 * D + 1) + D * ((D + D + 2) * D) + D * (D * (D * D))) := by gcongr
+      _ ≤ _ := by nlinarith only [h1, h2, h3]
+  have hStack : (x + 1) * (a * D + 2 * D + (a * x + 1) + 5) ≤ 10 * D ^ 4 := by
+    have hx : x ≤ D := by omega
+    calc
+      _ ≤ D * (D * D + 2 * D + (D * D + 1) + 5) := by gcongr
+      _ ≤ _ := by nlinarith only [h1, h2, h3]
+  have hRows : 4 * F.rows.bits ≤ 27 * (F.rows.bits + 1) ^ 2 := by
+    nlinarith only [Nat.zero_le F.rows.bits, Nat.zero_le (F.rows.bits * F.rows.bits)]
+  have hWork : F.directWorkingBits b ≤ F.rows.bits + 54 * D ^ 4 := by
+    change Q.encodingBits d + (x + 1) * (a * D + 2 * D + (a * x + 1) + 5) + 12 * D ^ 4 ≤ _
+    omega
+  have hRetained : 468 * D ^ 4 + 27 * (F.rows.bits + 1) ^ 2 ≤ F.directScanEnvelope b := by
+    unfold directScanEnvelope PreparedQueries.retainedTapeEnvelope PreparedQueries.sequentialFootprint
+      PreparedQueries.sequentialRowBits
+    change 468 * D ^ 4 + 27 * (F.rows.bits + 1) ^ 2 ≤
+      468 * D ^ 4 + 3 * (9 * (F.rows.bits + 1) ^ 2) + _ + _ + _ + _ + _
+    omega
+  exact (Nat.mul_le_mul_left 4 hWork).trans (by omega)
+
+/-- The record scan machine works on binary fields and list constructors.
+    A local visit can read two fields, compare or update them, and write a
+    result. Four quadratic scans of the working record allow sequential
+    indexing, bit arithmetic and copied fields. Entering a prefix frame
+    initializes its alphabet cursor and subtotal; leaving it advances the
+    parent cursor and adds the subtotal. These four bounded word operations
+    at each entry use the linear envelope. -/
+def directScan (F : EncodedFactors n k c x a) (b : ℕ) : ℕ × ℕ :=
+  let out := EndpointQuery.sumPrefixes a x fun z =>
+    let leaf := F.scanAssignment z
+    ((if leaf.1 then 1 else 0 : ℕ), leaf.2)
+  let steps := out.2 * (4 * (F.directWorkingBits b) ^ 2) +
+    4 * EndpointQuery.prefixNodes a x * F.directScanEnvelope b
+  (out.1, steps)
+
+theorem directScan_value (F : EncodedFactors n k c x a) (b : ℕ) :
+    (F.directScan b).1 = F.endpointQuery.directCount := by
+  simp [directScan, EndpointQuery.sumPrefixes_fst, EndpointQuery.directCount, EndpointQuery.countPrefixes]
+
+theorem directScan_work (F : EncodedFactors n k c x a) (b degree : ℕ) :
+    (F.directScan b).2 ≤ F.directBitCharge b (degree + 2) := by
+  let S := F.directScanEnvelope b
+  let W := F.directAssignmentWork
+  have hSB : 4 * (x + 1) ≤ S := by
+    have hX : x ≤ F.queryEnvelope 1 b := by unfold queryEnvelope; omega
+    have hD : 0 < F.queryEnvelope 1 b + 1 := Nat.succ_pos _
+    have hPower : F.queryEnvelope 1 b + 1 ≤ (F.queryEnvelope 1 b + 1) ^ 4 := by
+      simpa only [pow_one] using Nat.pow_le_pow_right hD (by decide : 1 ≤ 4)
+    change 4 * (x + 1) ≤ 468 * (F.queryEnvelope 1 b + 1) ^ 4 + _ + _ + _ + _ + _ + _
+    omega
+  have hS : 1 ≤ S := by omega
+  have hVisit : (EndpointQuery.sumPrefixes a x fun z => (F.scanAssignment z).2) ≤ W := by
+    unfold W
+    rw [EndpointQuery.sumPrefixes_eq_sum, directAssignmentWork_eq_sum]
+    exact Finset.sum_le_sum fun z _ => F.scanAssignment_work z
+  have hLocal : 4 * (F.directWorkingBits b) ^ 2 ≤ S ^ 2 := by
+    have h := Nat.pow_le_pow_left (directWorkingBits_quarter F b) 2
+    rw [Nat.mul_pow] at h
+    exact (Nat.mul_le_mul_right _ (by decide : 4 ≤ 4 ^ 2)).trans h
+  have hNodes : EndpointQuery.prefixNodes a x ≤ (x + 1) * (W + 1) :=
+    (EndpointQuery.prefixNodes_le a x).trans
+      (Nat.mul_le_mul_left _ (Nat.add_le_add_right F.assignments_le_directAssignmentWork _))
+  have hFrames : 4 * EndpointQuery.prefixNodes a x * S ≤ (W + 1) * S ^ 2 := by
+    calc
+      _ ≤ 4 * ((x + 1) * (W + 1)) * S := Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ hNodes)
+      _ = (W + 1) * (4 * (x + 1) * S) := by ring
+      _ ≤ _ := Nat.mul_le_mul_left _ (by rw [pow_two]; exact Nat.mul_le_mul_right _ hSB)
+  simp only [directScan, EndpointQuery.sumPrefixes_snd]
+  change _ ≤ (degree + 2) * (W + 1) * S ^ (degree + 2)
+  calc
+    _ ≤ W * S ^ 2 + (W + 1) * S ^ 2 := Nat.add_le_add (Nat.mul_le_mul hVisit hLocal) hFrames
+    _ ≤ 2 * (W + 1) * S ^ 2 := by rw [← Nat.add_mul, Nat.two_mul]; gcongr; omega
+    _ ≤ _ := Nat.mul_le_mul (Nat.mul_le_mul_right _ (by omega))
+      (Nat.pow_le_pow_right hS (by omega))
+
 def observeBitCount (M : CountingMachine) (degree : ℕ) (level : Option ℕ) (b : ℕ)
     (base F : EncodedFactors n k c x a) : ℕ × ℕ :=
   match level with
-  | none => (F.endpointQuery.directCount, F.directBitCharge b (degree + 2))
+  | none => F.directScan b
   | some j =>
     let f := groupAssignment (M.groups_pos j) base.childLoads
     let Q := PreparedQueries.ofFactors F f b
     let d := F.queryEnvelope (M.groups j) b
-    ((Q.run M j d).value.toNat, preparedBitCharge M j d degree Q)
+    ((Q.run M j d).value.toNat, Q.protocolBitSteps M j d + preparedBitCharge M j d degree Q)
 
 theorem observeBitCount_result (M : CountingMachine) (degree : ℕ) (level : Option ℕ) (b : ℕ)
     (base F : EncodedFactors n k c x a) : (base.observeBitCount M degree level b F).1 =
       EncodedTable.patternCounter M level b base F := by
-  cases level <;> rfl
+  cases level with
+  | none => exact F.directScan_value b
+  | some _ => rfl
 
 theorem directBitCharge_le {b N A rows r nativeCoefficient nativeExponent degree : ℕ}
     (F : EncodedFactors n k c x a) (hDim : F.queryEnvelope 1 b + 1 ≤ A * (N + 2) ^ 2)
@@ -105,6 +241,40 @@ variable {V : Type*} [Fintype V] [DecidableEq V] {n k : ℕ} {G : Instance V k}
 def bitPatternSetup (width maxCrossings groups : ℕ) (trie : EncodedRowTrie) : ℕ :=
   let recordBound := (n + 2) ^ 2 + 2 * k + 1 + width + maxCrossings + groups + 1
   2000 * (recordBound + 1) ^ 9 + 3 * (trie.bits + 1) ^ 2
+
+/-- A pattern scan reads the eager vertex-pair alphabet, indexed masks and
+    crossing templates. The syntactic check uses the same template, owner
+    and child-membership scans as factor construction. Allow one pass for
+    each of these two phases, with a square in the binary field width for
+    copying, equality and indexed reads of the cached adjacency bits. -/
+def patternGraphBitSteps (width maxCrossings groups children crossings parents : ℕ) : ℕ :=
+  let word := (n + 2) ^ 2 + 2 * k + 1 + width + maxCrossings + groups + 2
+  2 * graphPreparationWork n children crossings (n ^ 2) parents 1 (n * n + 1) * word ^ 2
+
+theorem patternGraphBitSteps_le (trie : EncodedRowTrie) {width maxCrossings groups c x parents : ℕ}
+    (hc : c ≤ 2 * k + 1) (hx : x ≤ maxCrossings) (hd : parents ≤ width) :
+    patternGraphBitSteps (n := n) (k := k) width maxCrossings groups c x parents ≤
+      bitPatternSetup (n := n) (k := k) width maxCrossings groups trie := by
+  let bound := (n + 2) ^ 2 + 2 * k + 1 + width + maxCrossings + groups + 1
+  have hGraph : graphPreparationWork n c x (n ^ 2) parents 1 (n * n + 1) ≤
+      1000 * (bound + 1) ^ 7 := by
+    apply graphPreparationWork_le_power <;> unfold bound
+    · nlinarith
+    · omega
+    · omega
+    · exact (Nat.pow_le_pow_left (by omega : n ≤ n + 2) 2).trans (by omega)
+    · omega
+    · omega
+    · exact (show n * n + 1 ≤ (n + 2) ^ 2 by nlinarith).trans (by omega)
+  unfold patternGraphBitSteps bitPatternSetup
+  change 2 * graphPreparationWork n c x (n ^ 2) parents 1 (n * n + 1) * (bound + 1) ^ 2 ≤
+    2000 * (bound + 1) ^ 9 + 3 * (trie.bits + 1) ^ 2
+  calc
+    _ ≤ 2 * (1000 * (bound + 1) ^ 7) * (bound + 1) ^ 2 :=
+      Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ hGraph)
+    _ = (2 * 1000) * ((bound + 1) ^ 7 * (bound + 1) ^ 2) := by ac_rfl
+    _ = 2000 * (bound + 1) ^ 9 := by rw [← pow_add]
+    _ ≤ _ := Nat.le_add_right _ _
 
 /-- Price a visited pattern, with its graph setup and the actual grouped or
     direct computation. A failed syntactic check cannot issue a query. -/

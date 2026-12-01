@@ -53,7 +53,11 @@ private def invalidDenominator : GraphWire :=
 #print axioms Logarithmic.Preprocess.IndexedBinaryInput.nativeSparseWork_le
 #print axioms CountingProvider.exists_counted_prepared_tape
 #print axioms exists_concrete_rational_solver
+#print axioms EncodedFactors.directScan_work
+#print axioms PreparedQueries.protocol_and_tape_le
 #print axioms EncodedTable.conditionedPreparedTape
+#print axioms EncodedTable.conditionedJoinExecution
+#print axioms EncodedTable.conditionedPatternExecution_cost
 #print axioms EncodedTable.observedPrefix_le
 #print axioms EncodedTable.observedBitTraversalWork_le
 #print axioms Logarithmic.Preprocess.IndexedBinaryInput.sparseBitWork_le_manuscript
