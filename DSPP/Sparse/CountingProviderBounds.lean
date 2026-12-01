@@ -1,5 +1,8 @@
 import DSPP.Sparse.CountingProviderRecord
 import DSPP.Sparse.SolverBitWork
+import DSPP.Sparse.CountingProviderMetadata
+import DSPP.Sparse.SolverEncoding
+import DSPP.Sparse.SolverGrowth
 
 namespace DSPP.Sparse.CountingProvider
 
@@ -49,65 +52,44 @@ theorem len_positiveKeys (t : EncodedRowTrie) (width : ℕ)
     (hWidth : ∀ key ∈ positiveKeys t, key.length ≤ width) :
     len (positiveKeys t) ≤ t.bits * (3 * width + 4) + 2 := by
   have hSum (keys : List (List Bool)) (h : ∀ w ∈ keys, w.length ≤ width) :
-      (keys.map fun w => len w + 2).sum ≤ keys.length * (3 * width + 4) := by
+      (keys.map fun w => Groundwork.len w + 2).sum ≤ keys.length * (3 * width + 4) := by
     induction keys with
     | nil => simp
     | cons w keys ih =>
       have hW := h w (by simp)
       have hTail := ih (fun v hv => h v (List.mem_cons_of_mem _ hv))
-      simp only [List.map_cons, List.sum_cons, List.length_cons, Nat.succ_mul, len_bools]
+      simp only [List.map_cons, List.sum_cons, List.length_cons, Nat.succ_mul, len_bools] at hTail ⊢
       omega
   rw [len_list]
   exact Nat.add_le_add_right ((hSum _ hWidth).trans (Nat.mul_le_mul_right _ (positiveKeys_length_le t))) _
 
-def rowExponent (k width : ℕ) : ℕ := 4 * k + 2 * width + 3
+theorem len_positiveKeys_le_sequential (t : EncodedRowTrie) : len (positiveKeys t) ≤ PreparedQueries.sequentialRowBits t := by
+  refine (len_positiveKeys t t.bits (positiveKeys_wordLength_le t)).trans ?_
+  unfold PreparedQueries.sequentialRowBits
+  nlinarith
 
-def rowCoefficient (k width : ℕ) : ℕ := 1 + 6 * (k + 1) ^ width * (k + 2)
-
-theorem stages_trie_size_le {V : Type*} [Fintype V] [DecidableEq V] {n k : ℕ} {G : Instance V k}
-    (M : CountingMachine) (level : Option ℕ) (input : TableInput G) (index : V ≃ Fin n)
-    (T : Comparisons V k) (width sparseLimit m : ℕ) (hm : m ≤ Fintype.card V) :
-    (EncodedTable.stages M level input index T width sparseLimit m).bits ≤
-      rowCoefficient k width * (Fintype.card V + 2) ^ rowExponent k width := by
-  let N := Fintype.card V
-  let B := N + 2
-  let A := (k + 1) ^ width
-  let e := 4 * k + 2 * width
-  have hbase : 1 ≤ B := by dsimp [B]; omega
-  have hM : m ≤ B := by dsimp [N, B] at *; omega
-  have hSlots := EncodedTable.rowSlots_le N k width
-  have hKey : N + k * N * N + 1 ≤ (k + 2) * B ^ 2 := by
-    have h1 : N * N ≤ B * B := Nat.mul_le_mul (by dsimp [B]; omega) (by dsimp [B]; omega)
-    have h2 := Nat.mul_le_mul_left k h1
-    dsimp [B] at *
-    nlinarith only [h2]
-  apply (EncodedTable.stages_bits_le M level input index T width sparseLimit m).trans
-  calc
-    _ ≤ 1 + B * (2 * A * B ^ e) * (3 * ((k + 2) * B ^ 2)) := by gcongr
-    _ = 1 + 6 * A * (k + 2) * B ^ (e + 3) := by rw [pow_add, pow_succ _ 2]; ring
-    _ ≤ (1 + 6 * A * (k + 2)) * B ^ (e + 3) := by
-      have h := Nat.one_le_pow _ _ (by omega : 0 < B)
-      rw [Nat.add_mul, Nat.one_mul]
-      omega
-    _ = _ := rfl
+theorem record_le_sequentialFootprint {n k c x a g b : ℕ} (Q : PreparedQueries n k c x a g)
+    (hFit : Q.plan.Fits Q.factors b) (hWidth : Q.width ≤ b) :
+    len (encode Q) + 2 * size (encode Q) ≤ Q.sequentialFootprint b := by
+  exact (metadata_footprint_le Q hFit hWidth).trans (Nat.add_le_add_left
+    (Nat.mul_le_mul_left 3 (len_positiveKeys_le_sequential Q.factors.rows)) _)
 
 theorem encoded_rows_le {V : Type*} [Fintype V] [DecidableEq V] {n k : ℕ} {G : Instance V k}
     (M : CountingMachine) (level : Option ℕ) (input : TableInput G) (index : V ≃ Fin n)
     (T : Comparisons V k) (width sparseLimit m : ℕ) (hm : m ≤ Fintype.card V) :
     len (positiveKeys (EncodedTable.stages M level input index T width sparseLimit m)) ≤
-      9 * (rowCoefficient k width + 1) ^ 2 * (Fintype.card V + 2) ^ (2 * rowExponent k width) := by
+      9 * (EncodedTable.rowBitCoefficient k width) ^ 2 *
+        (Fintype.card V + 2) ^ (2 * EncodedTable.rowBitExponent k width) := by
   let data := EncodedTable.stages M level input index T width sparseLimit m
-  let B := Fintype.card V + 2
-  let e := rowExponent k width
-  let A := rowCoefficient k width
-  have hData : data.bits ≤ A * B ^ e := stages_trie_size_le M level input index T width sparseLimit m hm
-  have hPos : 1 ≤ B ^ e := Nat.one_le_pow _ _ (by dsimp [B]; omega)
-  have hPlus : data.bits + 1 ≤ (A + 1) * B ^ e := by rw [Nat.add_mul, Nat.one_mul]; omega
+  let base := Fintype.card V + 2
+  let degree := EncodedTable.rowBitExponent k width
+  let A := EncodedTable.rowBitCoefficient k width
+  have hData : data.bits + 1 ≤ A * base ^ degree :=
+    EncodedTable.stages_bits_le_power M level input index T width sparseLimit m hm
   calc
-    _ ≤ data.bits * (3 * data.bits + 4) + 2 := len_positiveKeys data data.bits (positiveKeys_wordLength_le data)
-    _ ≤ 9 * (data.bits + 1) ^ 2 := by nlinarith
-    _ ≤ 9 * ((A + 1) * B ^ e) ^ 2 := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hPlus _)
-    _ = _ := by rw [Nat.mul_pow, ← pow_mul, Nat.mul_comm e 2]
+    _ ≤ 9 * (data.bits + 1) ^ 2 := len_positiveKeys_le_sequential data
+    _ ≤ 9 * (A * base ^ degree) ^ 2 := Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hData _)
+    _ = _ := by rw [Nat.mul_pow, ← pow_mul, Nat.mul_comm degree 2, ← Nat.mul_assoc]
 
 /-- Charging a sequential scan to each tape transition adds the record-size
 exponent times the fixed simulation degree, including any larger state term. -/
@@ -118,10 +100,11 @@ theorem scan_budget_le {N ops payload rows A B T a s r degree : ℕ}
       (degree * T * (A + B) ^ degree) * (N + 2) ^ (a + degree * max s r) := by
   let e := max s r
   let X := N + 2
+  have hX : 0 < X := Nat.zero_lt_succ _
   have hP : payload ≤ A * X ^ e := hPayload.trans
-    (Nat.mul_le_mul_left A (Nat.pow_le_pow_right (by dsimp [X]; omega) (le_max_left _ _)))
+    (Nat.mul_le_mul_left A (Nat.pow_le_pow_right hX (le_max_left _ _)))
   have hR : rows ≤ B * X ^ e := hRows.trans
-    (Nat.mul_le_mul_left B (Nat.pow_le_pow_right (by dsimp [X]; omega) (le_max_right _ _)))
+    (Nat.mul_le_mul_left B (Nat.pow_le_pow_right hX (le_max_right _ _)))
   have hBoth : payload + rows ≤ (A + B) * X ^ e := by
     rw [Nat.add_mul]
     exact Nat.add_le_add hP hR
@@ -131,7 +114,7 @@ theorem scan_budget_le {N ops payload rows A B T a s r degree : ℕ}
     _ = _ := by rw [Nat.mul_pow, ← pow_mul, Nat.mul_comm degree e, pow_add]; ring
 
 theorem row_scan_exponent_le (k degree : ℕ) [NeZero k] (hH : 2 ≤ harmonicReal k) :
-    ((degree * (2 * rowExponent k (solverWidth k)) : ℕ) : ℝ) ≤
+    ((degree * (2 * EncodedTable.rowBitExponent k (solverWidth k)) : ℕ) : ℝ) ≤
       64028 * degree * ((k : ℝ) * harmonicReal k / Real.sqrt (Real.logb 2 (harmonicReal k))) := by
   let H := harmonicReal k
   let L := Real.sqrt (Real.logb 2 H)
@@ -143,8 +126,8 @@ theorem row_scan_exponent_le (k degree : ℕ) [NeZero k] (hH : 2 ≤ harmonicRea
   have hK : (k : ℝ) ≤ (k : ℝ) * Real.sqrt H := by
     simpa using mul_le_mul_of_nonneg_left hS (show 0 ≤ (k : ℝ) by positivity)
   have hWidths := (solverWidth_bounds k).2
-  have hExp : ((2 * rowExponent k (solverWidth k) : ℕ) : ℝ) ≤ 32014 * (k : ℝ) * Real.sqrt H := by
-    unfold rowExponent
+  have hExp : ((2 * EncodedTable.rowBitExponent k (solverWidth k) : ℕ) : ℝ) ≤ 32014 * (k : ℝ) * Real.sqrt H := by
+    unfold EncodedTable.rowBitExponent
     push_cast
     change (↑(solverWidth k) : ℝ) ≤ 8000 * k * Real.sqrt H at hWidths
     nlinarith only [hWidths, hK, hKL]
@@ -164,9 +147,30 @@ theorem row_scan_exponent_le (k degree : ℕ) [NeZero k] (hH : 2 ≤ harmonicRea
       (k : ℝ) * Real.sqrt H * L ≤ (k : ℝ) * Real.sqrt H * (2 * Real.sqrt H) := by gcongr
       _ = 2 * ((k : ℝ) * H) := by rw [show (k : ℝ) * Real.sqrt H * (2 * Real.sqrt H) =
         2 * (k : ℝ) * (Real.sqrt H) ^ 2 by ring, Real.sq_sqrt hH₀.le]; ring
-  change ((degree * (2 * rowExponent k (solverWidth k)) : ℕ) : ℝ) ≤ 64028 * degree * ((k : ℝ) * H / L)
-  push_cast
-  have hh := mul_le_mul_of_nonneg_left (hExp.trans (by nlinarith only [hMedium])) (Nat.cast_nonneg degree : 0 ≤ (degree : ℝ))
-  nlinarith only [hh]
+  change ((degree * (2 * EncodedTable.rowBitExponent k (solverWidth k)) : ℕ) : ℝ) ≤ 64028 * degree * ((k : ℝ) * H / L)
+  have hSharp : 32014 * (k : ℝ) * Real.sqrt H ≤ 64028 * ((k : ℝ) * H / L) := by
+    nlinarith only [hMedium]
+  push_cast at hExp ⊢
+  calc
+    _ ≤ (degree : ℝ) * (64028 * ((k : ℝ) * H / L)) :=
+      mul_le_mul_of_nonneg_left (hExp.trans hSharp) (Nat.cast_nonneg degree)
+    _ = _ := by ring
+
+/-- The retained child-table scan preserves the sparse exponent when the tape
+degree is a fixed machine constant. -/
+theorem row_scan_sparseExponent_le (k degree : ℕ) [NeZero k] (hH : 2 ≤ harmonicReal k) :
+    ((degree * (2 * EncodedTable.rowBitExponent k (solverWidth k)) : ℕ) : ℝ) ≤
+      512224 * degree * sparseExponent k := by
+  have hRatio := harmonic_ratio_with_one k (by simpa only [harmonicReal_eq] using hH)
+  rw [← harmonicReal_eq] at hRatio
+  apply (row_scan_exponent_le k degree hH).trans
+  dsimp only [sparseExponent]
+  rw [mul_div_assoc, mul_div_assoc]
+  calc
+    _ ≤ 64028 * (degree : ℝ) * ((k : ℝ) *
+        (8 * (Real.logb 2 ((k : ℝ) + 1) /
+          Real.sqrt (1 + Real.logb 2 (Real.logb 2 ((k : ℝ) + 1)))))) :=
+      mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left hRatio (Nat.cast_nonneg k)) (by positivity)
+    _ = _ := by ring
 
 end DSPP.Sparse.CountingProvider
