@@ -1,5 +1,6 @@
 import DSPP.Sparse.SolverOuterPower
 import DSPP.Sparse.SolverOuterDriver
+import DSPP.Sparse.SolverPreparedTape
 import DSPP.Sparse.SolverWireCertificate
 
 namespace DSPP.Logarithmic.Preprocess.IndexedBinaryInput
@@ -12,8 +13,9 @@ local notation "N₀" => preparedDimension n k
 local notation "K₀" => pairCount k
 local notation "ι₀" => normalizedIndex n k
 
-/-- The ready stage connected to the priced joins. Choosing the table word
-width depends only on the normalized dimensions and parameter setup. -/
+/-- The ready stage connected to the priced joins. The field allowance
+depends on the normalized dimensions and parameter setup. The sparse
+execution uses binary addresses and payloads at their actual widths. -/
 def measuredSparseReady (M : CountingMachine) (degree : ℕ) : B.SparseReadyRun :=
   fun _ _ prepared setup =>
     let (level, width, cap) := setup
@@ -49,8 +51,9 @@ def measuredSparseParameter (M : CountingMachine) (C₁ degree C k : ℕ) : ℕ 
   let K := pairCount k
   (solverSetupWithWork M K).2 +
     EncodedTable.measuredReadyCoefficient K (Sparse.solverWidth K) (solverCrossings K) *
-      (localBitCoefficient M K C₁ degree + 2) * (K + 1) ^ (C * K ^ 2)
+      (EncodedTable.localBitCoefficient M K C₁ degree + 2) * (K + 1) ^ (C * K ^ 2)
 
+set_option maxHeartbeats 800000 in
 theorem measuredSparseWire_le_manuscript (M : CountingMachine) (e : ℕ → ℝ) (R : ℝ)
     (C₀ C₁ degree preparation C : ℕ) (hM : M.Counted e R C₀ C₁) (hR : 0 ≤ R)
     (hPreparation : max 28 (4 * C₁) ≤ preparation)
@@ -65,7 +68,7 @@ theorem measuredSparseWire_le_manuscript (M : CountingMachine) (e : ℕ → ℝ)
   let J := EncodedTable.roundedBitBudget M R N K C₀ C₁ degree preparation
   let budget := EncodedTable.measuredReadyBudget (EncodedTable.outerFieldWork N K W S) N K W S J
   let E := EncodedTable.measuredReadyExponent M R K C₀ C₁ degree preparation
-  let A := EncodedTable.measuredReadyCoefficient K W S * (localBitCoefficient M K C₁ degree + 2)
+  let A := EncodedTable.measuredReadyCoefficient K W S * (EncodedTable.localBitCoefficient M K C₁ degree + 2)
   let V := (K + 1) ^ (C * K ^ 2)
   let P := ((n : ℝ) + 2) ^ (2 * C * manuscriptExponent K)
   have hK : 2 ≤ K := two_le_pairCount k
@@ -105,8 +108,10 @@ theorem measuredSparseWire_le_manuscript (M : CountingMachine) (e : ℕ → ℝ)
     simpa only [mul_one] using mul_le_mul_of_nonneg_left hP
       (Nat.cast_nonneg (solverSetupWithWork M K).2 : 0 ≤ ((solverSetupWithWork M K).2 : ℝ))
   refine hMeasure.trans ?_
-  apply (add_le_add (add_le_add_left hSetup _) hBudget).trans_eq
-  unfold measuredSparseParameter A V P
+  let front := (33000 * 32 ^ 8 + 9000 : ℕ) * (len B.toGraphWire : ℝ) ^ 8
+  apply (add_le_add (add_le_add (le_refl front) hSetup) hBudget).trans_eq
+  change front + (solverSetupWithWork M K).2 * P + (A : ℝ) * ((V : ℝ) * P) =
+    front + (((solverSetupWithWork M K).2 + A * V : ℕ) : ℝ) * P
   push_cast
   ring
 
@@ -123,6 +128,7 @@ theorem exists_measured_rational_wire_driver :
     ∃ (p c C₀ C₁ degree C : ℕ) (tape : Host.FrIO),
       let M := solverMachine p c C₀ C₁
       PreparedTapeAgrees M degree tape ∧
+      EncodedTable.JoinCallsRealized M degree tape ∧
       ∀ {n m k : ℕ} (B : IndexedBinaryInput n m k),
         let out := IndexedBinaryInput.measuredSparseWire M degree B.toGraphWire
         let native := B.runSparse M
@@ -139,7 +145,8 @@ theorem exists_measured_rational_wire_driver :
   let preparation := max 28 (4 * (2 * C₁))
   let C := ⌈IndexedBinaryInput.indexedExponentFactor M R C₀ (2 * C₁) degree preparation⌉₊
   have hC : IndexedBinaryInput.indexedExponentFactor M R C₀ (2 * C₁) degree preparation ≤ C := Nat.le_ceil _
-  refine ⟨p, c, C₀, C₁, degree, C, tape, hTape, ?_⟩
+  refine ⟨p, c, C₀, C₁, degree, C, tape, hTape,
+    EncodedTable.joinCallsRealized_of_tape M degree tape hTape, ?_⟩
   intro n m k B
   refine ⟨(IndexedBinaryInput.measuredSparseWire_result M degree _).trans (B.runSparseWire_toGraphWire M), ?_⟩
   obtain ⟨hDecision, hRecovery, hSound⟩ := hCorrect B
