@@ -39,7 +39,7 @@ end EncodedFactors
 
 namespace EncodedTable
 
-open Instance Logarithmic
+open Instance Logarithmic CrossingPattern
 
 variable {V : Type*} [Fintype V] [DecidableEq V] {k : ℕ} {G : Instance V k}
 

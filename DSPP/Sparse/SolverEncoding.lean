@@ -61,6 +61,7 @@ theorem encodingBits_le (Q : PreparedQueries n k c x a g) {d : ℕ} (h : Q.plan.
   unfold encodingBits
   change F.rows.bits + 7 * w + 2 * a * w + x * a + _ + _ + _ + _ ≤
     F.rows.bits + (7 * w + 2 * d * w + d * d + d * child + w * (2 * w + 1) + d * plan + d * (d * separator))
+  dsimp only [F, P, w] at hChild hMembers hShared hConditions hArcs ⊢
   omega
 
 /-- A retained row tape may contain a separate word for every positive key.

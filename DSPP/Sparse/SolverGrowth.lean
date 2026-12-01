@@ -42,9 +42,10 @@ theorem sparseExponent_le_square (k : ℕ) [NeZero k] : sparseExponent k ≤ (k 
     have hNat : k + 1 ≤ 2 ^ k := Nat.succ_le_of_lt Nat.lt_two_pow_self
     have hReal : (k : ℝ) + 1 ≤ (2 : ℝ) ^ k := by exact_mod_cast hNat
     have hl := Real.logb_le_logb_of_le (b := 2) (by norm_num) (by positivity) hReal
-    simpa only [L, Real.logb_pow, Real.logb_self_eq_one (by norm_num), mul_one] using hl
+    simpa only [L, Real.logb_pow, Real.logb_self_eq_one (b := 2) (by norm_num), mul_one] using hl
   have hD : 1 ≤ Real.sqrt (1 + Real.logb 2 L) := by
-    simpa using Real.sqrt_le_sqrt (le_add_of_nonneg_right (Real.logb_nonneg (by norm_num) hL))
+    have hLog : 0 ≤ Real.logb 2 L := Real.logb_nonneg (by norm_num) hL
+    simpa using Real.sqrt_le_sqrt (show (1 : ℝ) ≤ 1 + Real.logb 2 L by linarith)
   change (k : ℝ) * L / Real.sqrt (1 + Real.logb 2 L) ≤ (k : ℝ) ^ 2
   refine (div_le_self (by positivity) hD).trans ?_
   rw [pow_two]
@@ -80,7 +81,7 @@ theorem width_le_sparseExponent (k : ℕ) [NeZero k] :
       _ = _ := Real.mul_self_sqrt (by linarith)
   have hTerm : (k : ℝ) * Real.sqrt H ≤ 2 * sparseExponent k := by
     change (k : ℝ) * Real.sqrt H ≤ 2 * (k * L / D)
-    rw [mul_div_assoc, le_div_iff₀ hD]
+    rw [← mul_div_assoc, le_div_iff₀ hD]
     nlinarith only [mul_le_mul_of_nonneg_left hProd (Nat.cast_nonneg k : 0 ≤ (k : ℝ))]
   calc
     (solverWidth k : ℝ) ≤ 8000 * k * Real.sqrt H := (solverWidth_bounds k).2
@@ -110,7 +111,9 @@ theorem sparseExponent_le_manuscript (k : ℕ) [NeZero k] :
     rw [mul_pow, Real.sq_sqrt (by linarith : 0 ≤ 1 + Real.logb 2 L)]
     linarith
   change (k : ℝ) * L / Real.sqrt (1 + Real.logb 2 L) ≤ 2 * (k * L / Real.sqrt (1 + Real.logb 2 L'))
-  rw [mul_div_assoc, div_le_div_iff₀ (Real.sqrt_pos.mpr (by linarith)) (Real.sqrt_pos.mpr (by linarith))]
+  rw [show 2 * (↑k * L / Real.sqrt (1 + Real.logb 2 L')) =
+      2 * (↑k * L) / Real.sqrt (1 + Real.logb 2 L') by ring,
+    div_le_div_iff₀ (Real.sqrt_pos.mpr (by linarith)) (Real.sqrt_pos.mpr (by linarith))]
   calc
     _ ≤ ((k : ℝ) * L) * (2 * Real.sqrt (1 + Real.logb 2 L)) :=
       mul_le_mul_of_nonneg_left hRoot (by positivity)
@@ -135,6 +138,7 @@ theorem directExponent_le (M : CountingMachine) (hSeed : 1 ≤ M.seed) (k : ℕ)
   | none =>
     have hH := (selectedLevel_bounds M hSeed k).1.mp hLevel
     have hS := (solverCrossings_bounds k).2
+    have hH₀ : 0 ≤ harmonicReal k := zero_le_one.trans (one_le_harmonicReal k)
     have hTerm : (solverCrossings k : ℝ) ≤ 530 * (M.level 0 : ℝ) ^ 32 * sparseExponent k := by
       calc
         _ ≤ 530 * k * harmonicReal k := hS

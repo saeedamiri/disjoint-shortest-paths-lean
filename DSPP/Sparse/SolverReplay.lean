@@ -3,7 +3,7 @@ import DSPP.Sparse.SolverRecovery
 
 namespace DSPP.Sparse.EncodedTable
 
-open Instance Logarithmic
+open Instance Logarithmic CrossingPattern
 open scoped BigOperators
 
 variable {V : Type*} [Fintype V] [DecidableEq V] {n k : ℕ} {G : Instance V k}
@@ -64,11 +64,14 @@ theorem visitTrace_result (trie : EncodedRowTrie) (ds : List (Demand V k)) (chil
   unfold visitTrace traceJoin
   dsimp only
   rw [visitJoin_choice]
-  change (match pool.find? ptest with | none => _ | some p => _) =
+  change ((match pool.find? ptest with | none => _ | some p => _) :
+      Option (List (ArcDemand V k)) × ℕ).1 =
     (match pool.find? ptest with | none => _ | some p => _)
   cases pool.find? ptest with
   | none => rfl
-  | some p => rw [(EncodedFactors.recoverAssignmentCounted_spec _ _).1]
+  | some p =>
+    dsimp only
+    rw [(EncodedFactors.recoverAssignmentCounted_spec _ _).1]
 
 theorem visitTrace_work (trie : EncodedRowTrie) (ds : List (Demand V k)) {U : Finset V}
     {children : Finset (Finset V)} (trial conditioned : CrossingPattern V k → ℕ) (B C : ℕ)
@@ -81,7 +84,7 @@ theorem visitTrace_work (trie : EncodedRowTrie) (ds : List (Demand V k)) {U : Fi
   have hVisited := visitJoin_work M level input index trie ds width sparseLimit B trial hp hc hd
     (fun p h => (hPrice p h).1)
   unfold visitTrace
-  change (match tested.1 with | none => _ | some p => _).2 ≤ _
+  change ((match tested.1 with | none => _ | some p => _) : Option (List (ArcDemand V k)) × ℕ).2 ≤ _
   cases hPattern : tested.1 with
   | none => exact hVisited.trans (Nat.le_add_right _ _)
   | some p =>
