@@ -356,10 +356,39 @@ the manifest and their tracked Lean and build sources were clean. The
 five upstream declarations printed only `propext`, `Classical.choice`,
 and `Quot.sound`. The six replay harness tests passed.
 
-**OPEN at the source-review checkpoint.** The isolated build of the
-203-module local dependency closure and both graph solver probe files
-was still running. The worktree-local output starts empty and reuses a
-local object on resume only if its source, transitive import keys,
-compiler options, package revisions and counting cache identity match.
-The current round uses the project watchdog and one compiler with a
-4 GiB memory floor and a 5 GiB disk floor.
+**PROVED and MEASURED. Accepted.** The 203-module local closure rebuilt
+from empty output. All 48 axiom listings, including the five upstream
+entry points and `exists_measured_rational_wire_driver`, used only the
+three standard axioms above. The first run passed the historical probe
+and exposed a numeral elaboration error in the new probe's padded role
+index. The verifier fixture now uses `originalPair` to construct that
+index. The resumed check recompiled the two audit endpoints, validated
+the other objects against their transitive build keys and passed both
+probe files. No local modules were skipped on the fresh replay.
+
+The independent positive join recovered its single crossing and the
+empty trie rejected the same row. The three recorded costs for
+acceptance, rejection and replay were `2426155360326198298292`,
+`4408483757485492457721` and `7596986579727930967640`. The real grouping
+interpreter with a one-vertex clique backend returned one initially,
+one under the accepted condition, and zero under the rejected
+condition. The test checked the serialized input, signed output and
+call budget. The graph probe traversed the measured front end and
+projected the shorter parallel arc with original identifier 1. The
+historical, invalid-wire and unreachable-wire guards also passed.
+Full reachable graph sweeps with the production parameter widths were
+outside the smoke test sizes. The general result and bound were rebuilt
+from source, and the positive tests used the production join and replay
+operations on small admissible rows.
+
+P1 is closed. The review marker was removed after the source and probe
+checks passed. The historical regression remains in `Verify.lean`.
+The run used one Lean compiler, a live watchdog, a 4 GiB memory floor
+and a 5 GiB disk floor. The worktree-local logs are
+`.heavy/sparse-verification-round2.log` and
+`.heavy/sparse-verification-round2-probes.log`.
+
+```powershell
+python -B -X utf8 .counting/test_build.py -q
+python -X utf8 $slot run --floor-gb 4 --need-gb 5 --name sparse-verification --log .heavy/sparse-verification-round2-probes.log -- python -B -X utf8 tracks/exponent-lean-sparse-solver/verify_round2.py
+```

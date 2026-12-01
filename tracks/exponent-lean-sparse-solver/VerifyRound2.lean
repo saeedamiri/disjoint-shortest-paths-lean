@@ -36,12 +36,13 @@ private def resultWire := witnessWireWithWork arcs.preparedAccess projected.1
 #guard resultWire.1 == [[(1, 1)]]
 #guard decide (0 < projected.2 ∧ 0 < resultWire.2)
 
-private def firstChild : Finset VertexType := {source 0}
+private def firstSource : VertexType := source (originalPair (0 : Fin 1))
+private def firstChild : Finset VertexType := {firstSource}
 private def secondChild : Finset VertexType := Finset.univ \ firstChild
 private def split : Finset (Finset VertexType) := {firstChild, secondChild}
-private def rowDemand : Demand VertexType 2 := (0, source 0, core 0)
+private def rowDemand : Demand VertexType 2 := (0, firstSource, core 0)
 private def rows : EncodedRowTrie := .ofKeys
-  [EncodedTable.key (k := 2) index firstChild [(0, source 0, source 0)],
+  [EncodedTable.key (k := 2) index firstChild [(0, firstSource, firstSource)],
     EncodedTable.key (k := 2) index secondChild [(0, core 0, core 0)]]
 
 private def accepted :=
@@ -54,7 +55,7 @@ private def rejected :=
   EncodedTable.measuredTryJoin 32 directOnly 2 none input index 1 0 .empty Finset.univ [rowDemand] split
 
 #guard accepted.1 && !rejected.1
-#guard traced.1 == some [((source 0, core 0), rowDemand)]
+#guard traced.1 == some [((firstSource, core 0), rowDemand)]
 #guard decide (0 < accepted.2 ∧ accepted.2 < traced.2)
 #eval (accepted.2, rejected.2, traced.2)
 
