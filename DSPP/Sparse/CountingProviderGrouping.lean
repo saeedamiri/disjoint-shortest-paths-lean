@@ -9,7 +9,7 @@ open Groundwork Groundwork.TM Printed ExplicitCost QueryMachines CountingAdapter
 written by the arithmetic wrapper. The provider and the grouping program are
 fixed before receiving either the record or the network metadata. -/
 theorem exists_grouped_tape (seed C₀ C₁ : ℕ) (E : QueryMachine TableQuery ℤ CliqueInput ℤ)
-    (hE : E.PolyTimeSteps) :
+    (hGrouping : (groupingProgram seed E).PolyTimeSteps) :
     ∃ (tape : Host.FrIO) (degree : ℕ),
       ∀ {n k c x a g b : ℕ} (Q : PreparedQueries n k c x a g)
         (hv : (Q.plan.countingJoin Q.width Q.factors).network.Valid Q.budget 1)
@@ -21,7 +21,7 @@ theorem exists_grouped_tape (seed C₀ C₁ : ℕ) (E : QueryMachine TableQuery 
             (degree * (p.operations + 1) * (len (encode Q, input) + size (encode Q) +
               p.stateSize + providerSpace (encode Q) g Q.budget + 2) ^ degree)
             (withIO [true] (st (wd (some v : Option ℤ) ++ []) [] [] [])) := by
-  obtain ⟨tape, d, hTape⟩ := exists_prepared_tape (groupingProgram seed E) (groupingProgram_poly seed E hE)
+  obtain ⟨tape, d, hTape⟩ := exists_prepared_tape (groupingProgram seed E) hGrouping
   refine ⟨tape, d, fun Q hv I v p h => ?_⟩
   unfold execute at h
   cases hK : boundedCountingLevel seed I.level I.lengths.length with

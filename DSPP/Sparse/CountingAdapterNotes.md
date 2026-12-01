@@ -119,16 +119,31 @@ all-wire agreement theorem uses `propext`, `Classical.choice` and `Quot.sound`.
 The agreement and fuel replays emitted tactic style warnings.
 
 `CountingProviderPoly` replayed the finite transition certificate with the
-pinned list closure. `CountingProviderSimulation` replayed the composition
-with `stPolyPlug`, which retains the record and suspended grouping state.
-The simulation replay emitted an unused-variable style warning.
+pinned list closure. `CountingProviderSimulation` and
+`CountingProviderGrouping` replayed the composition with `stPolyPlug`, which
+retains the record and suspended grouping state. Both modules emitted an
+unused-variable style warning.
 
-The wrapper's `Exact` statement is independent of `TapeMeter`. To obtain
-`Counted`, connect the compiled run to the meter, bound the encoded context
-and provider space by the solver inputs, and account for metadata conversion
-and exact output decoding. A standalone evaluator also needs fixed numeral
-values for the piece constants and the fuel exponents. The tape theorem
-applies to the represented provider. The numerical `Counted` interface
-accepts an arbitrary priced callback and does not contain its finite record.
-The solver's closed tape theorem must therefore use the prepared-provider
-specialization, alongside the numerical bookkeeping theorem.
+`CountingAdapter.exists_native_machine` supplies fixed natural constants,
+proves that valid inputs reach a successful halt, and establishes the solver's
+`CountingMachine.Exact` and `CountingMachine.Counted` contracts.
+`CountingProvider.exists_counted_prepared_tape` supplies one finite program
+before the prepared input is chosen. On the encoded record and normalized
+grouping metadata, it returns the signed integer within the native result's
+`bitSteps` bound. `preparedTapeMeter_le_power` converts that field to a
+polynomial bound and charges the retained row exponent at every tape step.
+The numerical `Counted` interface allows any priced callback. The tape
+certificate uses the represented `PreparedQueries` provider.
+
+The final replay used these focused module sequences with one Lean 4.36
+compiler, a 4 GiB RAM floor and a 5 GiB free disk floor. The runner sets
+`-DautoImplicit=false -DrelaxedAutoImplicit=false` for every module.
+
+```powershell
+python -X utf8 "$env:USERPROFILE/agent-skills/cycle-router/heavy_slot.py" run --floor-gb 4 --need-gb 5 --name sparse-machine-adapter --log .heavy/sparse-machine-adapter.log -- python -X utf8 .lake/check_adapter.py --timeout 310 DSPP.Sparse.CountingAdapter DSPP.Sparse.CountingProviderGrouping DSPP.Sparse.CountingAdapterClosed
+```
+
+The native existence and prepared tape audits each report only `propext`,
+`Classical.choice` and `Quot.sound`. The finite program existence is proved in
+Lean. The branch does not assign numeral values to the existential constants
+for a standalone evaluator.
