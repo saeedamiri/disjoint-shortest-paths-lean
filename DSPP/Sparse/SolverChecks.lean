@@ -1,5 +1,6 @@
 import DSPP
 import DSPP.Sparse.SolverDirectEnumeration
+import DSPP.Sparse.SolverOuterCertificate
 import DSPP.Sparse.SolverPreparedTape
 import DSPP.Sparse.SolverPrefixCharge
 import DSPP.Sparse.SolverRationalCertificate
@@ -63,5 +64,11 @@ private def invalidDenominator : GraphWire :=
 #print axioms Logarithmic.Preprocess.IndexedBinaryInput.sparseBitWork_le_manuscript
 #print axioms exists_rational_solver_bit_envelope
 #print axioms exists_rational_wire_driver
+#print axioms EncodedTable.joinCallsRealized_of_tape
+#print axioms EncodedTable.outerFieldWork_fits
+#print axioms EncodedTable.measuredReadyStage_le
+#print axioms Logarithmic.Preprocess.IndexedBinaryInput.measuredSparseWire_result
+#print axioms Logarithmic.Preprocess.IndexedBinaryInput.measuredSparseWire_le_manuscript
+#print axioms exists_measured_rational_wire_driver
 
 end DSPP.Sparse

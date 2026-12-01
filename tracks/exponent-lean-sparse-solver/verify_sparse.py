@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 FOCUSED_OUTPUT = ROOT / '.lake/sparse-focus/lib'
-FOCUSED_MODULES = (
+JOIN_MODULES = (
     'DSPP.Sparse.SolverDirectEnumeration',
     'DSPP.Sparse.SolverJoin',
     'DSPP.Sparse.SolverJoinCharge',
@@ -27,25 +27,26 @@ FOCUSED_MODULES = (
     'DSPP.Sparse.SolverRationalCache',
     'DSPP.Sparse.SolverRationalBit',
     'DSPP.Sparse.SolverRationalCertificate',
-    'DSPP.Sparse.SolverWire',
-    'DSPP.Sparse.SolverWireCertificate',
-    'DSPP',
-    'DSPP.Sparse.SolverChecks',
 )
 sys.path.insert(0, str(ROOT / '.counting'))
 
 import build
+import replay_outer
 import replay_solver
 from windows_job import contain_process_tree
 
+FOCUSED_MODULES = tuple(dict.fromkeys(
+    JOIN_MODULES + tuple(module for module in replay_outer.MODULES if module != replay_outer.VERIFY_MODULE)
+))
 
-def focused_replay(env, first):
+
+def focused_replay(env, first, time_limit):
     build.require_resources()
     # Lean chooses one library root for a top-level module namespace.
     if first is None:
         shutil.copytree(ROOT / '.lake/build/lib/lean', FOCUSED_OUTPUT, dirs_exist_ok=True)
     start = FOCUSED_MODULES.index(first) if first else 0
-    deadline = time.monotonic() + 1800
+    deadline = time.monotonic() + time_limit
     options = [opt for opt in build.LEAN_OPTIONS if not opt.startswith('-Dexponentiation.threshold=')]
     for module in FOCUSED_MODULES[start:]:
         remaining = deadline - time.monotonic()
@@ -70,7 +71,10 @@ def main():
     parser.add_argument('--probe-only', action='store_true')
     parser.add_argument('--focused', action='store_true', help='use the candidate library for untouched imports')
     parser.add_argument('--from-module', choices=FOCUSED_MODULES, help='resume a focused replay')
+    parser.add_argument('--time-limit', type=int, default=5400, help='maximum focused replay duration in seconds')
     args = parser.parse_args()
+    if args.time_limit < 1:
+        parser.error('Time limit must be positive')
     contain_process_tree()
     sibling = ROOT.parent / 'exponent-lean-counting'
     counting_lib = sibling / '.counting/lib'
@@ -98,7 +102,7 @@ def main():
     local = FOCUSED_OUTPUT if args.focused else replay_solver.OUTPUT
     env['LEAN_PATH'] = os.pathsep.join(map(str, [local, counting_lib, *packages]))
     if args.focused and not args.probe_only:
-        focused_replay(env, args.from_module)
+        focused_replay(env, args.from_module, args.time_limit)
     probe = Path(__file__).with_name('Verify.lean')
     result = build.run_checked([build.LEAN, *build.LEAN_OPTIONS, probe], 180, env)
     print(result.stdout, end='', flush=True)

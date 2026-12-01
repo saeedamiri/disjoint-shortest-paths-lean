@@ -96,6 +96,9 @@ did not evaluate to `true`
 #guard_msgs in
 #guard productFitsLedger
 
+#guard 4 * factors.directWorkingBits arcBits ≤ chargedDirectFootprint factors arcBits
+#guard factors.directWorkingBits arcBits < productSlots factors
+
 private def shortFactors : EncodedFactors 1 1 1 1 2 where
   arcs := #v[(0, 0), (0, 0)]
   allowed := #v[#v[true, false]]
@@ -118,5 +121,26 @@ open Groundwork in
 
 open Groundwork in
 #guard PreparedQueries.readCount (wd (some (-19 : ℤ))) == some 0
+
+private def emptyDemandRows := EncodedRowTrie.ofKeys
+  [EncodedTable.key (k := 2) index leftCell [], EncodedTable.key (k := 2) index rightCell []]
+
+private def measuredJoin := EncodedTable.measuredTryJoin 32 unusedCounter 2 none
+  input index 0 0 emptyDemandRows Finset.univ [] children.toFinset
+
+private def measuredReplay := EncodedTable.measuredTraceJoin 32 unusedCounter 2 none
+  input index 0 0 emptyDemandRows Finset.univ [] children.toFinset
+
+#guard measuredJoin.1
+#guard 0 < measuredJoin.2
+#guard measuredReplay.1.isSome && (measuredReplay.1.getD []).isEmpty
+#guard measuredJoin.2 < measuredReplay.2
+
+private def measuredUnreachable := measuredSparseWire unusedCounter 2
+  ((2, 0, 1), [(), ()], [], [(0, 1)])
+
+#guard measuredUnreachable.1 == some (false, none)
+#guard 0 < measuredUnreachable.2
+#guard (measuredSparseWire unusedCounter 2 ((1, 0, 0), [], [], [])).1.isNone
 
 end DSPP.Sparse.Verification

@@ -88,6 +88,25 @@ python -X utf8 $slot run --floor-gb 4 --need-gb 5 --name sparse-verification --l
 python -X utf8 $slot run --floor-gb 4 --need-gb 5 --name sparse-verification --log .heavy/sparse-verification-probe.log -- python -B -X utf8 tracks/exponent-lean-sparse-solver/verify_sparse.py --focused --probe-only
 ```
 
+Six replay tests passed. The driver verified all 1,047 pinned Lean sources,
+the license and notice, the pinned toolchain and package revisions, and
+all 633 read-only cache keys. The aggregate key was
+`df038d173a48d241e833fb182ad0989de087eb05671f6fee144c2a6fc342d855`.
+The five upstream and 24 production audits each reported `propext`,
+`Classical.choice` and `Quot.sound`.
+
+The fresh 171-module replay was stopped after 14 completed modules in
+favor of the focused replay. The focused run copied the candidate library
+into a private output and freshly compiled seven solver modules before a
+300-second `SolverWire` timeout. The `SolverWire` object in the private
+output retained its original hash. The resumed focused run began at
+`DSPP.Sparse.SolverWireCertificate` with `--from-module`, and compiled
+that endpoint, the repository root and `DSPP.Sparse.SolverChecks`.
+Untouched dependencies and `SolverWire` used candidate objects. The
+review fixture also checks the wire's unreachable response, rejection of
+invalid dimensions and endpoints, and recovery of the original shorter
+parallel arc label. The replay logs stay in `.heavy/`.
+
 ## Round 2 outer graph and traversal checkpoint
 
 **SHAKY — source drafted, Lean checking pending.** The outer work remains on
@@ -225,21 +244,46 @@ Arithmetic spot checks agreed with the replay budget's quartic
 expansion and inequality on 5,376 small integer inputs. These checks do
 not substitute for the Lean proofs.
 
-Six replay tests passed. The driver verified all 1,047 pinned Lean sources,
-the license and notice, the pinned toolchain and package revisions, and
-all 633 read-only cache keys. The aggregate key was
-`df038d173a48d241e833fb182ad0989de087eb05671f6fee144c2a6fc342d855`.
-The five upstream and 24 production audits each reported `propext`,
-`Classical.choice` and `Quot.sound`.
+## Round 2 integrated candidate
 
-The fresh 171-module replay was stopped after 14 completed modules in
-favor of the focused replay. The focused run copied the candidate library
-into a private output and freshly compiled seven solver modules before a
-300-second `SolverWire` timeout. The `SolverWire` object in the private
-output retained its original hash. The resumed focused run began at
-`DSPP.Sparse.SolverWireCertificate` with `--from-module`, and compiled
-that endpoint, the repository root and `DSPP.Sparse.SolverChecks`.
-Untouched dependencies and `SolverWire` used candidate objects. The
-review fixture also checks the wire's unreachable response, rejection of
-invalid dimensions and endpoints, and recovery of the original shorter
-parallel arc label. The replay logs stay in `.heavy/`.
+The join changes enter through `8bd138b`. Merge `651ad9f` brings in the
+outer trace through `a33c91f`. The round 1 counterexample still reports a
+13,318,780,771-bit allowance and 78,364,164,096 assignments. Its
+`productFitsLedger` guard still fails as expected. The exact product count
+in `directUsesProduct` now follows from `directCount_exact`.
+`directUsesPrefixes` checks the prefix dispatch by definitional equality.
+The regression also checks the actual working-record bound on the same
+fixture and exercises successful and rejected conditioned counts.
+
+`exists_measured_rational_wire_driver` in `SolverOuterCertificate.lean`
+uses the measured decision and recovery stage. Its result agrees with the
+native wire driver's decision and original-label witness. Its work
+inequality includes graph validation, exact preparation, cache
+construction, parameter setup, table and replay operations, and output
+construction. The grouped call contract covers scheduling, the prepared
+provider record, unary grouping metadata, the tape run and signed answer
+decoding. The budget proof uses the same manuscript exponent for the
+original vertex count.
+
+The combined audit imports this certificate alongside `DSPP`. The
+focused runs use the checked counting cache and the earlier graph,
+structure and recovery objects. The focused replay freshly checks the
+root, join, composition and power proofs, the wire certificates and the
+combined audit. The probes cover the original regression, a successful
+measured join and replay, and public wire validation and unreachable
+dispatch.
+
+The six harness tests passed. The integrated replay verified 1,047
+pinned sources, the license and notice, the compiler and package
+revisions, and all 633 cache keys. Its 45 axiom listings cover the five
+upstream, six outer and 34 combined declarations. Each uses
+`propext`, `Classical.choice` and `Quot.sound`.
+
+```powershell
+python -B -X utf8 .counting/test_build.py -q
+$slot = "$env:USERPROFILE/agent-skills/cycle-router/heavy_slot.py"
+python -X utf8 $slot run --floor-gb 4 --need-gb 5 --name sparse-join-integration --log .heavy/sparse-join-integration.log -- python -B -X utf8 tracks/exponent-lean-sparse-solver/replay_outer.py --time-limit 1200 --keep-going DSPP.Sparse.SolverPreparedTape DSPP.Sparse.SolverOuterRoot DSPP.Sparse.SolverOuterJoin DSPP.Sparse.SolverOuterComposition
+python -X utf8 $slot run --floor-gb 4 --need-gb 5 --name sparse-join-integration --log .heavy/sparse-join-integrated-bounds.log -- python -B -X utf8 tracks/exponent-lean-sparse-solver/replay_outer.py --time-limit 900 DSPP.Sparse.SolverOuterPower DSPP.Sparse.SolverWireCertificate
+python -B -X utf8 -c "import shutil; from pathlib import Path; shutil.copytree(Path('.lake/sparse-outer/lib'), Path('.lake/sparse-focus/lib'), dirs_exist_ok=True)"
+python -X utf8 $slot run --floor-gb 4 --need-gb 5 --name sparse-join-integration --log .heavy/sparse-join-integrated-final.log -- python -B -X utf8 tracks/exponent-lean-sparse-solver/verify_sparse.py --focused --from-module DSPP.Sparse.SolverOuterCertificate --time-limit 1200
+```

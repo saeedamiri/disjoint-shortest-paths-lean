@@ -14,6 +14,8 @@ sys.path.insert(0, str(ROOT / '.counting'))
 import build
 from windows_job import contain_process_tree
 
+VERIFY_MODULE = 'tracks.exponent-lean-sparse-solver.Verify'
+
 MODULES = (
     'DSPP.Logarithmic.RationalPrecision',
     'DSPP.Logarithmic.ArithmeticTrace',
@@ -31,6 +33,7 @@ MODULES = (
     'DSPP.Sparse.SolverOuterExtract',
     'DSPP.Sparse.SolverOuterFront',
     'DSPP.Sparse.SolverOuterDriver',
+    'DSPP.Sparse.SolverPreparedTape',
     'DSPP.Sparse.SolverRecovery',
     'DSPP.Sparse.SolverStructuralScans',
     'DSPP.Sparse.SolverStructuralRows',
@@ -46,8 +49,12 @@ MODULES = (
     'DSPP.Sparse.SolverOuterJoin',
     'DSPP.Sparse.SolverOuterComposition',
     'DSPP.Sparse.SolverOuterPower',
+    'DSPP.Sparse.SolverWireCertificate',
     'DSPP.Sparse.SolverOuterCertificate',
     'DSPP.Sparse.SolverOuterChecks',
+    'DSPP',
+    'DSPP.Sparse.SolverChecks',
+    VERIFY_MODULE,
 )
 
 

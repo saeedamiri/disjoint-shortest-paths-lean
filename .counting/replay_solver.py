@@ -21,6 +21,7 @@ REQUIRED_AUDITS = {
     "DSPP.Sparse.exists_concrete_rational_solver",
     "DSPP.Sparse.exists_rational_solver_bit_envelope",
     "DSPP.Sparse.exists_rational_wire_driver",
+    "DSPP.Sparse.exists_measured_rational_wire_driver",
 }
 
 
