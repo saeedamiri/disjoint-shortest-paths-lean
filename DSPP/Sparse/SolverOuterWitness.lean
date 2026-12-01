@@ -1,0 +1,506 @@
+import DSPP.Sparse.SolverStructuralCells
+import DSPP.Sparse.SolverReplay
+
+namespace DSPP.Sparse.EncodedTable
+
+open Logarithmic CrossingPattern Structural
+
+variable {V : Type*} [Fintype V] [DecidableEq V] {n k : ℕ} {G : Instance V k}
+
+/-- Every node denotes a nonempty path. An absent handle denotes the empty
+path. Concatenation stores two handles and shares their existing vertices.
+Only the selected root paths need to be traversed to write their output. -/
+inductive PathRope (V : Type*) where
+  | vertex (v : V)
+  | append (left right : PathRope V)
+
+def PathRope.vertices : PathRope V → List V
+  | .vertex v => [v]
+  | .append left right => left.vertices ++ right.vertices
+
+def ropeVertices (r : Option (PathRope V)) : List V := (r.map PathRope.vertices).getD []
+
+private def appendRopes (left right : Option (PathRope V)) : Option (PathRope V) :=
+  match left, right with
+  | none, r => r
+  | l, none => l
+  | some l, some r => some (.append l r)
+
+@[simp] private theorem appendRopes_result (left right : Option (PathRope V)) :
+    ropeVertices (appendRopes left right) = ropeVertices left ++ ropeVertices right := by
+  cases left <;> cases right <;> simp [appendRopes, ropeVertices, PathRope.vertices]
+
+private def PathRope.flatten (field : ℕ) : PathRope V → List V → Run (List V)
+  | .vertex v, tail => (v :: tail, 8 * field)
+  | .append left right, tail =>
+    let b := right.flatten field tail
+    let a := left.flatten field b.1
+    (a.1, a.2 + b.2 + 8 * field)
+
+private theorem PathRope.flatten_result (field : ℕ) (rope : PathRope V) (tail : List V) :
+    (rope.flatten field tail).1 = rope.vertices ++ tail := by
+  induction rope generalizing tail with
+  | vertex v => rfl
+  | append left right ihL ihR =>
+    simp only [PathRope.flatten, PathRope.vertices, ihL, ihR, List.append_assoc]
+
+private theorem PathRope.flatten_work (field : ℕ) (rope : PathRope V) (tail : List V) :
+    (rope.flatten field tail).2 + 8 * field = rope.vertices.length * (16 * field) := by
+  induction rope generalizing tail with
+  | vertex v => simp [PathRope.flatten, PathRope.vertices]; omega
+  | append left right ihL ihR =>
+    simp only [PathRope.flatten, PathRope.vertices, List.length_append, Nat.add_mul]
+    have a := ihL ((right.flatten field tail).1)
+    have b := ihR tail
+    omega
+
+def flattenRope (field : ℕ) (r : Option (PathRope V)) : Run (List V) :=
+  match r with
+  | none => ([], field)
+  | some rope =>
+    let out := rope.flatten field []
+    (out.1, out.2 + field)
+
+@[simp] theorem flattenRope_result (field : ℕ) (r : Option (PathRope V)) :
+    (flattenRope field r).1 = ropeVertices r := by
+  cases r <;> simp [flattenRope, ropeVertices, PathRope.flatten_result]
+
+theorem flattenRope_work (field : ℕ) (r : Option (PathRope V)) :
+    (flattenRope field r).2 ≤ (ropeVertices r).length * (16 * field) + field := by
+  cases r with
+  | none => simp [flattenRope, ropeVertices]
+  | some rope =>
+    have h := rope.flatten_work field []
+    simp only [flattenRope, ropeVertices, Option.map_some, Option.getD_some]
+    omega
+
+private def findWithWork {α : Type*} (field : ℕ) (test : α → Run Bool) :
+    List α → Run (Option α)
+  | [] => (none, field)
+  | a :: as =>
+    let check := test a
+    if check.1 then (some a, check.2 + 5 * field)
+    else
+      let out := findWithWork field test as
+      (out.1, check.2 + out.2 + 5 * field)
+
+@[simp] private theorem findWithWork_result {α : Type*} (field : ℕ) (test : α → Run Bool)
+    (xs : List α) : (findWithWork field test xs).1 = xs.find? (fun a => (test a).1) := by
+  induction xs with
+  | nil => rfl
+  | cons a xs ih => cases h : (test a).1 <;> simp [findWithWork, List.find?_cons, h, ih]
+
+private theorem findWithWork_work {α : Type*} (field cap : ℕ) (test : α → Run Bool)
+    (xs : List α) (h : ∀ a ∈ xs, (test a).2 ≤ cap) :
+    (findWithWork field test xs).2 ≤ xs.length * (cap + 5 * field) + field := by
+  induction xs with
+  | nil => simp [findWithWork]
+  | cons a xs ih =>
+    have hh := h a (by simp)
+    have ht := ih (fun b hb => h b (List.mem_cons_of_mem _ hb))
+    simp only [findWithWork, List.length_cons, Nat.succ_mul]
+    split <;> omega
+
+inductive ReplayPaths (V : Type*) (k : ℕ) where
+  | singleton
+  | stored (paths : List (Demand V k × Option (PathRope V)))
+
+def ReplayPaths.read (field : ℕ) (d : Demand V k) : ReplayPaths V k → Run (Option (PathRope V))
+  | .singleton => (some (.vertex d.2.1), 8 * field)
+  | .stored paths =>
+    let r := findWithWork field (fun rec => (decide (rec.1 = d), 8 * field)) paths
+    ((r.1.map Prod.snd).getD none, r.2 + 4 * field)
+
+def ReplayPaths.witness (P : ReplayPaths V k) : TableWitness V k :=
+  fun d => ropeVertices (P.read 0 d).1
+
+theorem ReplayPaths.read_result (field : ℕ) (P : ReplayPaths V k) (d : Demand V k) :
+    ropeVertices (P.read field d).1 = P.witness d := by
+  cases P <;> simp [ReplayPaths.witness, ReplayPaths.read]
+
+theorem ReplayPaths.read_work (field cap : ℕ) (P : ReplayPaths V k)
+    (d : Demand V k) (h : ∀ paths, P = .stored paths → paths.length ≤ cap) :
+    (P.read field d).2 ≤ cap * (13 * field) + 8 * field := by
+  cases P with
+  | singleton => exact Nat.le_add_left _ _
+  | stored paths =>
+    have hLen := h paths rfl
+    have hRead := findWithWork_work field (8 * field)
+      (fun rec : Demand V k × Option (PathRope V) => (decide (rec.1 = d), 8 * field))
+      paths (fun _ _ => le_rfl)
+    have hMul := Nat.mul_le_mul_right (13 * field) hLen
+    have he : 8 * field + 5 * field = 13 * field := by omega
+    rw [he] at hRead
+    unfold ReplayPaths.read
+    dsimp only
+    omega
+
+private def chainWithWork (field : ℕ) (i : Fin k) (target : V) :
+    V → List (V × V) → Run (List (Demand V k))
+  | u, [] => ([(i, u, target)], 8 * field)
+  | u, e :: es =>
+    let out := chainWithWork field i target e.2 es
+    ((i, u, e.1) :: out.1, out.2 + 8 * field)
+
+private theorem chainWithWork_spec (field : ℕ) (i : Fin k) (u target : V) (es : List (V × V)) :
+    (chainWithWork field i target u es).1 = chainL i u es target ∧
+      (chainWithWork field i target u es).2 = (es.length + 1) * (8 * field) ∧
+      (chainWithWork field i target u es).1.length = es.length + 1 := by
+  induction es generalizing u with
+  | nil => simp [chainWithWork, chainL]
+  | cons e es ih =>
+    rcases ih e.2 with ⟨hValue, hWork, hLen⟩
+    simp only [chainWithWork, chainL, List.length_cons, hLen, hWork, hValue, true_and]
+    constructor <;> first | ring | omega
+
+def subChainWithWork (field : ℕ) (code : List (ArcDemand V k)) (d : Demand V k) :
+    Run (List (Demand V k)) :=
+  let assigned := filterRun field (fun e => (decide (e.2 = d), 8 * field)) code
+  let arcs := mapRun field (fun e : ArcDemand V k => (e.1, 2 * field)) assigned.1
+  let out := chainWithWork field d.1 d.2.2 d.2.1 arcs.1
+  (out.1, assigned.2 + arcs.2 + out.2)
+
+@[simp] theorem subChainWithWork_result (field : ℕ) (code : List (ArcDemand V k)) (d : Demand V k) :
+    (subChainWithWork field code d).1 = subChain code d := by
+  have h : (code.filter fun e => decide (e.2 = d)).map Prod.fst = assignedArcs code d := by
+    induction code with
+    | nil => rfl
+    | cons e es ih => by_cases q : e.2 = d <;> simp [List.filter_cons, assignedArcs, q, ← ih]
+  simp [subChainWithWork, subChain, (chainWithWork_spec ..).1, h]
+
+theorem subChainWithWork_le (field : ℕ) (code : List (ArcDemand V k)) (d : Demand V k) :
+    (subChainWithWork field code d).2 ≤ (29 * code.length + 10) * field ∧
+      (subChainWithWork field code d).1.length ≤ code.length + 1 := by
+  let chosen := filterRun field (fun e : ArcDemand V k => (decide (e.2 = d), 8 * field)) code
+  let arcs := mapRun field (fun e : ArcDemand V k => (e.1, 2 * field)) chosen.1
+  have hF := filterRun_work field (8 * field) _ code (fun e _ => le_rfl)
+  have hf : chosen.1.length ≤ code.length := by
+    rw [filterRun_result]
+    exact List.length_filter_le _ _
+  have hA := mapRun_work field (2 * field) (fun e : ArcDemand V k => (e.1, 2 * field)) chosen.1
+    (fun _ _ => le_rfl)
+  have ha : arcs.1.length ≤ code.length := by simpa [arcs] using hf
+  have hM := Nat.mul_le_mul_right (7 * field) hf
+  have hC := Nat.mul_le_mul_right (8 * field) (Nat.add_le_add_right ha 1)
+  have hS := chainWithWork_spec field d.1 d.2.1 d.2.2 arcs.1
+  change chosen.2 + arcs.2 + (chainWithWork field d.1 d.2.2 d.2.1 arcs.1).2 ≤
+      (29 * code.length + 10) * field ∧
+    (chainWithWork field d.1 d.2.2 d.2.1 arcs.1).1.length ≤ code.length + 1
+  rw [hS.2.1, hS.2.2]
+  refine ⟨?_, by omega⟩
+  change chosen.2 ≤ _ at hF
+  change arcs.2 ≤ _ at hA
+  rw [show (29 * code.length + 10) * field =
+      code.length * (8 * field + 6 * field) + field +
+      (code.length * (7 * field) + field) + (code.length + 1) * (8 * field) by ring]
+  have he : 2 * field + 5 * field = 7 * field := by omega
+  rw [he] at hA
+  omega
+
+private def appendWithWork {α : Type*} (field : ℕ) (ys : List α) : List α → Run (List α)
+  | [] => (ys, field)
+  | x :: xs =>
+    let tail := appendWithWork field ys xs
+    (x :: tail.1, tail.2 + 5 * field)
+
+private theorem appendWithWork_spec {α : Type*} (field : ℕ) (xs ys : List α) :
+    (appendWithWork field ys xs).1 = xs ++ ys ∧
+      (appendWithWork field ys xs).2 = field + xs.length * (5 * field) := by
+  induction xs with
+  | nil => simp [appendWithWork]
+  | cons x xs ih =>
+    simp only [appendWithWork, List.cons_append, List.length_cons, Nat.add_mul, Nat.one_mul, ih.1, ih.2]
+
+private def flatMapWithWork {α β : Type*} (field : ℕ) (run : α → Run (List β)) :
+    List α → Run (List β)
+  | [] => ([], field)
+  | a :: as =>
+    let hit := run a
+    let rest := flatMapWithWork field run as
+    let joined := appendWithWork field rest.1 hit.1
+    (joined.1, hit.2 + rest.2 + joined.2 + 5 * field)
+
+@[simp] private theorem flatMapWithWork_result {α β : Type*} (field : ℕ)
+    (run : α → Run (List β)) (xs : List α) :
+    (flatMapWithWork field run xs).1 = xs.flatMap (fun x => (run x).1) := by
+  induction xs with
+  | nil => rfl
+  | cons a as ih => simp only [flatMapWithWork, (appendWithWork_spec ..).1, List.flatMap_cons, ih]
+
+private theorem flatMapWithWork_work {α β : Type*} (field work size : ℕ)
+    (run : α → Run (List β)) (xs : List α)
+    (h : ∀ a ∈ xs, (run a).2 ≤ work ∧ (run a).1.length ≤ size) :
+    (flatMapWithWork field run xs).2 ≤ field + xs.length * (work + size * (5 * field) + 6 * field) ∧
+      (flatMapWithWork field run xs).1.length ≤ xs.length * size := by
+  induction xs with
+  | nil => simp [flatMapWithWork]
+  | cons a as ih =>
+    have hh := h a (by simp)
+    have ht := ih (fun a ha => h a (List.mem_cons_of_mem _ ha))
+    have hMul := Nat.mul_le_mul_right (5 * field) hh.2
+    simp only [flatMapWithWork, (appendWithWork_spec ..).1, (appendWithWork_spec ..).2,
+      List.length_append, List.length_cons, Nat.add_mul, Nat.one_mul]
+    exact ⟨by omega, by omega⟩
+
+/-- In the representation of a finite set as an unordered list, a full
+membership scan costs at most this many field operations. -/
+private def setMemWithWork (field : ℕ) (v : V) (A : Finset V) : Run Bool :=
+  (decide (v ∈ A), A.card * (4 * field) + 2 * field)
+
+theorem setMemWithWork_refines (field : ℕ) (v : V) (A : Finset V)
+    (as : List V) (h : (as : Multiset V) = A.val) :
+    (memRun field field v as).1 = (setMemWithWork field v A).1 ∧
+      (memRun field field v as).2 ≤ (setMemWithWork field v A).2 := by
+  have hLen : as.length = A.card := congrArg Multiset.card h
+  have hMem : v ∈ as ↔ v ∈ A := by
+    change v ∈ (as : Multiset V) ↔ v ∈ A.val
+    rw [h]
+  constructor
+  · simp [setMemWithWork, hMem]
+  · have hm := memRun_work field field v as
+    change _ ≤ A.card * (4 * field) + 2 * field
+    rw [← hLen]
+    exact hm.trans_eq (by ring)
+
+def replayChildKeyWithWork (field : ℕ) (ds : List (Demand V k)) (code : List (ArcDemand V k))
+    (A : Finset V) : Run (Finset (Demand V k)) :=
+  let chains := flatMapWithWork field (subChainWithWork field code) ds
+  let pieces := filterRun field (fun d => setMemWithWork field d.2.1 A) chains.1
+  let key := dedupSetRun field (fun a b : Demand V k => (decide (a = b), 8 * field))
+    (fun _ _ => rfl) pieces.1
+  (key.1, chains.2 + pieces.2 + key.2 + 8 * field)
+
+@[simp] theorem replayChildKeyWithWork_result (field : ℕ) (ds : List (Demand V k))
+    (code : List (ArcDemand V k)) (A : Finset V) :
+    (replayChildKeyWithWork field ds code A).1 = replayChildKey ds code A := by
+  simp [replayChildKeyWithWork, replayChildKey, allChains, childPieces, setMemWithWork]
+
+private def readPieceWithWork (field : ℕ) (cs : List (Finset V))
+    (records : List (Finset V × ReplayPaths V k)) (d : Demand V k) :
+    Run (Option (PathRope V)) :=
+  let owner := findWithWork field (fun A => setMemWithWork field d.2.1 A) cs
+  match owner.1 with
+  | none => (none, owner.2 + 4 * field)
+  | some A =>
+    let record := findWithWork field (fun (rec : Finset V × ReplayPaths V k) =>
+      sameFinsetRun field field rec.1 A) records
+    match record.1 with
+    | none => (none, owner.2 + record.2 + 8 * field)
+    | some rec =>
+      let out := rec.2.read field d
+      (out.1, owner.2 + record.2 + out.2 + 8 * field)
+
+private theorem listFind_map_result {α β : Type*} (f : α → β) (test : β → Bool) (xs : List α) :
+    (xs.map f).find? test = (xs.find? (test ∘ f)).map f := by
+  induction xs with
+  | nil => rfl
+  | cons a xs ih => cases h : test (f a) <;> simp [List.find?_cons, h, ih]
+
+private theorem readPieceWithWork_result (field : ℕ) (cs : List (Finset V))
+    (records : List (Finset V × ReplayPaths V k)) (d : Demand V k) :
+    ropeVertices (readPieceWithWork field cs records d).1 =
+      match owner cs d.2.1 with
+      | none => []
+      | some A =>
+        ((((records.map fun rec => (rec.1, rec.2.witness)).find? fun rec => decide (rec.1 = A)).map
+          Prod.snd).getD (fun _ => [])) d := by
+  unfold readPieceWithWork owner
+  dsimp only
+  simp only [findWithWork_result, listFind_map_result, setMemWithWork, sameFinsetRun_result]
+  split
+  · rfl
+  · rename_i A _
+    change (ropeVertices (match records.find? (fun rec => decide (rec.1 = A)) with
+      | none => (none, _)
+      | some rec => ((rec.2.read field d).1, _)).1) = _
+    cases h : records.find? (fun rec => decide (rec.1 = A)) with
+    | none => rfl
+    | some rec => exact rec.2.read_result field d
+
+private def foldRopesWithWork {α : Type*} (field : ℕ) (run : α → Run (Option (PathRope V))) :
+    List α → Run (Option (PathRope V))
+  | [] => (none, field)
+  | a :: as =>
+    let r := run a
+    let s := foldRopesWithWork field run as
+    (appendRopes r.1 s.1, r.2 + s.2 + 8 * field)
+
+private theorem foldRopesWithWork_result {α : Type*} (field : ℕ) (run : α → Run (Option (PathRope V))) (xs : List α) :
+    ropeVertices (foldRopesWithWork field run xs).1 = xs.flatMap (fun a => ropeVertices (run a).1) := by
+  induction xs with
+  | nil => rfl
+  | cons a as ih => simp only [foldRopesWithWork, List.flatMap_cons, appendRopes_result, ih]
+
+def concatPathsWithWork (field : ℕ) (ds : List (Demand V k)) (cs : List (Finset V))
+    (records : List (Finset V × ReplayPaths V k)) (code : List (ArcDemand V k)) :
+    Run (ReplayPaths V k) :=
+  let paths := mapRun field (fun d =>
+    let chain := subChainWithWork field code d
+    let out := foldRopesWithWork field (readPieceWithWork field cs records) chain.1
+    ((d, out.1), chain.2 + out.2 + 6 * field)) ds
+  (.stored paths.1, paths.2 + 3 * field)
+
+theorem concatPathsWithWork_result (field : ℕ) (ds : List (Demand V k)) (cs : List (Finset V))
+    (records : List (Finset V × ReplayPaths V k)) (code : List (ArcDemand V k)) :
+    (concatPathsWithWork field ds cs records code).1.witness =
+      concatReplayPaths ds cs (records.map fun r => (r.1, r.2.witness)) code := by
+  funext d
+  unfold concatPathsWithWork ReplayPaths.witness ReplayPaths.read concatReplayPaths storePaths
+  dsimp only
+  simp only [findWithWork_result, mapRun_result, listFind_map_result, subChainWithWork_result]
+  cases h : ds.find? (fun e => decide (e = d)) with
+  | none => rfl
+  | some e =>
+    simp only [Function.comp_def, h, Option.map_some, Option.getD_some]
+    rw [foldRopesWithWork_result]
+    congr 1
+    funext a
+    exact readPieceWithWork_result field cs records a
+
+def replayChainCount (width crossings : ℕ) : ℕ := width * (crossings + 1)
+
+def replayChainBudget (field width crossings : ℕ) : ℕ :=
+  field + width * ((29 * crossings + 10) * field + (crossings + 1) * (5 * field) + 6 * field)
+
+def replayChildKeyBudget (field vertices width crossings : ℕ) : ℕ :=
+  let count := replayChainCount width crossings
+  replayChainBudget field width crossings +
+    (count * (vertices * (4 * field) + 8 * field) + field) +
+    ((count + 1) ^ 2 * (14 * field) + 3 * field) + 8 * field
+
+theorem replayChildKeyWithWork_le (field : ℕ) (ds : List (Demand V k))
+    (code : List (ArcDemand V k)) (A : Finset V) {vertices width crossings : ℕ}
+    (hA : A.card ≤ vertices) (hd : ds.length ≤ width) (hc : code.length ≤ crossings) :
+    (replayChildKeyWithWork field ds code A).2 ≤ replayChildKeyBudget field vertices width crossings := by
+  let sub := subChainWithWork field code
+  let chains := flatMapWithWork field sub ds
+  let predicate := fun d : Demand V k => setMemWithWork field d.2.1 A
+  let pieces := filterRun field predicate chains.1
+  let eq := fun a b : Demand V k => (decide (a = b), 8 * field)
+  let C := replayChainCount width crossings
+  have hSub (d : Demand V k) :
+      (sub d).2 ≤ (29 * crossings + 10) * field ∧ (sub d).1.length ≤ crossings + 1 := by
+    have h := subChainWithWork_le field code d
+    exact ⟨h.1.trans (by gcongr), h.2.trans (Nat.add_le_add_right hc _)⟩
+  have hChains := flatMapWithWork_work field ((29 * crossings + 10) * field) (crossings + 1)
+    sub ds (fun d _ => hSub d)
+  have hWork : chains.2 ≤ replayChainBudget field width crossings :=
+    hChains.1.trans (Nat.add_le_add_left (Nat.mul_le_mul_right _ hd) _)
+  have hLen : chains.1.length ≤ C := hChains.2.trans (Nat.mul_le_mul_right _ hd)
+  have hPredicate (d : Demand V k) : (predicate d).2 ≤ vertices * (4 * field) + 2 * field :=
+    Nat.add_le_add_right (Nat.mul_le_mul_right _ hA) _
+  have hFilter : pieces.2 ≤ C * (vertices * (4 * field) + 8 * field) + field := by
+    refine (filterRun_work field _ predicate chains.1 (fun d _ => hPredicate d)).trans ?_
+    rw [show vertices * (4 * field) + 2 * field + 6 * field = vertices * (4 * field) + 8 * field by ring]
+    exact Nat.add_le_add_right (Nat.mul_le_mul_right _ hLen) _
+  have hP : pieces.1.length ≤ C := by
+    unfold pieces
+    rw [filterRun_result]
+    exact (List.length_filter_le _ _).trans hLen
+  have hDedup : (dedupSetRun field eq (fun _ _ => rfl) pieces.1).2 ≤
+      (C + 1) ^ 2 * (14 * field) + 3 * field := by
+    refine (dedupSetRun_work field (8 * field) eq (fun _ _ => rfl) pieces.1
+      (fun _ _ _ _ => le_rfl)).trans ?_
+    rw [show 8 * field + 6 * field = 14 * field by ring]
+    gcongr
+  unfold replayChildKeyWithWork replayChildKeyBudget
+  exact Nat.add_le_add_right (Nat.add_le_add (Nat.add_le_add hWork hFilter) hDedup) _
+
+private theorem foldRopesWithWork_work {α : Type*} (field cap : ℕ)
+    (run : α → Run (Option (PathRope V))) (xs : List α) (h : ∀ a ∈ xs, (run a).2 ≤ cap) :
+    (foldRopesWithWork field run xs).2 ≤ field + xs.length * (cap + 8 * field) := by
+  induction xs with
+  | nil => simp [foldRopesWithWork]
+  | cons a xs ih =>
+    have hh := h a (by simp)
+    have ht := ih (fun a ha => h a (List.mem_cons_of_mem _ ha))
+    simp only [foldRopesWithWork, List.length_cons, Nat.add_mul, Nat.one_mul]
+    omega
+
+def replayReadBudget (field vertices arity width : ℕ) : ℕ :=
+  let same := 2 * vertices * (vertices * (4 * field) + 5 * field) + 3 * field
+  (arity * (vertices * (4 * field) + 7 * field) + field) +
+    (arity * (same + 5 * field) + field) + (width * (13 * field) + 8 * field) + 8 * field
+
+def replayConcatBudget (field vertices arity width crossings : ℕ) : ℕ :=
+  let read := replayReadBudget field vertices arity width
+  width * ((29 * crossings + 10) * field + field + (crossings + 1) * (read + 8 * field) +
+    11 * field) + 4 * field
+
+private theorem readPieceWithWork_le (field vertices arity width : ℕ) (d : Demand V k)
+    (cs : List (Finset V)) (records : List (Finset V × ReplayPaths V k))
+    (hc : cs.length ≤ arity) (hr : records.length ≤ arity)
+    (hC : ∀ A ∈ cs, A.card ≤ vertices)
+    (hR : ∀ r ∈ records, r.1.card ≤ vertices ∧ ∀ ps, r.2 = .stored ps → ps.length ≤ width) :
+    (readPieceWithWork field cs records d).2 ≤ replayReadBudget field vertices arity width := by
+  let test := fun A => setMemWithWork field d.2.1 A
+  let found := findWithWork field test cs
+  have hFound : found.2 ≤ arity * (vertices * (4 * field) + 7 * field) + field := by
+    refine (findWithWork_work field (vertices * (4 * field) + 2 * field) test cs ?_).trans ?_
+    · intro A hA
+      exact Nat.add_le_add_right (Nat.mul_le_mul_right _ (hC A hA)) _
+    · rw [show vertices * (4 * field) + 2 * field + 5 * field = vertices * (4 * field) + 7 * field by ring]
+      exact Nat.add_le_add_right (Nat.mul_le_mul_right _ hc) _
+  unfold readPieceWithWork
+  change ((match found.1 with | none => _ | some A => _) : Run (Option (PathRope V))).2 ≤ _
+  unfold replayReadBudget
+  dsimp only
+  cases hF : found.1 with
+  | none => dsimp only; omega
+  | some A =>
+    have hA := hC A (List.mem_of_find?_eq_some ((findWithWork_result field test cs).symm.trans hF))
+    let testRec := fun (r : Finset V × ReplayPaths V k) => sameFinsetRun field field r.1 A
+    let result := findWithWork field testRec records
+    let same := 2 * vertices * (vertices * (4 * field) + 5 * field) + 3 * field
+    have hRec : result.2 ≤ arity * (same + 5 * field) + field := by
+      apply (findWithWork_work field same testRec records ?_).trans
+      · exact Nat.add_le_add_right (Nat.mul_le_mul_right _ hr) _
+      · intro r hr
+        have h := sameFinsetRun_work field field r.1 A (hR r hr).1 hA
+        exact h.trans_eq (by unfold same; ring)
+    change ((match result.1 with | none => _ | some rec => _) : Run (Option (PathRope V))).2 ≤ _
+    cases hHit : result.1 with
+    | none => dsimp only; unfold same at hRec; omega
+    | some rec =>
+      have hMem := List.mem_of_find?_eq_some ((findWithWork_result field testRec records).symm.trans hHit)
+      have hRead := ReplayPaths.read_work field width rec.2 d (hR rec hMem).2
+      dsimp only
+      unfold same at hRec
+      omega
+
+theorem concatPathsWithWork_le (field vertices arity width crossings : ℕ)
+    (ds : List (Demand V k)) (cs : List (Finset V)) (records : List (Finset V × ReplayPaths V k))
+    (code : List (ArcDemand V k)) (hd : ds.length ≤ width) (hcode : code.length ≤ crossings)
+    (hc : cs.length ≤ arity) (hr : records.length ≤ arity)
+    (hC : ∀ A ∈ cs, A.card ≤ vertices)
+    (hR : ∀ r ∈ records, r.1.card ≤ vertices ∧ ∀ ps, r.2 = .stored ps → ps.length ≤ width) :
+    (concatPathsWithWork field ds cs records code).2 ≤ replayConcatBudget field vertices arity width crossings := by
+  let read := replayReadBudget field vertices arity width
+  let cap := (29 * crossings + 10) * field + field + (crossings + 1) * (read + 8 * field) + 6 * field
+  let scan := fun d : Demand V k =>
+    let chain := subChainWithWork field code d
+    let out := foldRopesWithWork field (readPieceWithWork field cs records) chain.1
+    ((d, out.1), chain.2 + out.2 + 6 * field)
+  have hScan (d : Demand V k) : (scan d).2 ≤ cap := by
+    let chain := subChainWithWork field code d
+    have hs := subChainWithWork_le field code d
+    have hLen : chain.1.length ≤ crossings + 1 := hs.2.trans (Nat.add_le_add_right hcode _)
+    have hChain : chain.2 ≤ (29 * crossings + 10) * field := hs.1.trans (by gcongr)
+    have hFold := foldRopesWithWork_work field read (readPieceWithWork field cs records) chain.1
+      (fun d _ => readPieceWithWork_le field vertices arity width d cs records hc hr hC hR)
+    have hf := hFold.trans (Nat.add_le_add_left (Nat.mul_le_mul_right _ hLen) _)
+    exact Nat.add_le_add_right (Nat.add_le_add hChain hf) _
+  have hm := (mapRun_work field cap scan ds (fun d _ => hScan d)).trans
+    (Nat.add_le_add_right (Nat.mul_le_mul_right _ hd) _)
+  exact (Nat.add_le_add_right hm _).trans_eq (by unfold cap read replayConcatBudget; ring)
+
+theorem concatPathsWithWork_shape (field : ℕ) (ds : List (Demand V k)) (cs : List (Finset V))
+    (records : List (Finset V × ReplayPaths V k)) (code : List (ArcDemand V k))
+    {paths : List (Demand V k × Option (PathRope V))}
+    (h : (concatPathsWithWork field ds cs records code).1 = .stored paths) :
+    paths.length = ds.length := by
+  unfold concatPathsWithWork at h
+  obtain rfl := ReplayPaths.stored.inj h
+  simp
+
+end DSPP.Sparse.EncodedTable

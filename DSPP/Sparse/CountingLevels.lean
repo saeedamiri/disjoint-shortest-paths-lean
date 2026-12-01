@@ -3,7 +3,7 @@ import Mathlib.Algebra.Order.Monoid.Unbundled.Pow
 
 namespace DSPP.Sparse
 
-private def levelExponent (seed : ℕ) : ℕ → ℕ
+def levelExponent (seed : ℕ) : ℕ → ℕ
   | 0 => seed
   | j + 1 => 2 * levelExponent seed j + 6 * j + 2 * seed
 
@@ -54,7 +54,7 @@ theorem boundedCountingLevel_spec (seed j cutoff : ℕ) :
     some (countingLevel seed j) else none) = _
   exact ite_cond_congr (propext h)
 
-private def firstFailure (fits : ℕ → Bool) : ℕ → ℕ → Option ℕ
+def firstFailure (fits : ℕ → Bool) : ℕ → ℕ → Option ℕ
   | 0, _ => none
   | fuel + 1, start => if fits start then firstFailure fits fuel (start + 1) else some start
 
