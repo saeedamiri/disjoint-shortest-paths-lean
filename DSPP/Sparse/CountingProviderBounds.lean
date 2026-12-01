@@ -112,4 +112,43 @@ theorem scan_budget_le {N ops payload rows A B T a s r degree : ℕ}
       Nat.mul_le_mul (Nat.mul_le_mul_left _ hOps) (Nat.pow_le_pow_left hBoth _)
     _ = _ := by rw [Nat.mul_pow, ← pow_mul, Nat.mul_comm degree e, pow_add]; ring
 
+theorem row_scan_exponent_le (k degree : ℕ) [NeZero k] (hH : 2 ≤ harmonicReal k) :
+    ((degree * (2 * rowExponent k (solverWidth k)) : ℕ) : ℝ) ≤
+      64028 * degree * ((k : ℝ) * harmonicReal k / Real.sqrt (Real.logb 2 (harmonicReal k))) := by
+  let H := harmonicReal k
+  let L := Real.sqrt (Real.logb 2 H)
+  have hH₀ : 0 < H := by change 2 ≤ H at hH; linarith
+  have hH₁ : 1 ≤ H := by change 2 ≤ H at hH; linarith
+  have hk : (1 : ℝ) ≤ k := by exact_mod_cast Nat.pos_of_ne_zero (NeZero.ne k)
+  have hS : 1 ≤ Real.sqrt H := by simpa using Real.sqrt_le_sqrt hH₁
+  have hKL : 1 ≤ (k : ℝ) * Real.sqrt H := by nlinarith only [hk, hS, mul_nonneg (sub_nonneg.mpr hk) (sub_nonneg.mpr hS)]
+  have hK : (k : ℝ) ≤ (k : ℝ) * Real.sqrt H := by
+    simpa using mul_le_mul_of_nonneg_left hS (show 0 ≤ (k : ℝ) by positivity)
+  have hWidths := (solverWidth_bounds k).2
+  have hExp : ((2 * rowExponent k (solverWidth k) : ℕ) : ℝ) ≤ 32014 * (k : ℝ) * Real.sqrt H := by
+    unfold rowExponent
+    push_cast
+    change (↑(solverWidth k) : ℝ) ≤ 8000 * k * Real.sqrt H at hWidths
+    nlinarith only [hWidths, hK, hKL]
+  have hLog : Real.logb 2 H ≤ 2 * H := by
+    rw [Real.logb, div_le_iff₀ (by positivity : 0 < Real.log 2)]
+    have hlog2 : (1 / 2 : ℝ) ≤ Real.log 2 := by linarith [Real.log_two_gt_d9]
+    nlinarith only [Real.log_le_sub_one_of_pos hH₀, mul_nonneg hH₀.le (sub_nonneg.mpr hlog2)]
+  have hL₀ : 0 < L := Real.sqrt_pos.mpr (Real.logb_pos (by norm_num) (by change 2 ≤ H at hH; linarith))
+  have hL : L ≤ 2 * Real.sqrt H := by
+    apply Real.sqrt_le_iff.mpr
+    refine ⟨by positivity, ?_⟩
+    rw [mul_pow, Real.sq_sqrt hH₀.le]
+    nlinarith only [hH₀, hLog]
+  have hMedium : (k : ℝ) * Real.sqrt H ≤ 2 * ((k : ℝ) * H / L) := by
+    rw [← mul_div_assoc, le_div_iff₀ hL₀]
+    calc
+      (k : ℝ) * Real.sqrt H * L ≤ (k : ℝ) * Real.sqrt H * (2 * Real.sqrt H) := by gcongr
+      _ = 2 * ((k : ℝ) * H) := by rw [show (k : ℝ) * Real.sqrt H * (2 * Real.sqrt H) =
+        2 * (k : ℝ) * (Real.sqrt H) ^ 2 by ring, Real.sq_sqrt hH₀.le]; ring
+  change ((degree * (2 * rowExponent k (solverWidth k)) : ℕ) : ℝ) ≤ 64028 * degree * ((k : ℝ) * H / L)
+  push_cast
+  have hh := mul_le_mul_of_nonneg_left (hExp.trans (by nlinarith only [hMedium])) (Nat.cast_nonneg degree : 0 ≤ (degree : ℝ))
+  nlinarith only [hh]
+
 end DSPP.Sparse.CountingProvider

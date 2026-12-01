@@ -64,6 +64,38 @@ def encode {n k c x a g : ℕ} (Q : PreparedQueries n k c x a g) : Record :=
       Q.factors.conditions.map fun p => (p.1.val, p.2.val)),
     List.ofFn (groupRecord Q.plan))
 
+def rows (data : Record) : List (List Bool) := data.2.1.2.2.2.2.1
+
+def withoutRows (data : Record) : Record :=
+  let F := data.2.1
+  (data.1, (F.1, F.2.1, F.2.2.1, F.2.2.2.1, [], F.2.2.2.2.2), data.2.2)
+
+private theorem size_bits_le_len (bits : List Bool) : size bits ≤ len bits := by
+  induction bits with
+  | nil => decide
+  | cons b bits ih =>
+    have h : size (b :: bits) = size bits + 2 := by simp
+    rw [h, len_cons, len_bool]
+    omega
+
+private theorem size_words_le_len (words : List (List Bool)) : size words ≤ len words := by
+  induction words with
+  | nil => decide
+  | cons w words ih =>
+    have h := size_bits_le_len w
+    have hCons : size (w :: words) = size w + size words + 1 := by simp <;> omega
+    rw [hCons, len_cons]
+    omega
+
+/-- Separate the serialized row section from the other records. The row word
+is retained twice in addition to its contribution to the encoded input. -/
+theorem record_footprint_le (data : Record) :
+    len data + 2 * size data ≤ len (withoutRows data) + 2 * size (withoutRows data) + 3 * len (rows data) := by
+  have h := size_words_le_len (rows data)
+  rcases data with ⟨width, ⟨arcs, allowed, children, alphabet, keys, conditions⟩, groups⟩
+  simp only [withoutRows, rows, len_pair, size_prod, Prod.fst, Prod.snd] at h ⊢
+  omega
+
 theorem getD_ofFn {α : Type} {n : ℕ} (f : Fin n → α) (i : Fin n) (fallback : α) :
     (List.ofFn f).getD i.val fallback = f i := by
   rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simpa using i.isLt)]

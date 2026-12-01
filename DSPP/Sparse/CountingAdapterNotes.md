@@ -100,13 +100,29 @@ present bit and searches those keys on the tape. Its four answers are
 compared to the first projection of `PreparedQueries.wire`, whose second
 projection remains the abstract price of the existing callback. The tape
 simulation includes the full retained record in each transition's polynomial
-overhead. `CountingProviderBounds` gives a coarse exponent for the serialized
-positive keys and an explicit exponent increase for a fixed-degree tape
-polynomial. `CountingProviderPoly` needs the pinned list closure modules, and
-`CountingProviderSimulation` needs the pinned `stPolyPlug` certificate.
+overhead. `CountingProviderMetadata` separates the row section and bounds the
+other records by the fourth power of the dimension envelope. The serialized
+positive keys have exponent at most `2 * (4*k + 2*width + 3)` in `n + 2`.
+For per-operation tape degree `degree`, the exponent becomes the operation
+exponent plus `degree` times the maximum of the row and other workspace
+exponents. `CountingProviderBounds` expresses these estimates and absorbs
+the row exponent using the harmonic height. `CountingProviderFuel` bounds
+the binary fuel length by a fixed sixth power of the metadata size.
+
+The focused provider runner is `.lake/check_provider.ps1`. It takes the
+granted deadline as a Unix timestamp and checks the record, executable
+provider, native guards, agreement, and fuel modules in that order. The
+provider modules remain drafts until replay. `CountingProviderPoly` needs
+the pinned list closure modules, and `CountingProviderSimulation` needs the
+pinned `stPolyPlug` certificate. `CountingProviderGrouping` uses that
+composition with the actual grouped machine once its imports are built.
 
 The wrapper's `Exact` statement is independent of `TapeMeter`. To obtain
 `Counted`, connect the compiled run to the meter, bound the encoded context
 and provider space by the solver inputs, and account for metadata conversion
 and exact output decoding. A standalone evaluator also needs fixed numeral
-values for the piece constants and the fuel exponents.
+values for the piece constants and the fuel exponents. The tape theorem
+applies to the represented provider. The numerical `Counted` interface
+accepts an arbitrary priced callback and does not contain its finite record.
+The solver's closed tape theorem must therefore use the prepared-provider
+specialization, alongside the numerical bookkeeping theorem.
