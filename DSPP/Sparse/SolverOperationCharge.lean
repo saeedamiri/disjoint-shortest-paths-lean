@@ -1,6 +1,8 @@
 import DSPP.Sparse.SolverJoinCharge
 import DSPP.Sparse.SolverReplay
 
+set_option maxRecDepth 2000
+
 namespace DSPP.Sparse
 
 theorem EncodedGroupPlan.pricedQueryBound_le_power {g P d b : ℕ}
@@ -14,6 +16,7 @@ theorem EncodedGroupPlan.pricedQueryBound_le_power {g P d b : ℕ}
     have hb' := hb.trans hd
     unfold pricedQueryBound queryUnitBound nodeWork separatorWork EncodedFactors.childWorkBound
       EncodedFactors.childRecordWork EncodedFactors.keyWork
+    dsimp only
     gcongr
   have hpow (i : ℕ) (hi : i ≤ 7) : X ^ i ≤ X ^ 7 := Nat.pow_le_pow_right hX hi
   have h₀ : 1 ≤ X ^ 7 := Nat.one_le_pow _ _ hX
@@ -65,6 +68,7 @@ theorem directUnitCharge_le (d : ℕ) : 1 + d * childWorkBound d d d d d d ≤ 2
   calc
     _ ≤ 1 + D * childWorkBound D D D D D D := by
       unfold childWorkBound childRecordWork keyWork
+      dsimp only
       have h : d ≤ D := by unfold D; omega
       gcongr
     _ ≤ _ := by
@@ -101,11 +105,27 @@ theorem selectValuesPriced_result (counter : EncodedFactors n k c x a → ℕ ×
   | cons j js ih =>
     let p : Fin a → Bool := fun v => decide (0 < (counter (base.setConditions (conditions ++ [(j, v)]))).1)
     let probe : Fin a → Option (Fin a) × ℕ := fun v =>
-      (Option.guard p v, (counter (base.setConditions (conditions ++ [(j, v)]))).2)
+      let out := counter (base.setConditions (conditions ++ [(j, v)]))
+      (if 0 < out.1 then some v else none, out.2)
     let found := countedSearch probe (List.finRange a)
-    have hFind : found.1 = (List.finRange a).find? p := (countedSearch_result _ _).trans List.findSome?_guard
+    have hGuard : (fun v => (probe v).1) = Option.guard p := by
+      funext v
+      simp [probe, Option.guard, p]
+    have hFind : found.1 = (List.finRange a).find? p := by
+      unfold found
+      rw [countedSearch_result, hGuard, List.findSome?_guard]
+    have hFixed (v : Fin a) : (base.setConditions conditions).fix j v =
+        base.setConditions (conditions ++ [(j, v)]) := rfl
     rw [selectValuesPriced, selectValues]
-    change (match found.1 with | none => _ | some v => _).1 = ((List.finRange a).find? p).bind _
+    simp only [hFixed]
+    change (match found.1 with
+      | none => (none, found.2)
+      | some v =>
+        let rest := selectValuesPriced counter base (conditions ++ [(j, v)]) js
+        (rest.1.map (v :: ·), found.2 + rest.2)).1 =
+      ((List.finRange a).find? p).bind (fun v =>
+        ((base.setConditions (conditions ++ [(j, v)])).selectValues (fun F => (counter F).1) js).bind
+          (fun rest => some (v :: rest)))
     rw [← hFind]
     cases h : found.1 with
     | none => rfl
@@ -134,7 +154,7 @@ theorem selectValuesPriced_work (counter : EncodedFactors n k c x a → ℕ × �
     have hFound : found.2 ≤ a * (B + 1) := by
       simpa only [List.length_finRange] using countedSearch_work probe (List.finRange a) B (fun v _ => hProbe v)
     rw [selectValuesPriced]
-    change (match found.1 with | none => _ | some v => _).2 ≤ _
+    change ((match found.1 with | none => _ | some v => _) : Option (List (Fin a)) × ℕ).2 ≤ _
     cases h : found.1 with
     | none =>
       exact hFound.trans (Nat.mul_le_mul_right _ (by simp [Nat.mul_succ]; omega))
@@ -236,6 +256,7 @@ theorem graphPreparationWork_le_power {n c x a parents vertexAccess graphRead d 
   calc
     _ ≤ graphPreparationWork D D D D D D D := by
       unfold graphPreparationWork
+      dsimp only
       have h := show d ≤ D by unfold D; omega
       gcongr <;> omega
     _ ≤ _ := by
@@ -282,6 +303,9 @@ theorem conditioned_direct_power (input : TableInput G) (index : V ≃ Fin n) (t
   rw [mul_pow, ← pow_mul, pow_add]
   ring
 
+-- Unfolding the dependent prepared request exceeds the binder linter's recursion budget.
+set_option linter.constructorNameAsVariable false in
+set_option maxHeartbeats 450000 in
 /-- Bound the native work of a concrete solver query, including every condition
     allowed in a replay prefix. The retained row tape is charged separately. -/
 theorem conditioned_native_power [NeZero k] (M : CountingMachine) (e : ℕ → ℝ) (R : ℝ) (C₀ C₁ j : ℕ)
@@ -350,28 +374,40 @@ theorem conditioned_native_power [NeZero k] (M : CountingMachine) (e : ℕ → �
       apply (Q.budget_le_dimension hFit hbD).trans
       refine (Nat.pow_le_pow_left hDim 2).trans_eq ?_
       rw [mul_pow, ← pow_mul]
-    exact_mod_cast p
+    have h : (P : ℝ) ≤ ((A ^ 2 * (n + 2) ^ 4 : ℕ) : ℝ) := Nat.cast_le.mpr p
+    simpa only [X, Nat.cast_mul, Nat.cast_pow, Nat.cast_add, Nat.cast_ofNat] using h
   have hX : 1 ≤ X := by unfold X; linarith [show (0 : ℝ) ≤ n from Nat.cast_nonneg n]
+  have hXpos : 0 < X := lt_of_lt_of_le zero_lt_one hX
   have hX4 : (1 : ℝ) ≤ X ^ (4 : ℕ) := one_le_pow₀ hX
   have hExtra : (g : ℝ) * (P + 1) + (2 * K).size + 1 ≤
       ((g : ℝ) * ((A : ℝ) ^ 2 + 1) + (2 * K).size + 1) * X ^ (4 : ℕ) := by
-    rw [add_mul, add_mul, mul_assoc, add_mul, one_mul]
-    gcongr
-    · exact add_le_add hP hX4
-    · simpa using mul_le_mul_of_nonneg_left hX4 (Nat.cast_nonneg ((2 * K).size) : 0 ≤ (↑(2 * K).size : ℝ))
+    have hQ : (P : ℝ) + 1 ≤ ((A : ℝ) ^ 2 + 1) * X ^ (4 : ℕ) := by
+      rw [add_mul, one_mul]
+      exact add_le_add hP hX4
+    have hSize : ((2 * K).size : ℝ) ≤ ((2 * K).size : ℝ) * X ^ (4 : ℕ) := by
+      simpa only [mul_one] using mul_le_mul_of_nonneg_left hX4
+        (Nat.cast_nonneg ((2 * K).size) : (0 : ℝ) ≤ _)
+    rw [add_mul, add_mul, mul_assoc, one_mul]
+    exact add_le_add (add_le_add (mul_le_mul_of_nonneg_left hQ (Nat.cast_nonneg g)) hSize) hX4
   change (out.operations : ℝ) + 1 ≤ (4000000 * (A : ℝ) ^ 14) * X ^ (28 + growth) ∧ _
   constructor
   · refine hop.trans ?_
-    have hPriceR : (price : ℝ) ≤ 1000000 * (A : ℝ) ^ 14 * X ^ (28 : ℕ) := by exact_mod_cast hPrice
+    have hPriceR : (price : ℝ) ≤ 1000000 * (A : ℝ) ^ 14 * X ^ (28 : ℕ) := by
+      have h : (price : ℝ) ≤ ((1000000 * A ^ 14 * (n + 2) ^ 28 : ℕ) : ℝ) := Nat.cast_le.mpr hPrice
+      simpa only [X, Nat.cast_mul, Nat.cast_pow, Nat.cast_add, Nat.cast_ofNat] using h
     calc
-      _ ≤ 4 * (1000000 * (A : ℝ) ^ 14 * X ^ (28 : ℕ)) * X ^ growth := by gcongr
+      _ ≤ 4 * (1000000 * (A : ℝ) ^ 14 * X ^ (28 : ℕ)) * X ^ growth :=
+        mul_le_mul (mul_le_mul_of_nonneg_left hPriceR (by norm_num)) hExp
+          (by positivity) (by positivity)
       _ = _ := by
-        rw [Real.rpow_add (by linarith : 0 < X), Real.rpow_ofNat]
+        rw [Real.rpow_add hXpos, Real.rpow_ofNat]
         ring
   · apply hstate.trans
     calc
       _ ≤ 2 * X ^ growth +
-          (((g : ℝ) * ((A : ℝ) ^ 2 + 1) + (2 * K).size + 1) * X ^ (4 : ℕ)) ^ C₁ := by gcongr
+          (((g : ℝ) * ((A : ℝ) ^ 2 + 1) + (2 * K).size + 1) * X ^ (4 : ℕ)) ^ C₁ :=
+        add_le_add (mul_le_mul_of_nonneg_left hExp (by norm_num))
+          (pow_le_pow_left₀ (by positivity) hExtra C₁)
       _ = _ := by rw [mul_pow, ← pow_mul]
 
 /-- Price a real pattern trial, including its endpoint domains and the grouping
