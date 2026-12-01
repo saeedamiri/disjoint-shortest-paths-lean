@@ -246,21 +246,25 @@ theorem traversalWork_le_power (M : CountingMachine) (level : Option ℕ) (input
   let X := (N : ℝ) + 2
   let r := 12 * k + 2 * width + 1
   let e := (structuralExponent k width : ℝ) + eta
-  have hX : 1 ≤ X := by unfold X; linarith [Nat.cast_nonneg N]
+  have hX : 1 ≤ X := by unfold X; linarith [show (0 : ℝ) ≤ N from Nat.cast_nonneg N]
+  have hXpos : 0 < X := lt_of_lt_of_le zero_lt_one hX
   have hStep : (r : ℝ) + eta + 2 ≤ e := by
     unfold e structuralExponent r
     push_cast
-    linarith [Nat.cast_nonneg k, Nat.cast_nonneg width]
+    linarith only [show (0 : ℝ) ≤ k from Nat.cast_nonneg k, show (0 : ℝ) ≤ width from Nat.cast_nonneg width]
   have hSweep : (sweepSlots N k width sparseLimit B : ℝ) ≤
       patternCoefficient k width sparseLimit * coeffTrial * X ^ e := by
-    have h := sweepSlots_le_power N k width sparseLimit B
-    apply (show (sweepSlots N k width sparseLimit B : ℝ) ≤
-        patternCoefficient k width sparseLimit * X ^ r * (B + sweepConstant k width sparseLimit) by
-      exact_mod_cast h).trans
+    have h : sweepSlots N k width sparseLimit B ≤ patternCoefficient k width sparseLimit *
+        (N + 2) ^ r * (B + sweepConstant k width sparseLimit) := sweepSlots_le_power N k width sparseLimit B
+    have hCast : (sweepSlots N k width sparseLimit B : ℝ) ≤
+        patternCoefficient k width sparseLimit * X ^ r * ((B : ℝ) + sweepConstant k width sparseLimit) := by
+      simpa only [X, Nat.cast_mul, Nat.cast_pow, Nat.cast_add, Nat.cast_ofNat] using (Nat.cast_le (α := ℝ)).mpr h
+    apply hCast.trans
     calc
-      _ ≤ patternCoefficient k width sparseLimit * X ^ r * (coeffTrial * X ^ eta) := by gcongr
+      _ ≤ patternCoefficient k width sparseLimit * X ^ r * (coeffTrial * X ^ eta) :=
+        mul_le_mul_of_nonneg_left hBoundTrial (by positivity)
       _ = patternCoefficient k width sparseLimit * coeffTrial * X ^ ((r : ℝ) + eta) := by
-        rw [Real.rpow_add (by linarith : 0 < X), Real.rpow_natCast]
+        rw [Real.rpow_add hXpos, Real.rpow_natCast]
         ring
       _ ≤ _ := mul_le_mul_of_nonneg_left (Real.rpow_le_rpow_of_exponent_le hX (by linarith)) (by positivity)
   have hReplay' : ((N + 1) * N * C : ℕ) ≤ (N + 2) ^ 2 * C := by
@@ -268,25 +272,33 @@ theorem traversalWork_le_power (M : CountingMachine) (level : Option ℕ) (input
     rw [pow_two]
     exact Nat.mul_le_mul (by omega) (by omega)
   have hRecover : (((N + 1) * N * C : ℕ) : ℝ) ≤ coeffReplay * X ^ e := by
-    apply (show (((N + 1) * N * C : ℕ) : ℝ) ≤ X ^ (2 : ℕ) * C by exact_mod_cast hReplay').trans
+    have hCast : (((N + 1) * N * C : ℕ) : ℝ) ≤ X ^ (2 : ℕ) * C := by
+      simpa only [X, Nat.cast_mul, Nat.cast_pow, Nat.cast_add, Nat.cast_ofNat] using (Nat.cast_le (α := ℝ)).mpr hReplay'
+    apply hCast.trans
     calc
-      _ ≤ X ^ (2 : ℕ) * (coeffReplay * X ^ ((r : ℝ) + eta)) := by gcongr
+      _ ≤ X ^ (2 : ℕ) * (coeffReplay * X ^ ((r : ℝ) + eta)) :=
+        mul_le_mul_of_nonneg_left hBoundReplay (by positivity)
       _ = coeffReplay * X ^ ((r : ℝ) + eta + 2) := by
-        rw [Real.rpow_add (by linarith : 0 < X), Real.rpow_ofNat]
+        rw [← Real.rpow_natCast X 2, Real.rpow_add hXpos ((r : ℝ) + eta) 2]
         ring
       _ ≤ _ := mul_le_mul_of_nonneg_left (Real.rpow_le_rpow_of_exponent_le hX hStep) hCoeffReplay
   have hStructure : (structuralSlots N k width : ℝ) ≤ structuralCoefficient k width * X ^ e := by
-    have h := structuralSlots_le N k width
-    apply (show (structuralSlots N k width : ℝ) ≤ structuralCoefficient k width * X ^ structuralExponent k width by
-      exact_mod_cast h).trans
+    have hCast : (structuralSlots N k width : ℝ) ≤ structuralCoefficient k width * X ^ structuralExponent k width := by
+      simpa only [X, Nat.cast_mul, Nat.cast_pow, Nat.cast_add, Nat.cast_ofNat] using
+        (Nat.cast_le (α := ℝ)).mpr (structuralSlots_le N k width)
+    apply hCast.trans
     rw [← Real.rpow_natCast]
     exact mul_le_mul_of_nonneg_left (Real.rpow_le_rpow_of_exponent_le hX (by unfold e; linarith)) (by positivity)
   have hTraverse := traversalWork_le M level input index T width sparseLimit s t hV trial replay B C hTrial hReplay
   rw [Nat.cast_add]
-  apply (add_le_add_right (show (traversalWork M level input index T width sparseLimit s t trial replay : ℝ) ≤
-      (sweepSlots N k width sparseLimit B : ℝ) + (((N + 1) * N * C : ℕ) : ℝ) by exact_mod_cast hTraverse) _).trans
+  have hCast : (traversalWork M level input index T width sparseLimit s t trial replay : ℝ) ≤
+      (sweepSlots N k width sparseLimit B : ℝ) + (((N + 1) * N * C : ℕ) : ℝ) :=
+    ((Nat.cast_le (α := ℝ)).mpr hTraverse).trans_eq (Nat.cast_add _ _)
+  apply (add_le_add hCast (le_rfl : (structuralSlots N k width : ℝ) ≤ _)).trans
   change _ ≤ (patternCoefficient k width sparseLimit * coeffTrial + coeffReplay + structuralCoefficient k width) * X ^ e
-  rw [add_mul, add_mul]
-  exact add_le_add (add_le_add hSweep hRecover) hStructure
+  calc
+    _ ≤ patternCoefficient k width sparseLimit * coeffTrial * X ^ e + coeffReplay * X ^ e +
+        structuralCoefficient k width * X ^ e := add_le_add (add_le_add hSweep hRecover) hStructure
+    _ = _ := by ring
 
 end DSPP.Sparse.EncodedTable
