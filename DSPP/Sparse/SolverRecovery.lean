@@ -308,4 +308,19 @@ theorem selectValuesCounted_spec (counter : EncodedFactors n k c x a → ℕ)
       rw [hOut, hOld]
       exact ⟨congrArg (Option.map (v :: ·)) hRest.1, hB⟩
 
+def recoverAssignmentCounted (counter : EncodedFactors n k c x a → ℕ) (E : EncodedFactors n k c x a) :
+    Option (EndpointQuery.Assignment x a) × ℕ :=
+  let selected := selectValuesCounted counter E (List.finRange x)
+  (selected.1.bind fun ys => if h : ys.length = x then
+    some (fun j => ys[(Fin.cast h.symm j).val]) else none, selected.2)
+
+theorem recoverAssignmentCounted_spec (counter : EncodedFactors n k c x a → ℕ) (E : EncodedFactors n k c x a) :
+    (recoverAssignmentCounted counter E).1 = E.recoverAssignment counter ∧
+      (recoverAssignmentCounted counter E).2 ≤ a * x + 1 := by
+  obtain ⟨hValue, hCount⟩ := selectValuesCounted_spec counter E (List.finRange x)
+  refine ⟨?_, by simpa only [recoverAssignmentCounted, List.length_finRange] using hCount⟩
+  unfold recoverAssignmentCounted recoverAssignment
+  dsimp only
+  rw [hValue]
+
 end DSPP.Sparse.EncodedFactors

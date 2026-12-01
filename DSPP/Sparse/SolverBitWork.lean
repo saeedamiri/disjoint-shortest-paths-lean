@@ -81,6 +81,43 @@ theorem stages_bits_le (M : CountingMachine) (level : Option ℕ) (input : Table
     have h := h₁.trans (Nat.add_le_add ih h₂)
     simpa only [Nat.succ_mul, Nat.add_mul, Nat.add_assoc] using h
 
+def rowBitExponent (k width : ℕ) : ℕ := 4 * k + 2 * width + 3
+
+def rowBitCoefficient (k width : ℕ) : ℕ := 2 + 6 * (k + 1) ^ width * (k + 2)
+
+theorem stages_bits_le_power (M : CountingMachine) (level : Option ℕ) (input : TableInput G)
+    (index : V ≃ Fin n) (T : Comparisons V k) (width sparseLimit m : ℕ)
+    (hm : m ≤ Fintype.card V) :
+    (stages M level input index T width sparseLimit m).bits + 1 ≤
+      rowBitCoefficient k width * (Fintype.card V + 2) ^ rowBitExponent k width := by
+  let N := Fintype.card V
+  let base := N + 2
+  let coefficient := (k + 1) ^ width
+  let degree := 4 * k + 2 * width
+  have hN : m ≤ base := by unfold base N; omega
+  have hn : n = N := (Fintype.card_fin n).symm.trans (Fintype.card_congr index.symm)
+  have hKey : n + k * n * n + 1 ≤ (k + 2) * base ^ 2 := by
+    rw [hn]
+    have h₀ : N * N ≤ base ^ 2 := by unfold base; nlinarith
+    have h₁ := Nat.mul_le_mul_left k h₀
+    have h₂ : N + 1 ≤ 2 * base ^ 2 := by unfold base; nlinarith
+    nlinarith only [h₁, h₂]
+  have hPower : 1 ≤ base ^ (degree + 3) := Nat.one_le_pow _ _ (by unfold base; omega)
+  have hSlots := rowSlots_le N k width
+  calc
+    _ ≤ 1 + m * rowSlots N k width * (3 * (n + k * n * n + 1)) + 1 :=
+      Nat.add_le_add_right (stages_bits_le M level input index T width sparseLimit m) 1
+    _ ≤ 1 + base * (2 * coefficient * base ^ degree) * (3 * ((k + 2) * base ^ 2)) + 1 := by
+      gcongr
+    _ = 2 + 6 * coefficient * (k + 2) * base ^ (degree + 3) := by
+      rw [pow_add, pow_succ _ 2]
+      ring
+    _ ≤ _ := by
+      change 2 + 6 * coefficient * (k + 2) * base ^ (degree + 3) ≤
+        (2 + 6 * coefficient * (k + 2)) * base ^ (degree + 3)
+      rw [Nat.add_mul]
+      exact Nat.add_le_add_right (by simpa using Nat.mul_le_mul_left 2 hPower) _
+
 end DSPP.Sparse.EncodedTable
 
 namespace DSPP.Logarithmic.Preprocess

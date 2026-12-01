@@ -43,6 +43,63 @@ theorem visitChildren_work {α β : Type*} (visit : α → Option β × ℕ) (as
 variable (M : CountingMachine) (level : Option ℕ) (input : TableInput G) (index : V ≃ Fin n)
     (T : Comparisons V k) (width sparseLimit : ℕ)
 
+def visitTrace (trie : EncodedRowTrie) (ds : List (Demand V k)) (children : Finset (Finset V))
+    (trial conditioned : CrossingPattern V k → ℕ) : Option (List (ArcDemand V k)) × ℕ :=
+  let tested := visitJoin M level input index trie ds children width sparseLimit trial
+  match tested.1 with
+  | none => (none, tested.2)
+  | some p =>
+    let E := encode input index trie p ds (listedChildren input children)
+    let counter := patternCounter M (joinLevel level children.card) (arcIdentifierBits input) E
+    let replayed := EncodedFactors.recoverAssignmentCounted counter E
+    (replayed.1.map (p.codeOf input), tested.2 + replayed.2 * conditioned p)
+
+theorem visitTrace_result (trie : EncodedRowTrie) (ds : List (Demand V k)) (children : Finset (Finset V))
+    (trial conditioned : CrossingPattern V k → ℕ) :
+    (visitTrace M level input index width sparseLimit trie ds children trial conditioned).1 =
+      traceJoin M level input index trie ds children width sparseLimit := by
+  let cs := listedChildren input children
+  let ptest := patternTest M (joinLevel level children.card) input index trie ds cs width
+  let pool := CrossingPattern.enumerate ds cs (joinLimit children.card width sparseLimit)
+  unfold visitTrace traceJoin
+  dsimp only
+  rw [visitJoin_choice]
+  change (match pool.find? ptest with | none => _ | some p => _) =
+    (match pool.find? ptest with | none => _ | some p => _)
+  cases pool.find? ptest with
+  | none => rfl
+  | some p => rw [(EncodedFactors.recoverAssignmentCounted_spec _ _).1]
+
+theorem visitTrace_work (trie : EncodedRowTrie) (ds : List (Demand V k)) {U : Finset V}
+    {children : Finset (Finset V)} (trial conditioned : CrossingPattern V k → ℕ) (B C : ℕ)
+    (hp : Partition U children) (hc : children.card ≤ 2 * k + 1) (hd : ds.length ≤ width)
+    (hPrice : ∀ p ∈ CrossingPattern.enumerate ds (listedChildren input children)
+      (joinLimit children.card width sparseLimit), trial p ≤ B ∧ conditioned p ≤ C) :
+    (visitTrace M level input index width sparseLimit trie ds children trial conditioned).2 ≤
+      patternVisitLimit k width sparseLimit B + ((Fintype.card V) ^ 2 * max (2 * width) sparseLimit + 1) * C := by
+  let tested := visitJoin M level input index trie ds children width sparseLimit trial
+  have hVisited := visitJoin_work M level input index trie ds width sparseLimit B trial hp hc hd
+    (fun p h => (hPrice p h).1)
+  unfold visitTrace
+  change (match tested.1 with | none => _ | some p => _).2 ≤ _
+  cases hPattern : tested.1 with
+  | none => exact hVisited.trans (Nat.le_add_right _ _)
+  | some p =>
+    have hFind := (visitJoin_choice M level input index trie ds children width sparseLimit trial).symm.trans hPattern
+    have hMem := List.mem_of_find?_eq_some hFind
+    have hLimit : joinLimit children.card width sparseLimit ≤ max (2 * width) sparseLimit := by
+      unfold joinLimit
+      split
+      · exact le_max_left _ _
+      · exact le_max_right _ _
+    have hCross := ((CrossingPattern.mem_enumerate.mp hMem).1).trans hLimit
+    have hCount : (arcAlphabet input).length * p.length + 1 ≤
+        (Fintype.card V) ^ 2 * max (2 * width) sparseLimit + 1 := by
+      rw [length_arcAlphabet]
+      gcongr
+    exact Nat.add_le_add hVisited (Nat.mul_le_mul
+      ((EncodedFactors.recoverAssignmentCounted_spec _ _).2.trans hCount) (hPrice p hMem).2)
+
 def selectedReplayChildren (_ : ℕ) (U : Finset V) (D : Finset (Demand V k)) :
     Option (Finset (Finset V) × (Finset V → Finset (Demand V k))) :=
   match selectReplay M level input index T width sparseLimit U D with
@@ -119,5 +176,7 @@ theorem recoverEntryCounted_work_le (charge : Finset V → Finset (Demand V k) �
     (recoverEntryCounted M level input index T width sparseLimit charge fuel U D).2 ≤ fuel * U.card * B :=
   (recoverEntryCounted_work M level input index T width sparseLimit charge B fuel hB U D).trans
     (Nat.mul_le_mul_right _ (replayVisits_le _ fuel hU D))
+
+#guard (visitChildren (fun n : ℕ => (if n < 2 then some n else none, n + 1)) [0, 2, 99]).2 == 4
 
 end DSPP.Sparse.EncodedTable
