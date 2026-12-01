@@ -1,5 +1,61 @@
 # Binary work verification for Theorem 6.1
 
+## Round 3 checkpoint
+
+**Blocked pending the independent source rebuild.** The candidate is
+`9ca7ead85a65ca1301681556334fbf5933250f6d`, after review
+`6a6b9febaece45df08f83e0989f314c8d0182510`. The pre-feature baseline is
+`8e04000`.
+
+The focused P1 reproduction gives `false` on both solver and replay and
+charges 13,058 bits at a 64-bit field width, above the 2,048-bit eager range
+floor. Independently generated `CellEnumeration.c` constructs one range
+and passes the same list to the box, both radius scans and the first-outside
+search. The latter returns on its first match. The unconditional setup is
+`(6 * k + 1) * field`, and reached coordinates add scan work. The focused
+branch guards cover lower and upper rejection, successful radius traversal,
+and the first active coordinate under a swapped permutation.
+
+The same generated code check found a shared range in nested terminal
+conflict scans and one range before terminal reachability short-circuits.
+The replay charges those ranges before either scan can stop. Leaf class
+rejection now contributes a table block. Its fixture returned `(none, 1)`
+and the result theorem identifies the result with the production leaf.
+
+The root export, original-label decision and witness conjuncts, and
+`54540 * (k * (k + 1).log2)` are unchanged from the previous review.
+The 256-arc guards gave 257 and 279 slots and checked the padded setup
+increase. The witness recovery probe returned `[(1, 1), (3, 2)]` for the
+parallel-arc fixture. Fourteen declarations reported only `propext`,
+`Classical.choice` and `Quot.sound`.
+
+Preliminary executable checks imported candidate objects from
+`.heavy/inbox-repair/lib`. The `membership-runtime`, `membership-branches`
+and `audit` runs exited 0, as did all four C generation commands. The
+launcher used the wrong generated symbol for terminal reachability on its
+first completed probe run. The actual generated body and the audit log
+passed a separate check, and the launcher now uses the correct symbol.
+
+The clean build verified all nine package pins and validated the 23 old
+objects against their recorded SHA-256 digests, exact source checksums,
+compiler revision and compiler flags. It rebuilt another 25 project
+modules through `DSPP.Logarithmic.CellEnumeration`. The private checkpoint
+contains **48 of 99 independently compiled modules**. Acceptance and
+review-marker removal require finishing the closure and running the final
+probes against its objects.
+
+```powershell
+python -X utf8 verification/logarithmic_bit_build.py --reconcile-from 6a6b9febaece45df08f83e0989f314c8d0182510 --checkpoint-only
+python -X utf8 C:/Users/Saeed/agent-skills/cycle-router/heavy_slot.py run --need-gb 5 --name harmonic-verification --log .heavy/harmonic-verification.log -- python -X utf8 verification/logarithmic_bit_build.py --probes-library .heavy/inbox-repair/lib --module-seconds 150
+python -X utf8 C:/Users/Saeed/agent-skills/cycle-router/heavy_slot.py run --need-gb 5 --name harmonic-verification --log .heavy/harmonic-verification.log -- python -X utf8 verification/logarithmic_bit_build.py --reconcile-from 6a6b9febaece45df08f83e0989f314c8d0182510 --stage-seconds 1510 --module-seconds 150
+```
+
+Resume the signed checkpoint with the same guarded command, omitting
+`--reconcile-from` and adjusting `--stage-seconds` to the compiler window.
+The preceding stage log is `.heavy/harmonic-verification/stage2.log`.
+
+## Previous round
+
 **Needs changes.** Candidate `ca33221da4039d67db92e04ec12cab6a7435efe2`,
 previous review `203fa2c`, and Lean baseline `8e04000`. The indexed early-exit
 setup issue is resolved. The end-to-end bit-work issue remains open.
