@@ -287,3 +287,79 @@ python -X utf8 $slot run --floor-gb 4 --need-gb 5 --name sparse-join-integration
 python -B -X utf8 -c "import shutil; from pathlib import Path; shutil.copytree(Path('.lake/sparse-outer/lib'), Path('.lake/sparse-focus/lib'), dirs_exist_ok=True)"
 python -X utf8 $slot run --floor-gb 4 --need-gb 5 --name sparse-join-integration --log .heavy/sparse-join-integrated-final.log -- python -B -X utf8 tracks/exponent-lean-sparse-solver/verify_sparse.py --focused --from-module DSPP.Sparse.SolverOuterCertificate --time-limit 1200
 ```
+
+## Round 2 independent verification
+
+The candidate was `c256a2851ed9c1817766cc1db25670b0200ddc2a`.
+The round 1 finding and baseline were `8892097` and `8e04000`.
+
+The direct branch of `patternCounter` now calls `directCount`.
+The measured branch executes `directScan` on the same factors, including
+the conditioned prefix. Both use `sumPrefixes`. An active frame owns a
+cursor into a materialized alphabet list, a partial count and a closure
+link. No frame retains completed assignments. Every allocation of an
+alphabet cell has a corresponding child entry in the visit recurrence,
+and `directScan_work` charges the frame and leaf scans. The leaf scans
+visit port and condition lists, materialize templates, build the
+characteristic key and traverse the actual row trie. The scoped record
+allowance includes the cursor stack and local scratch.
+
+The historical graph has 6 normalized vertices, 36 identifiers and 7
+crossings. The old direct dispatch unfolded to the filtered `Finset.univ`
+product. Its cardinality is 78,364,164,096, above the 13,318,780,771-bit
+allowance. This comparison uses the index and cardinality without
+materializing the product. The repair's depth is at most 8, the
+per-depth alphabet has 36 entries, and the 80,603,140,213 prefix entries
+are sequential visits. The accumulator for the cardinality needs at
+most 37 bits on this fixture, within the proved general allowance.
+
+`runSparseWireWithOuterWork` composes validation, exact binary-rational
+preparation, ordered vertices and dense tests, parameter setup, the
+measured sweep and replay, and original-label projection. The ready
+branch uses cached Booleans for sparse comparisons. A graph field covers
+the addressed preparation payload and control. The outer field uses the
+address width of the charged arena with the local join scratch scoped
+separately. The row sweeps allocate ordered cells, splits and demand
+lists before the measured searches. Trie insertion copies its update
+path. Recovery charges the selected child tree, the rope writes and the
+actual flatten and label reads. The work projection records those
+operations under the binary arithmetic and addressed field model in
+`PreparedBitScan.lean`.
+
+The initial and conditioned count requests in `JoinCallsRealized` use
+the same scoped implementation. The grouped realization charges
+scheduling, plan and provider construction, positive-key export and unary
+metadata layout.
+`writeRequest_eq` identifies the emitted word, the pinned tape has the
+proved `Within` bound, and `readCount_word` decodes its signed answer to
+the observed count. The same contract applies to each conditioned
+request. The graph theorem closes the count and tape hypotheses using a
+single fixed choice of the backend constants before quantifying over
+graphs.
+
+The result equality in `exists_measured_rational_wire_driver` connects the
+priced value to the native decision and labelled witness for every
+indexed binary input. Its upper bound has an additive eighth power of
+the encoded graph length. The remaining term uses a computable parameter
+coefficient and the original vertex count with exponent at most a fixed
+multiple of `manuscriptExponent (pairCount k)`. The normalized pair
+count agrees with `k` for `k ≥ 2`. The two smaller cases have fixed degree
+in the vertex count, which is bounded by the explicit input length.
+
+**MEASURED.** The private counting cache replay matched all 633 keys and
+the aggregate digest
+`df038d173a48d241e833fb182ad0989de087eb05671f6fee144c2a6fc342d855`.
+It checked the source archive, 1,047 pinned Lean files, the license and
+notice. Lean was 4.36.0 at revision
+`611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9`. All nine package heads matched
+the manifest and their tracked Lean and build sources were clean. The
+five upstream declarations printed only `propext`, `Classical.choice`,
+and `Quot.sound`. The six replay harness tests passed.
+
+**OPEN at the source-review checkpoint.** The isolated build of the
+203-module local dependency closure and both graph solver probe files
+was still running. The worktree-local output starts empty and reuses a
+local object on resume only if its source, transitive import keys,
+compiler options, package revisions and counting cache identity match.
+The current round uses the project watchdog and one compiler with a
+4 GiB memory floor and a 5 GiB disk floor.
