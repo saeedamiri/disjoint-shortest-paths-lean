@@ -56,10 +56,12 @@ and notice against the archive. It adapts uses of `MvPowerSeries.pderiv` in
 named argument `R`. The nine input files have individual digest and match
 count guards. The two-hypothesis product bounds are now named
 `Finset.prod_le_prod₀` and `Finset.prod_le_one₀`. The exponential rewrite
-uses `Real.exp_nat_mul` at one. In `AppHalfPiecesStatement`, multivariate
-polynomial coefficients now take the polynomial before the index. Those
-edits have the same digest and match count guards. The modified copies go
-in `.counting/port`.
+uses `Real.exp_nat_mul` at one. Multivariate polynomial coefficients now take
+the polynomial before the index. The affected statement and generating-function
+modules use dot notation and specialize the zero-coefficient identity to a
+single index where needed. `ToTuring.Closure.Cases` qualifies `TM.code` to
+resolve its name in tactic arguments. The runner guards these edits by source
+digest and match count. The modified copies go in `.counting/port`.
 
 Use the Lean 4.36.0 Elan toolchain and a precompiled `.lake/packages` junction
 with Mathlib `fc4f59e577feb1a4956671bc04ac18aaaf8cd842`. The runner reads the
@@ -87,9 +89,10 @@ a focused replay. To run a bridge check in the same import environment, use
 The guarded source check passed for 1,047 Lean inputs, including the 633 in
 the import closure. Focused replay checked `PaddedDescent.Col.Colouring`,
 `AppHalfPiecesStatement`, and `ClauseBound.ParityChecks.Approx` with their
-compatibility edits. The latest exclusive replay checked the first 132 modules,
-including `ClauseBound.Part.Lower`, and reported the removed polynomial
-coefficient name in `GeneralPieces.GenF.Bra`.
+compatibility edits. The latest exclusive replay checked the first 173 modules,
+including `ClauseBound.Part.Lower`, the affected generating-function modules,
+and `ToTuring.Closure.Cases`. Its window expired while checking
+`GeneralPieces.Ring.Basic`.
 Resume with an exclusive compile window and reuse the private build keys.
 The five-entry-point audit is pending. Lean 4.33.1 is absent from the local
 toolchains, and the junction supplies the 4.36 cache.

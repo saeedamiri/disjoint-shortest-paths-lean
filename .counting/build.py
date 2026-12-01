@@ -70,6 +70,9 @@ PRODUCT_ONE_PORT = {
     'Eight.SecCrossing_PiecesAC': ('8c4e4446d5d7db62dcf2916f086ebce170c065fc89972bf8e89ce9fc45b6a573', 1),
     'Groundwork.Cross.Bit': ('eaf29a3403e18fddd13878760bde32462c1a9559597ebf9c34fe58d1b2799853', 1),
 }
+TM_CODE_PORT = {
+    'ToTuring.Closure.Cases': ('ab50ad6a5c0f27ae7b505f62bbfad7b264983d8d6f8b1188b057879a4e364e15', 20),
+}
 EXACT_PORT = {
     'AppHalfPiecesStatement': (
         '92984acebeb2f2b82b38eadaebe733bb27583e00bb9ee9e11ba0dfe20b409514',
@@ -84,6 +87,47 @@ EXACT_PORT = {
         '72cb0c3037ed30aa67f83ce2d38b3319408080a3d1ac51bf6ce2faef2bbf8494',
         (('public import ClauseBound.Part.Rec',
           'public import ClauseBound.Part.Rec\nimport Mathlib.Analysis.PSeries'),),
+    ),
+    'GeneralPieces.GenF.Bra': (
+        DERIVATIVE_PORT['Bra'][0],
+        (
+            ('MvPolynomial.coeff (Multiset.toFinsupp σ) (f.coeff y)',
+             '(f.coeff y).coeff (Multiset.toFinsupp σ)'),
+            ('MvPolynomial.coeff m p ≠ 0', 'p.coeff m ≠ 0'),
+            ('MvPolynomial.coeff m (p * q)', '(p * q).coeff m'),
+            ('MvPolynomial.coeff (Finsupp.single l 1) p', 'p.coeff (Finsupp.single l 1)'),
+            ('MvPolynomial.coeff (m - Finsupp.single l 1) q',
+             'q.coeff (m - Finsupp.single l 1)'),
+            ('MvPolynomial.coeff x.1 p * MvPolynomial.coeff x.2 q', 'p.coeff x.1 * q.coeff x.2'),
+            ('MvPolynomial.coeff m (g.coeff y)', '(g.coeff y).coeff m'),
+            ('MvPolynomial.coeff (Finsupp.single l 1) (MvPolynomial.X k : Vu)',
+             '(MvPolynomial.X k : Vu).coeff (Finsupp.single l 1)'),
+            ('MvPolynomial.coeff m (MvPolynomial.C c * MvPolynomial.X k : Vu)',
+             '(MvPolynomial.C c * MvPolynomial.X k : Vu).coeff m'),
+            ('theorem coeff_emb', 'private theorem coeff_zero_vu (m : ℕ →₀ ℕ) :\n'
+                                  '    (0 : Vu).coeff m = 0 := by simp\n\n'
+                                  'theorem coeff_emb'),
+            ('MvPolynomial.coeff_zero', 'coeff_zero_vu', 8),
+        ),
+    ),
+    'GeneralPieces.GenF.Y2': (
+        DERIVATIVE_PORT['Y2'][0],
+        (('MvPolynomial.coeff (Multiset.toFinsupp σ) p', 'p.coeff (Multiset.toFinsupp σ)'),),
+    ),
+    'GeneralPieces.GenF.YY': (
+        DERIVATIVE_PORT['YY'][0],
+        (
+            ('MvPolynomial.coeff m p *', 'p.coeff m *'),
+            ('(MvPolynomial.coeff m p)', '(p.coeff m)'),
+            ('MvPolynomial.coeff m p •', 'p.coeff m •'),
+            ('MvPolynomial.coeff m (g.coeff y)', '(g.coeff y).coeff m'),
+            ('MvPolynomial.coeff (Multiset.toFinsupp τ) (g.coeff y) =\n',
+             '(g.coeff y).coeff (Multiset.toFinsupp τ) =\n'),
+            ('MvPolynomial.coeff (Multiset.toFinsupp τ) (g.coeff y) *',
+             '(g.coeff y).coeff (Multiset.toFinsupp τ) *'),
+            ('MvPolynomial.coeff (Multiset.toFinsupp τ) (g.coeff y) = 0',
+             '(g.coeff y).coeff (Multiset.toFinsupp τ) = 0'),
+        ),
     ),
     'PaddedDescent.Col.Colouring': (
         'ef7cc38cd19afc746e80319b30988095d451f5d83f67a75d7c7d463d255ca6a1',
@@ -151,7 +195,8 @@ def build_environment():
 def source_for_build(name, relative, original):
     family = 'GeneralPieces.GenF.'
     derivative = DERIVATIVE_PORT.get(name.removeprefix(family)) if name.startswith(family) else None
-    pattern = derivative or PRODUCT_PORT.get(name) or PRODUCT_ONE_PORT.get(name)
+    pattern = (derivative or PRODUCT_PORT.get(name) or PRODUCT_ONE_PORT.get(name)
+               or TM_CODE_PORT.get(name))
     exact = EXACT_PORT.get(name)
     if pattern is None and exact is None:
         return UPSTREAM / relative, original
@@ -165,11 +210,14 @@ def source_for_build(name, relative, original):
         patched, changed = re.subn(rb'\bprod_le_one (?=\()', 'prod_le_one₀ '.encode(), original)
     elif name in PRODUCT_PORT:
         patched, changed = re.subn(rb'\bprod_le_prod (?=\()', 'prod_le_prod₀ '.encode(), original)
+    elif name in TM_CODE_PORT:
+        patched, changed = re.subn(rb'(?<![.\w])code\b', b'TM.code', original)
     if pattern and changed != pattern[1]:
         sys.exit(f'Unexpected compatibility match count: {relative}')
     if exact:
-        for old, new in exact[1]:
-            if patched.count(old.encode()) != 1:
+        for old, new, *count in exact[1]:
+            expected_count = count[0] if count else 1
+            if patched.count(old.encode()) != expected_count:
                 sys.exit(f'Unexpected exact compatibility match: {relative}: {old}')
             patched = patched.replace(old.encode(), new.encode())
     target = PORT / relative
