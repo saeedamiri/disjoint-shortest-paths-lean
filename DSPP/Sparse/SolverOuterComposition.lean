@@ -101,7 +101,7 @@ theorem measuredSweep_le [NeZero k] (e : ℕ → ℝ) (R : ℝ)
     have hStage : size' < input.vertices.length + 1 := by rw [input.length_vertices, hN]; omega
     have hJoin (cs : Finset (Finset V)) (hc : cs ∈ orderedSplits input T U) (ha : cs.card ≤ 2 * k + 1) :
         (tryRun trie U ds cs).2 ≤ J := by
-      have hTrial := hPrefix size' hStage U ((mem_orderedCells input T U).mp hU) ds hDs cs hc ha
+      have hTrial := hPrefix size' hStage U hU ds hDs cs hc ha
       have h := measuredTryJoin_le field M degree L input index W S trie ds
         (orderedSplitPartition input T hc) ha hd B hTrial
       rw [hN] at h

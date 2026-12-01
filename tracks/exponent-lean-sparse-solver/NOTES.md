@@ -154,6 +154,38 @@ record allocations, before composing the outer count with the join
 subroutine. Recheck the complete first-round verifier and strengthen
 the final wire certificate to price the same run whose value it states.
 
+### Round 2 resumed checks
+
+The focused checks reached the sparse interface after compiling the
+imported arithmetic, exact normalization, relaxation, and rank-sort
+modules with the new linear preparation dimension. The cached table
+interface and original-label projection compiled in the front-end
+passes. The latest wire, setup, and front composition corrections
+still need a focused pass. Later source adds an explicit full-buffer
+copy charge on label writes and fits the preparation address and
+payload in the same bit field. The positive label and copy guards are
+in `SolverOuterChecks.lean`.
+
+The composition draft now uses the actual preceding trie for each
+row, builds the ordered split and row lists once at each replay step,
+and invokes the measured initial and conditioned count operations along
+the selected branches. `SolverOuterPower.lean` lifts the resulting
+arithmetic budgets to the existing structural exponent plus three.
+`SolverOuterCertificate.lean` connects the graph wire driver's value
+and work projections to the original graph and manuscript exponent.
+These last two modules still need elaboration and the axiom audit.
+
+The front-end focused logs are `.heavy/sparse-outer-front*.log`.
+`replay_outer.py` is the reproducible focused checker for the complete
+outer trace. It accepts `--keep-going` for batches of independent
+modules, explicit module names for resuming, and overrides for the
+read-only base and counted-provision libraries. Run it from the
+worktree under the same heavy-slot command above, replacing the scratch
+script with `tracks/exponent-lean-sparse-solver/replay_outer.py`.
+Arithmetic spot checks agreed with the replay budget's quartic
+expansion and inequality on 5,376 small integer inputs. These checks do
+not substitute for the Lean proofs.
+
 Six replay tests passed. The driver verified all 1,047 pinned Lean sources,
 the license and notice, the pinned toolchain and package revisions, and
 all 633 read-only cache keys. The aggregate key was

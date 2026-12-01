@@ -122,6 +122,35 @@ padding also covers bounded index increments, tag tests, and copies of the
 constant number of fields in an indexed vertex, label, list node, or row handle. -/
 def preparedAccess : Nat := 32 * I.preparedSizeBound ^ 2
 
+private theorem size_pow_le (a e : Nat) : (a ^ e).size ≤ e * a.size + 1 := by
+  induction e with
+  | zero =>
+    change (1 : Nat).size ≤ 1
+    decide
+  | succ e ih =>
+    rw [pow_succ]
+    have h := (size_mul_le (a ^ e) a).trans (Nat.add_le_add_right ih a.size)
+    rw [show (e + 1) * a.size + 1 = e * a.size + 1 + a.size by ring]
+    exact h
+
+/-- A preparation field has room for a padded address, a tagged payload
+and dispatch. The address bound allows a distinct address for every
+allocation charged by the full graph-interface preparation. -/
+theorem preparedAccess_fits (address payloadBits : Nat)
+    (hAddress : address ≤ 33000 * I.preparedSizeBound ^ 8)
+    (hPayload : payloadBits ≤ 2 * I.preparedSizeBound ^ 2) :
+    address.size + payloadBits + 4 ≤ I.preparedAccess := by
+  let x := I.preparedSizeBound
+  have hx : 2 ≤ x := by unfold x preparedSizeBound explicitInputBits; omega
+  have h2 : x ≤ x ^ 2 := by rw [pow_two]; exact Nat.le_mul_of_pos_right _ (by omega)
+  have hProd := (Nat.size_le_size hAddress).trans (size_mul_le 33000 (x ^ 8))
+  have hPow := size_pow_le x 8
+  have hSize := preparedSize_le x
+  have h33000 : (33000 : Nat).size = 16 := by decide
+  change payloadBits ≤ 2 * x ^ 2 at hPayload
+  change address.size + payloadBits + 4 ≤ 32 * x ^ 2
+  omega
+
 theorem preparedInputBits_le : I.explicitInputBits ≤ I.preparedSizeBound := by
   unfold preparedSizeBound
   omega

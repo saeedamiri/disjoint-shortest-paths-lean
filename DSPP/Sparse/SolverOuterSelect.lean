@@ -239,9 +239,15 @@ theorem entryWithWork_result (field : ℕ) (M : CountingMachine) (level : Option
   have h : splits.any (fun cs => decide (cs.card ≤ 2 * k + 1) && (tryRun trie U ds cs).1) =
       splits.any (fun cs => decide (cs.card ≤ 2 * k + 1) &&
         tryJoin M level input index trie ds cs width sparseLimit) := by
-    apply List.any_congr
-    intro cs hs
-    by_cases hArity : cs.card ≤ 2 * k + 1 <;> simp [hArity, hTry cs hs]
+    apply Bool.eq_iff_iff.mpr
+    simp only [List.any_eq_true]
+    apply exists_congr
+    intro cs
+    apply and_congr_right
+    intro hs
+    by_cases hArity : cs.card ≤ 2 * k + 1
+    · simp [hArity, hTry cs hs hArity]
+    · simp [hArity]
   cases he : validEndpoints U ds <;>
     cases ht : ds.all (fun d => decide (d.2.1 = d.2.2)) <;> simp [he, ht, h]
 
