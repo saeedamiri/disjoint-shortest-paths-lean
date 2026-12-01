@@ -17,7 +17,7 @@ theorem ceil_nat_ratio (n d : ℕ) (hd : 0 < d) :
     have hn : n ≤ ⌈(n : ℝ) / d⌉₊ * d := by exact_mod_cast hc
     apply Nat.lt_succ_iff.mp
     apply Nat.div_lt_of_lt_mul
-    rw [Nat.mul_comm d, Nat.add_mul, Nat.one_mul]
+    rw [Nat.mul_comm d, Nat.succ_mul]
     omega
 
 theorem enlargedStateBound (g P B K C : ℕ) (hg : 2 ≤ g) (hP : 1 ≤ P) (hB : 1 ≤ B) :
@@ -58,7 +58,8 @@ theorem operationBudget_le_fuel {e : ℝ} (he : e ≤ 1) (K g P B lam width C₀
   let Q := 2 * g * P
   let W := g * (P + B) * C₁
   have hSearch : (K : ℝ) ^ g ≤ (2 : ℝ) ^ A := by
-    rw [A, pow_mul]
+    dsimp only [A]
+    rw [pow_mul]
     gcongr
     exact cast_le_two_pow K
   have hExp : e * (K : ℝ) ^ 2 * lam ≤ (D : ℝ) := by
@@ -66,8 +67,8 @@ theorem operationBudget_le_fuel {e : ℝ} (he : e ≤ 1) (K g P B lam width C₀
     nlinarith only [mul_le_mul_of_nonneg_right he
       (show 0 ≤ (K : ℝ) ^ 2 * lam by positivity)]
   have hClique : CountingMachine.cliqueBound e K C₀ lam width ≤ (2 : ℝ) ^ D * (2 : ℝ) ^ F := by
-    unfold CountingMachine.cliqueBound
-    rw [F, pow_mul (2 : ℝ) (K * (lam + width)) (C₀ * K ^ 2), ← Real.rpow_natCast (2 : ℝ) D]
+    dsimp only [CountingMachine.cliqueBound, F]
+    rw [pow_mul (2 : ℝ) (K * (lam + width)) (C₀ * K ^ 2), ← Real.rpow_natCast (2 : ℝ) D]
     refine mul_le_mul ?_ ?_ (by positivity) (by positivity)
     · exact Real.rpow_le_rpow_of_exponent_le (by norm_num) hExp
     · have h := cast_le_two_pow (K * (lam + width))
@@ -82,7 +83,8 @@ theorem operationBudget_le_fuel {e : ℝ} (he : e ≤ 1) (K g P B lam width C₀
   have hPoly : ((g : ℝ) * (P + B)) ^ C₁ ≤ (2 : ℝ) ^ W := by
     have h := cast_le_two_pow (g * (P + B))
     push_cast at h
-    rw [W, pow_mul]
+    dsimp only [W]
+    rw [pow_mul]
     gcongr
   have hBoth : (K : ℝ) ^ g + CountingMachine.cliqueBound e K C₀ lam width *
       (2 : ℝ) ^ (2 * (g : ℝ) * P / K) ≤ (2 : ℝ) ^ (A + D + F + Q) * 2 := by

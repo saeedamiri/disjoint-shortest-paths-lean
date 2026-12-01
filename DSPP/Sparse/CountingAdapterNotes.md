@@ -46,14 +46,20 @@ larger fixed power supplies the local state bound.
 
 ## Replay and remaining certificates
 
-`CountingAdapterRun`, `CountingAdapterNumbers`, `CountingAdapterNetwork`,
-`CountingAdapterGrouping`, `CountingAdapterPieces`, `CountingAdapterCosts`,
-and `CountingAdapter` are intermediate source until Lean replays them. The
-grouping proof uses one certificate with every query at unit price to justify
-fuel and another with the provider's price bound to limit counted operations.
-The binary fuel uses the wider integer budget from `e ≤ 1` and `K ≥ 2`.
-The bit simulation must include its construction and decrement, and also the
-construction of the normalized input and decoding of the exact result.
+`CountingAdapterRun` and `CountingAdapterNumbers` replayed on Lean 4.36 with
+implicit insertion disabled. `CountingAdapterChecks` exercised zero price,
+positive price, exhausted fuel and an unanswered membership query. The
+runner's printed dependencies were `propext`, `Classical.choice` and
+`Quot.sound` for `drive_within`, and `propext` for `drive_value_congr`.
+The runner also certifies that a successful execution determines a trace with
+the measured operation price and peak state size. The native execution does
+not retain the trace.
+
+The grouping proof draft uses one certificate with every query at unit price
+to justify fuel and another with the provider's price bound to limit counted
+operations. The binary fuel uses the wider integer budget from `e ≤ 1` and
+`K ≥ 2`. The bit simulation must include its construction and decrement, and
+also the construction of the normalized input and decoding of the exact result.
 
 `CountingAdapterCosts` connects the solver callback to all four priced wire
 forms and derives finite-alphabet bounds for queries, answers and state words.

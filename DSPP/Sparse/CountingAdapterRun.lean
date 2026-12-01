@@ -71,12 +71,98 @@ theorem drive_reaches {α : Type} {M : QueryMachine CountingQuery.Wire ℤ α �
         (by simp only [List.length_cons] at hf; omega) (max_le hp hs) (max_le hpb hq)
       refine ⟨p', ?_, ?_, hspace, hprice⟩
       · rcases hw : wire q with ⟨answer, cost⟩
-        simp only [hw, Prod.fst] at hAnswer
+        simp only [hw] at hAnswer
         subst answer
         simpa [drive, ho, ha, price, hw] using hd
       · simp only [List.map_cons, List.sum_cons]
         dsimp at ht
         omega
+
+private theorem reaches_price_sum {α : Type} {M : QueryMachine CountingQuery.Wire ℤ α ℤ}
+    {wire : WireProvider} {S : ℕ} {v : ℤ} {s : M.σ} {own : ℕ} {L : List CountingQuery.Wire}
+    (h : M.Reaches (fun q => (wire q).1) S v s own L) (bound : ℕ)
+    (hBound : ∀ q a, (wire q).1 = some a → price wire q ≤ bound) :
+    (L.map (price wire)).sum ≤ (L.map (fun _ => bound)).sum := by
+  induction h with
+  | halt => simp
+  | step _ _ _ _ ih => exact ih
+  | query _ _ hv _ _ ih => exact Nat.add_le_add (hBound _ _ hv) ih
+
+/-- A successful native run determines a trace with the same prices and peak
+state size. The list exists in the proof and is erased from the execution. -/
+theorem drive_trace {α : Type} (M : QueryMachine CountingQuery.Wire ℤ α ℤ)
+    (wire : WireProvider) (fuel : ℕ) (s : M.σ) (p : Profile) (v : ℤ) (result : Profile)
+    (h : drive M wire fuel s p = some (v, result)) :
+    ∃ own L, M.Reaches (fun q => (wire q).1) result.stateSize v s own L ∧
+      result.operations = p.operations + own + (L.map (price wire)).sum ∧
+      p.stateSize ≤ result.stateSize := by
+  induction fuel generalizing s p with
+  | zero =>
+    cases ho : M.out s with
+    | none => simp [drive, ho] at h
+    | some b =>
+      simp [drive, ho] at h
+      rcases h with ⟨rfl, rfl⟩
+      exact ⟨0, [], .halt ho (le_max_right _ _), by simp, le_max_left _ _⟩
+  | succ fuel ih =>
+    cases ho : M.out s with
+    | some b =>
+      simp [drive, ho] at h
+      rcases h with ⟨rfl, rfl⟩
+      exact ⟨0, [], .halt ho (le_max_right _ _), by simp, le_max_left _ _⟩
+    | none =>
+      cases ha : M.ask s with
+      | none =>
+        obtain ⟨own, L, hr, hc, hS⟩ := ih (M.step s)
+          { p with stateSize := max p.stateSize (size s), operations := p.operations + 1 }
+          (by simpa [drive, ho, ha] using h)
+        exact ⟨own + 1, L, .step ho ha ((le_max_right _ _).trans hS) hr,
+          by dsimp at hc; omega, (le_max_left _ _).trans hS⟩
+      | some q =>
+        rcases hw : wire q with ⟨answer, cost⟩
+        cases answer with
+        | none => simp [drive, ho, ha, hw] at h
+        | some a =>
+          obtain ⟨own, L, hr, hc, hS⟩ := ih (M.resume s a)
+            { p with stateSize := max p.stateSize (size s), operations := p.operations + price wire q
+                     queryPrice := max p.queryPrice (price wire q) }
+            (by simpa [drive, ho, ha, hw, price] using h)
+          refine ⟨own, q :: L, .query ho ha (by simp [hw]) ((le_max_right _ _).trans hS) hr,
+            ?_, (le_max_left _ _).trans hS⟩
+          simp only [List.map_cons, List.sum_cons]
+          dsimp at hc
+          omega
+
+private theorem sum_const (L : List CountingQuery.Wire) (bound : ℕ) :
+    (L.map (fun _ => bound)).sum = L.length * bound := by
+  rw [List.map_const', List.sum_replicate_nat]
+
+/-- Surplus fuel does not change the result of a successful run. -/
+private theorem drive_success_unique {α : Type} (M : QueryMachine CountingQuery.Wire ℤ α ℤ)
+    (wire : WireProvider) (i j : ℕ) (s : M.σ) (d : Profile) (x y : ℤ × Profile)
+    (hx : drive M wire i s d = some x) (hy : drive M wire j s d = some y) : x = y := by
+  induction i generalizing j s d with
+  | zero => cases j <;> cases ho : M.out s <;> simp_all [drive]
+  | succ i ih =>
+    cases j with
+    | zero => cases ho : M.out s <;> simp_all [drive]
+    | succ j =>
+      cases ho : M.out s with
+      | some z => simp_all [drive]
+      | none =>
+        cases ha : M.ask s with
+        | none =>
+          apply ih j (M.step s)
+          · simpa [drive, ho, ha] using hx
+          · simpa [drive, ho, ha] using hy
+        | some q =>
+          rcases hw : wire q with ⟨a, c⟩
+          cases a with
+          | none => simp [drive, ho, ha, hw] at hx
+          | some a =>
+            apply ih j (M.resume s a)
+            · simpa [drive, ho, ha, hw] using hx
+            · simpa [drive, ho, ha, hw] using hy
 
 theorem drive_within {α : Type} {M : QueryMachine CountingQuery.Wire ℤ α ℤ}
     {wire : WireProvider} {input : α} {T S bound fuel : ℕ} {v : ℤ}
@@ -89,55 +175,24 @@ theorem drive_within {α : Type} {M : QueryMachine CountingQuery.Wire ℤ α ℤ
   obtain ⟨own, L, hRun, hTime⟩ := h
   obtain ⟨fuelOwn, fuelL, hFuelRun, hFuelCost⟩ := hfuel
   have hLength : fuelOwn + fuelL.length ≤ fuel := by
-    simpa [QueryMachine.unitCost, List.map_const', List.sum_replicate_nat] using hFuelCost
+    change fuelOwn + (fuelL.map (fun _ => 1)).sum ≤ fuel at hFuelCost
+    rwa [sum_const, Nat.mul_one] at hFuelCost
   obtain ⟨p, hp, _, hs, hb⟩ := drive_reaches hFuelRun bound hBound fuel {} hLength
     (Nat.zero_le _) (Nat.zero_le _)
   have hEnough : own + L.length ≤ T := by
-    have hsum : L.length ≤ (L.map (fun _ => bound)).sum := by
-      induction L with
-      | nil => simp
-      | cons q L ih =>
-        simp only [List.length_cons, List.map_cons, List.sum_cons]
-        omega
+    have hsum := Nat.mul_le_mul_left L.length hPositive
+    rw [sum_const] at hTime
+    rw [Nat.mul_one] at hsum
     omega
-  have hsum : (L.map (price wire)).sum ≤ (L.map (fun _ => bound)).sum := by
-    induction hRun with
-    | halt => simp
-    | step _ _ _ _ ih => exact ih
-    | query _ _ hv _ _ ih => exact Nat.add_le_add (hBound _ _ hv) ih
+  have hsum := reaches_price_sum hRun bound hBound
   obtain ⟨p', hp', ht', _, _⟩ := drive_reaches hRun bound hBound T {} hEnough
     (Nat.zero_le _) (Nat.zero_le _)
-  exact ⟨p, hp, by
-    have heq : p = p' := by
-      -- A halt is independent of surplus fuel. Both runs follow the same transitions.
-      have stable : ∀ (i j : ℕ) (s : M.σ) (d : Profile) (x y : ℤ × Profile),
-          drive M wire i s d = some x → drive M wire j s d = some y → x = y := by
-        intro i
-        induction i with
-        | zero =>
-          intro j s d x y hx hy
-          cases j <;> cases ho : M.out s <;> simp_all [drive]
-        | succ i ih =>
-          intro j s d x y hx hy
-          cases j with
-          | zero => cases ho : M.out s <;> simp_all [drive]
-          | succ j =>
-            cases ho : M.out s with
-            | some z => simp_all [drive]
-            | none =>
-              cases ha : M.ask s with
-              | none => exact ih j _ _ x y (by simpa [drive, ho, ha] using hx)
-                  (by simpa [drive, ho, ha] using hy)
-              | some q =>
-                rcases hw : wire q with ⟨a, c⟩
-                cases a with
-                | none => simp [drive, ho, ha, hw] at hx
-                | some a => exact ih j _ _ x y (by simpa [drive, ho, ha, hw] using hx)
-                    (by simpa [drive, ho, ha, hw] using hy)
-      exact congrArg Prod.snd (stable fuel T _ {} _ _ hp hp')
+  have heq : p = p' := congrArg Prod.snd (drive_success_unique M wire fuel T _ {} _ _ hp hp')
+  have hOperations : p.operations ≤ T := by
     rw [heq]
-    dsimp at ht'
-    omega, hs, hb⟩
+    change p'.operations ≤ 0 + own + (L.map (price wire)).sum at ht'
+    omega
+  exact ⟨p, hp, hOperations, hs, hb⟩
 
 /-- Pricing can change the counters but it does not change any query, state
 transition, fuel decision, or returned value. -/

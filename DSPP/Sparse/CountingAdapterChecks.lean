@@ -14,8 +14,9 @@ private def membershipMachine : QueryMachine CountingQuery.Wire ℤ Unit ℤ whe
   ask _ := some membershipWire
   resume _ value := some value
 
-private def membershipProvider (cost : ℕ) (wire : CountingQuery.Wire) : Option ℤ × ℕ :=
-  if wire = membershipWire then (some 1, cost) else (none, cost)
+private def membershipProvider (cost : ℕ) : CountingQuery.Wire → Option ℤ × ℕ
+  | .inl (0, []) => (some 1, cost)
+  | _ => (none, cost)
 
 #guard (drive membershipMachine (membershipProvider 0) 1 none {}).map
   (fun (v, p) => (v, p.operations, p.stateSize, p.queryPrice)) == some (1, 1, 3, 1)
