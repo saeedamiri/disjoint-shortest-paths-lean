@@ -77,7 +77,7 @@ theorem runSparseWithOuterWork_result (M : CountingMachine) (solve : B.SparseRea
       (selectedLevel M K₀, Sparse.solverWidth K₀, solverCrossings K₀) = chosen from rfl]
     cases hR : chosen.2 with
     | none => rfl
-    | some Q => simp [recoverWithWork_result]
+    | some Q => simp [b, recoverWithWork_result]
 
 theorem runSparseWithOuterWork_le (M : CountingMachine) (hM : M.Exact) (solve : B.SparseReadyRun)
     (hSolve : B.SparseReadyAgrees M solve) (readyBudget : ℕ)

@@ -63,7 +63,7 @@ theorem validEndpointsWithWork_le (field : ℕ) (U : Finset V) (ds : List (Deman
     simp only [lists, mapRun_result, List.mem_map]
     rintro l ⟨d, _, rfl⟩
     unfold endpointList
-    split <;> decide
+    split <;> simp
   have hFlat := flattenRun_work field 2 lists.1 hEnd
   have hLen : ends.1.length ≤ 2 * width := by
     have h : ∀ l : List (List V), (∀ a ∈ l, a.length ≤ 2) → l.flatten.length ≤ 2 * l.length := by
@@ -203,13 +203,12 @@ theorem chooseSplitWithWork_le (field : ℕ) (input : TableInput G) (T : Compari
   intro cs hcs
   have hc := orderedSplitArity input T hcs
   have ha := Nat.mul_le_mul_left (8 * field) (Nat.add_le_add_right hc 1)
-  dsimp only
   split
   · rename_i h
     have := hTry cs hcs h
-    unfold price
+    unfold price N
     omega
-  · unfold price
+  · unfold price N
     omega
 
 def entryWithWork (field : ℕ) (tryJoin : TryJoinRun V k) : EntryRun V k :=
@@ -272,8 +271,7 @@ theorem entryWithWork_le (field : ℕ) (input : TableInput G) (T : Comparisons V
   unfold entryWithWork entryBudget
   dsimp only
   split
-  · dsimp only
-    split <;> omega
+  · split <;> omega
   · omega
 
 private def rowKeyWithWork (field : ℕ) (ds : List (Demand V k)) : Run (Finset (Demand V k)) :=
@@ -349,13 +347,15 @@ theorem selectReplayWithWork_result (field : ℕ) (M : CountingMachine) (level :
     entryWithWork_result field M level input index width sparseLimit tryRun trie U ds splits (hTry ds)
   unfold selectReplayWithWork
   dsimp only
+  dsimp only [trie, splits] at hEntry
   simp only [orderedSplitsRun_result, demandListsRun_result, countedSearch_result, rowTestWithWork_result,
     hEntry, findSomeTest_eq_find', trivialRowWithWork_result, chooseSplitWithWork_result]
   rw [selectReplay_choice, ← hSweep]
+  dsimp only
   let row := rows.find? (fun ds => decide (ds.toFinset = D) &&
     entryOn M level input index width sparseLimit trie U splits ds)
-  change ((match row with | none => _ | some _ => _) : Run (Option (ReplaySelection V k))).1 =
-    row.bind _
+  rw [show (demandLists input width U).find? (fun ds => decide (ds.toFinset = D) &&
+    entryOn M level input index width sparseLimit (sweep U.card).1 U (orderedSplits input T U) ds) = row from rfl]
   cases hRow : row with
   | none => rfl
   | some ds =>
@@ -368,7 +368,9 @@ theorem selectReplayWithWork_result (field : ℕ) (M : CountingMachine) (level :
               tryJoin M level input index trie ds cs width sparseLimit) := by
         apply List.find?_congr
         intro cs hcs
-        by_cases h : cs.card ≤ 2 * k + 1 <;> simp [h, hTry ds cs hcs]
+        by_cases h : cs.card ≤ 2 * k + 1
+        · simpa [h] using hTry ds cs hcs h
+        · simp [h]
       rw [hSplit]
       cases hChoice : splits.find? (fun cs => decide (cs.card ≤ 2 * k + 1) &&
         tryJoin M level input index trie ds cs width sparseLimit) with
@@ -413,6 +415,7 @@ private theorem rowTestWithWork_le (field : ℕ) (entry : EntryRun V k) (trie : 
   dsimp only
   change ((if comparison.1 then _ else _) : Run (Option (List (Demand V k)))).2 ≤ _
   change comparison.2 ≤ _ at hc
+  dsimp only [comparison, key, span, N] at hk hc
   split <;> omega
 
 def selectReplayBudget (field N k width sweepCap tryCap traceCap : ℕ) : ℕ :=
@@ -422,6 +425,7 @@ def selectReplayBudget (field N k width sweepCap tryCap traceCap : ℕ) : ℕ :=
     rows * (rowTest + 1) + 8 * field * (N + 1) + (width * (6 * field) + field) +
     chooseSplitBudget field N k tryCap + traceCap + 26 * field
 
+set_option maxHeartbeats 1000000 in
 theorem selectReplayWithWork_le (field : ℕ) (input : TableInput G) (T : Comparisons V k)
     (width : ℕ) (sweep : ℕ → Run EncodedRowTrie) (tryRun : TryJoinRun V k) (traceRun : TraceJoinRun V k)
     (U : Finset V) (D : Finset (Demand V k)) (sweepCap tryCap traceCap : ℕ)
@@ -459,6 +463,7 @@ theorem selectReplayWithWork_le (field : ℕ) (input : TableInput G) (T : Compar
   change ((match chosen.1 with | none => _ | some ds => _) : Run (Option (ReplaySelection V k))).2 ≤ _
   change splits.2 ≤ _ at hSplits
   change rows.2 ≤ _ at hRows
+  dsimp only [chosen, test, entry, trie, splits, rows, N, cap] at hChoose hSplits hRows
   cases hR : chosen.1 with
   | none => dsimp only; omega
   | some ds =>
@@ -481,6 +486,7 @@ theorem selectReplayWithWork_le (field : ℕ) (input : TableInput G) (T : Compar
         unfold splitRun
         rw [show splits.1 = orderedSplits input T U from orderedSplitsRun_result ..]
         exact chooseSplitWithWork_le field input T tryRun trie U ds tryCap (hTry ds hDs)
+      dsimp only [splitRun, splits, trie, N] at hSplit
       change ((match splitRun.1 with | none => _ | some cs => _) : Run (Option (ReplaySelection V k))).2 ≤ _
       cases hChoice : splitRun.1 with
       | none => dsimp only; omega
@@ -488,8 +494,9 @@ theorem selectReplayWithWork_le (field : ℕ) (input : TableInput G) (T : Compar
         have hFound := (chooseSplitWithWork_result field tryRun trie U ds splits.1).symm.trans hChoice
         have hMem := List.mem_of_find?_eq_some hFound
         rw [show splits.1 = orderedSplits input T U from orderedSplitsRun_result ..] at hMem
-        have hArity := (Bool.and_eq_true.mp (List.find?_some hFound)).1
-        have hPrice := hTrace ds hDs cs hMem (of_decide_eq_true hArity)
+        have hArity := List.find?_some hFound
+        rw [Bool.and_eq_true, decide_eq_true_eq] at hArity
+        have hPrice := hTrace ds hDs cs hMem hArity.1
         dsimp only
         omega
 

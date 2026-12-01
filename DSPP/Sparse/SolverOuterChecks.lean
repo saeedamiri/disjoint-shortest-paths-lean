@@ -39,7 +39,7 @@ private def labelCopyCharged : Bool :=
   match (decodeGraphWireWithWork (graphWireFieldWork shortWire) shortWire).1 with
   | none => false
   | some B =>
-    let updated := B.preparedScanStep B.weights.denominatorProduct ArcScan.empty (.inl 0)
+    let updated := B.preparedScanStep B.weights.denominatorProduct ArcScan.empty (.inl ⟨0, by decide⟩)
     decide (4 * (preparedDimension 2 1 * preparedDimension 2 1) * B.preparedAccess ≤ updated.2)
 
 #guard labelCopyCharged

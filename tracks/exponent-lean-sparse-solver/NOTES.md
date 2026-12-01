@@ -165,6 +165,13 @@ buffer if shared. The preparation field fits both its address and its
 payload. The graph-driver checks in `SolverOuterChecks.lean` cover the
 positive label, copy, validation and unreachable branches.
 
+`SolverOuterDriver.lean` compiled in `sparse-outer-front10.log`.
+`runSparseWireWithOuterWork_result` and `runSparseWireWithOuterWork_le`
+show that the same measured wire run returns the native answer and pays
+at most the polynomial input charge plus parameter setup and the cost of
+the supplied ready evaluator. The six wire and front theorems printed
+only `propext`, `Classical.choice`, and `Quot.sound`.
+
 `SolverStructuralTrace.lean` checks the ordered sweep, including the
 entry callback on the actual preceding trie. `SolverStructuralPower.lean`
 checks that the ordered cells, eager split generation and deduplication,
@@ -172,6 +179,11 @@ ordered rows, and persistent trie insertion are bounded by the structural
 exponent with a coefficient depending only on the parameters. The
 `sparse-outer-structure6.log` pass checked both budget projections after
 reducing the coefficient and degree of the expanded composition.
+
+`SolverOuterWitness.lean` compiled in `sparse-outer-front9.log` with the
+measured join artifacts in the local library. Its equalities compare
+child-key construction and rope assembly against native replay. The
+rope work proof counts the root flatten's actual copied vertices.
 
 The composition draft now uses the actual preceding trie for each
 row, builds the ordered split and row lists once at each replay step,

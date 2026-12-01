@@ -394,8 +394,9 @@ theorem measuredTraceJoin_le (trie : EncodedRowTrie) {U : Finset V} (ds : List (
   | some p =>
     have hFind := (choosePatternWithWork_result field M degree level input index width sparseLimit trie ds hp).symm.trans hP
     have hm := List.mem_of_find?_eq_some hFind
-    have hc := (Bool.and_eq_true.mp (List.find?_some hFind)).1
-    have hRan := hPrefix p hm hc
+    have hc := List.find?_some hFind
+    rw [patternTest, Bool.and_eq_true] at hc
+    have hRan := hPrefix p hm hc.1
     have hLimit : joinLimit children.card width sparseLimit ≤ max (2 * width) sparseLimit := by
       unfold joinLimit; split
       · exact le_max_left _ _

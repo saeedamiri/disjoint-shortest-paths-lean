@@ -18,16 +18,16 @@ def recoverEntryWithOuterWork (field : ℕ) (input : TableInput G)
     match localRun.1 with
     | none => (none, localRun.2 + 8 * field)
     | some (.leaf _) => (some .singleton, localRun.2 + 8 * field)
-    | some (.join ds children code) =>
+    | some (.join ds children crossings) =>
       let cs := listedChildrenWithWork field input children
       let descendants := visitChildren (fun A =>
-        let key := replayChildKeyWithWork field ds code A
+        let key := replayChildKeyWithWork field ds crossings A
         let child := recoverEntryWithOuterWork field input select fuel A key.1
         (child.1.map (A, ·), key.2 + child.2 + 8 * field)) cs.1
       match descendants.1 with
       | none => (none, localRun.2 + cs.2 + descendants.2 + 12 * field)
       | some records =>
-        let out := concatPathsWithWork field ds cs.1 records code
+        let out := concatPathsWithWork field ds cs.1 records crossings
         (some out.1, localRun.2 + cs.2 + descendants.2 + out.2 + 12 * field)
 
 private theorem mapM_project {α β γ : Type*} (f : α → Option β) (g : β → γ) (xs : List α) :
@@ -95,7 +95,7 @@ theorem recoverEntryWithOuterWork_result
         rw [← hpPaths]
         cases hVisit : visited.1 with
         | none => rfl
-        | some records => simp only [Option.map_some, Option.bind_some, concatPathsWithWork_result]
+        | some records => simp only [Option.map_some, concatPathsWithWork_result] <;> rfl
 
 theorem recoverEntryWithOuterWork_shape
     (hSelect : ∀ U D, (select U D).1 = selectReplay M level input index T width sparseLimit U D)
@@ -162,7 +162,10 @@ theorem recoverEntryWithOuterWork_le
   let arity := 2 * k + 1
   let crossings := max (2 * width) sparseLimit
   let B := replayOuterBudget field N k width sparseLimit localBudget
-  have hBase : localBudget + 8 * field ≤ B := by unfold B replayOuterBudget; omega
+  have hBase : localBudget + 8 * field ≤ B := by
+    unfold B replayOuterBudget
+    dsimp only
+    omega
   induction fuel generalizing U D with
   | zero => simp [recoverEntryWithOuterWork, replayVisits]
   | succ fuel ih =>
@@ -196,6 +199,7 @@ theorem recoverEntryWithOuterWork_le
         have hList : cs.2 ≤ childBudget := listedChildrenWithWork_le field input children hc
         have hVisit (A : Finset V) : (visit A).2 ≤ keyBudget + recursiveBudget A := by
           have hk := replayChildKeyWithWork_le field ds code A (Finset.card_le_univ A) hd hcode
+          change (replayChildKeyWithWork field ds code A).2 ≤ replayChildKeyBudget field N width crossings at hk
           have hRec : (recurse A).2 ≤ recursiveBudget A := by
             unfold recurse recursiveBudget
             rw [replayChildKeyWithWork_result]
@@ -212,7 +216,7 @@ theorem recoverEntryWithOuterWork_le
             (∑ A ∈ children, replayVisits next fuel A (replayChildKey ds code A)) * B := by
           rw [hCS, ← hSum]
         have hSumKey : ((cs.1.map fun _ => keyBudget).sum) ≤ arity * keyBudget := by
-          simp only [List.map_const, List.sum_replicate, hLength, nsmul_eq_mul]
+          rw [List.map_const', List.sum_replicate_nat, hLength]
           exact Nat.mul_le_mul_right _ hc
         change ran.2 ≤ _ at hRan
         rw [hSum'] at hRan
@@ -224,7 +228,8 @@ theorem recoverEntryWithOuterWork_le
               (select U D).2 + cs.2 + ran.2 + (concatPathsWithWork field ds cs.1 records code).2 +
                 12 * field)) : Run (Option (ReplayPaths V k))).2 ≤ _
         have hB : B = localBudget + childBudget + arity * keyBudget + catBudget + 12 * field := rfl
-        rw [hB]
+        change _ ≤ B + (∑ A ∈ children, replayVisits next fuel A (replayChildKey ds code A)) * B
+        nth_rw 1 [hB]
         cases hOut : ran.1 with
         | none => dsimp only; omega
         | some records =>
