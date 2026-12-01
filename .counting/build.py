@@ -130,6 +130,17 @@ EXACT_PORT = {
           '(PolyT.ite\' (PolyT.decide_eq (PolyT.append (by fun_prop) (by fun_prop))\n'
           '      (by fun_prop)) (PolyT.const 1) (PolyT.const 0))'),),
     ),
+    'ExplicitCost.SameRuns': (
+        'b40616c2a023f7c6561faaf248aac55c14dedfbed1eac357722eb1fe725a7613',
+        (('theorem entrySameRuns : EntrySameRuns := fun K g _ _ _ _ _ _ _ _ h => '
+          '(mirrors_entryData K g).runs h',
+          'theorem entrySameRuns : EntrySameRuns := by\n'
+          '  intro K g O c x q own S L b h\n'
+          '  change entryData.Runs O (widen K g ((c, x), q)) own L '
+          '(S + 4 * (2 * K + 2 * g + 2)) b\n'
+          '  exact (mirrors_entryData K g).runs (O := O) (a := ((c, x), q)) '
+          '(own := own) (S := S) (L := L) (b := b) h'),),
+    ),
     'GeneralPieces.DefGenPieces.MayAssume': (
         '65fa2fb418b3d1fe3781557ebfe5e0d32c42e45a5e2f6b4fda6d56fcb2feb139',
         (('time_top := by unfold trimV; dsimp only; fun_prop',

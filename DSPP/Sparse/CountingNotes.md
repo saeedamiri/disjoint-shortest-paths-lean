@@ -64,21 +64,28 @@ needed. `ToTuring.Closure.Cases` qualifies `TM.code` to resolve its name in
 tactic arguments. The list proofs normalize Boolean conditionals in induction
 hypotheses. The arithmetic, decoder, and certificate proofs invoke existing
 polynomial-time combinators directly where tactic elaboration fails. The
-layer-cardinality proofs use congruence to close the filter equalities. The
-runner guards these edits by source digest and match count. The modified
-copies go in `.counting/port`.
+layer-cardinality proofs use congruence to close the filter equalities.
+`ExplicitCost.SameRuns` supplies the input and run arguments to
+`Mirrors.runs` explicitly. The runner guards these edits by source digest
+and match count. The modified copies go in `.counting/port`.
 
-Use the Lean 4.36.0 Elan toolchain and a precompiled `.lake/packages` junction
-with Mathlib `fc4f59e577feb1a4956671bc04ac18aaaf8cd842`. The runner reads the
-package revisions from the Lake manifest and reads paths directly from the
-precompiled libraries. It compiles each upstream module in its own library
-root and puts all outputs in `.counting/lib`. Cache keys include the compiler,
-package revisions, source bytes and local import keys. The closure replay
-ends with the five axiom checks in `.counting/Audit.lean`.
+Use the Lean 4.36.0 Elan toolchain at
+`611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9` and a precompiled
+`.lake/packages` junction with Mathlib
+`fc4f59e577feb1a4956671bc04ac18aaaf8cd842`. The runner verifies package
+revisions from the Lake manifest with lazy fetching disabled and reads paths
+directly from the precompiled libraries. It compiles each upstream module in
+its own library root and puts all outputs in `.counting/lib`. Cache keys
+include the compiler and options, package revisions, source bytes and local
+import keys. The closure replay ends with the five axiom checks in
+`.counting/Audit.lean`.
 
 ```powershell
 python .counting/build.py --check-source
-python -X utf8 "$env:USERPROFILE/agent-skills/cycle-router/heavy_slot.py" run --need-gb 8 --floor-gb 4 --name sparse-counting-replay --log .heavy/counting-replay.log -- python .counting/build.py --time-limit 14400
+python .counting/test_build.py -q
+$CountingSlot = "$env:USERPROFILE/agent-skills/cycle-router/heavy_slot.py"
+python -X utf8 $CountingSlot run --need-gb 8 --floor-gb 4 --max-wait-min 0 --name sparse-counting-replay --log .heavy/counting-replay.log -- python .counting/build.py --time-limit 10700
+python -X utf8 $CountingSlot run --need-gb 8 --floor-gb 4 --max-wait-min 0 --name sparse-counting-replay --log .heavy/counting-replay-audit.log -- python .counting/build.py --audit --time-limit 300
 ```
 
 Run the full replay in an exclusive window with one Lean process at a time.
@@ -86,21 +93,19 @@ Before launching each compiler command, the runner requires a watchdog
 heartbeat under two minutes old and more than 5 GiB of free disk space.
 Each module has a fifteen-minute limit. A Windows job stops descendants
 when the runner exits, including when the slot wrapper terminates it.
-Use `--audit` to repeat
-the audit against a complete cache, or `--only` followed by module names for
-a focused replay. To run a bridge check in the same import environment, use
+Set `--time-limit` to fit the exclusive window. If the limit is reached,
+repeat the replay in the next window to reuse the private build keys. Use
+`--audit` to repeat the five checks against a complete cache, or `--only`
+followed by module names for a focused replay. For bridge checks, use
 `python .counting/build.py --env <Lean 4.36 executable> <file>`.
 
-The guarded source check passed for 1,047 Lean inputs, including the 633 in
-the import closure. Focused replay checked `PaddedDescent.Col.Colouring`,
-`AppHalfPiecesStatement`, and `ClauseBound.ParityChecks.Approx` with their
-compatibility edits. The latest exclusive replay checked the first 562 modules,
-including the explicit list comparisons and nested sum eliminations used to
-certify the trimmed factorization. It reached a definitional equality
-elaboration timeout in `ExplicitCost.SameRuns`.
-Resume with an exclusive compile window and reuse the private build keys.
-The five-entry-point audit is pending. Lean 4.33.1 is absent from the local
-toolchains, and the junction supplies the 4.36 cache.
+The source check verified all 1,047 Lean inputs, the license and the notice.
+Six runner regressions passed. The final replay reused 562 checked modules and
+compiled the remaining 71, for 633 of 633 modules and zero failures. A second
+run validated all 633 build keys and repeated the audit. On both runs, each
+of the five endpoints above reported exactly `propext`, `Classical.choice`,
+and `Quot.sound`. The logs are `.heavy/counting-replay.log` and
+`.heavy/counting-replay-audit.log` in the replay worktree.
 
 To map `CountingNetwork` to the upstream network, take the settings from
 `CountingNetwork.settings`, the sizes from its metadata, and the query answers
