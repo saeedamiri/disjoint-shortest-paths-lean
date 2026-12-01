@@ -19,13 +19,18 @@ def sameListSetRun [DecidableEq α] (field cost : ℕ) (as bs : List α) : Run B
 
 theorem sameListSetRun_result [DecidableEq α] (field cost : ℕ) (as bs : List α) :
     (sameListSetRun field cost as bs).1 = decide (as.toFinset = bs.toFinset) := by
+  have hr : (sameListSetRun field cost as bs).1 =
+      (as.all (fun a => decide (a ∈ bs)) && bs.all (fun b => decide (b ∈ as))) := by
+    unfold sameListSetRun
+    split <;> simp_all only [allRun_result, memRun_result, Bool.true_and, Bool.false_and]
   apply Bool.eq_iff_iff.mpr
-  simp only [sameListSetRun, allRun_result, memRun_result, Bool.ite_eq_true,
+  simp only [hr, Bool.and_eq_true,
     List.all_eq_true, decide_eq_true_eq]
   constructor
   · intro h
     ext a
-    simpa only [List.mem_toFinset] using ⟨h.1 a, h.2 a⟩
+    simp only [List.mem_toFinset]
+    exact ⟨h.1 a, h.2 a⟩
   · intro h
     refine ⟨fun a ha => List.mem_toFinset.mp ?_, fun b hb => List.mem_toFinset.mp ?_⟩
     · rw [← h]
@@ -47,6 +52,9 @@ theorem sameListSetRun_work [DecidableEq α] (field cost : ℕ) (as bs : List α
   have h₂ := scan bs as hb ha
   unfold sameListSetRun
   dsimp only
+  rw [show 2 * W * (W * (cost + 3 * field) + 5 * field) =
+    W * (W * (cost + 3 * field) + 5 * field) +
+      W * (W * (cost + 3 * field) + 5 * field) by ring]
   split <;> omega
 
 def nodupRun [DecidableEq α] (field cost : ℕ) : List α → Run Bool
@@ -104,13 +112,10 @@ theorem tupleRun_work (field : ℕ) (as : List α) (w : ℕ) :
   induction w with
   | zero => simp [tupleRun, tupleRecords]; omega
   | succ w ih =>
-    simp only [tupleRun, tupleRecords, tupleRun_result, boundedTuples, List.length_cons, Nat.succ_mul]
-    rw [show (as.flatMap fun a => (boundedTuples as w).map (a :: ·)).length + 1 + tupleRecords as w +
-        (w * as.length + as.length) =
-        (tupleRecords as w + w * as.length) +
-          (as.length + (as.flatMap fun a => (boundedTuples as w).map (a :: ·)).length + 1) by omega,
-      Nat.mul_add]
-    omega
+    simp only [tupleRun, tupleRecords, tupleRun_result, boundedTuples, List.length_cons]
+    refine (Nat.add_le_add_right ih _).trans_eq ?_
+    rw [Nat.succ_mul]
+    ring
 
 open Instance
 
@@ -201,7 +206,10 @@ theorem demandListsRun_work (field width : ℕ) (input : TableInput G) (U : Fins
   have hL : tuples.1.length ≤ (input.alphabet.length + 1) ^ width := by
     simpa only [tuples, tupleRun_result] using length_boundedTuples input.alphabet width
   have hG : good.1.length ≤ (input.alphabet.length + 1) ^ width := by
-    exact (by simp only [good, filterRun_result]; exact List.length_filter_le _ _) |>.trans hL
+    have h : good.1.length ≤ tuples.1.length := by
+      simp only [good, filterRun_result]
+      exact List.length_filter_le _ _
+    exact h.trans hL
   have hU : U.card ≤ Fintype.card V := Finset.card_le_univ U
   have hTuple := (tupleRun_work field input.alphabet width).trans
     (Nat.mul_le_mul_left _ (Nat.add_le_add_right (tupleRecords_le input.alphabet width) _))
@@ -215,11 +223,130 @@ theorem demandListsRun_work (field width : ℕ) (input : TableInput G) (U : Fins
   change alphabetWork field (Fintype.card V) k + tuples.2 + good.2 + _ ≤ _
   have hfg := hGood.trans (Nat.add_le_add_right (Nat.mul_le_mul hL
     (show 14 * field * (width + 1) ^ 2 + width * (8 * field * U.card + 12 * field) +
-      2 * field + 6 * field ≤ _ by
-        rw [show 2 * field + 6 * field = 8 * field by omega, Nat.add_assoc]
-        gcongr)) _)
+      2 * field + 6 * field ≤ 14 * field * (width + 1) ^ 2 +
+        width * (8 * field * Fintype.card V + 12 * field) + 8 * field by
+        calc
+          _ = 14 * field * (width + 1) ^ 2 + width * (8 * field * U.card + 12 * field) +
+            8 * field := by ring
+          _ ≤ _ := by gcongr)) _)
   have hd := hRows.trans (Nat.mul_le_mul (Nat.pow_le_pow_left (Nat.add_le_add_right hG 1) _)
     (show 2 * width * (width * (8 * field + 3 * field) + 5 * field) + 3 * field + 6 * field ≤ _ by omega))
   exact Nat.add_le_add (Nat.add_le_add (Nat.add_le_add le_rfl hTuple) hfg) hd
+
+variable {n : ℕ}
+
+/-- Materialize the characteristic key by the underlying vertex and demand
+    scans. The full demand alphabet is created even for an empty row. -/
+def keyRun (field : ℕ) (index : V ≃ Fin n) (U : Finset V) (ds : List (Demand V k)) :
+    Run (List Bool) :=
+  let vertices := List.finRange n
+  let mask := mapRun field (fun i => memRun field field (index.symm i) U.toList) vertices
+  let encoded := mapRun field (fun d => (EncodedTable.demand index d, 8 * field)) ds
+  let demands := mapRun field (fun d => memRun field (8 * field) d encoded.1)
+    (EncodedFactors.demandAlphabet n k)
+  (mask.1 ++ demands.1, 8 * field * (n + 1) + alphabetWork field n k +
+    mask.2 + encoded.2 + demands.2 + 5 * field * (n + 1))
+
+@[simp] theorem keyRun_result (field : ℕ) (index : V ≃ Fin n) (U : Finset V)
+    (ds : List (Demand V k)) : (keyRun field index U ds).1 = EncodedTable.key index U ds := by
+  simp [keyRun, EncodedTable.key, EncodedFactors.rowKey, EncodedTable.mask,
+    Vector.toList_ofFn, List.ofFn_eq_map]
+
+def keyBudget (field vertices roles width : ℕ) : ℕ :=
+  13 * field * (vertices + 1) + alphabetWork field vertices roles +
+    (vertices * (vertices * (field + 3 * field) + 2 * field + 5 * field) + field) +
+    (width * (8 * field + 5 * field) + field) +
+    (roles * vertices * vertices * (width * (8 * field + 3 * field) + 2 * field + 5 * field) + field)
+
+theorem keyRun_work (field : ℕ) (index : V ≃ Fin n) (U : Finset V) (ds : List (Demand V k))
+    {width : ℕ} (h : ds.length ≤ width) : (keyRun field index U ds).2 ≤ keyBudget field n k width := by
+  have hU : U.toList.length ≤ n := by
+    rw [Finset.length_toList, ← Fintype.card_fin n, ← Fintype.card_congr index]
+    exact Finset.card_le_univ U
+  have hMask := mapRun_work field (n * (field + 3 * field) + 2 * field)
+    (fun i => memRun field field (index.symm i) U.toList) (List.finRange n) fun i _ =>
+      (memRun_work field field (index.symm i) U.toList).trans
+        (Nat.add_le_add_right (Nat.mul_le_mul_right _ hU) _)
+  let encoded := mapRun field (fun d => (EncodedTable.demand index d, 8 * field)) ds
+  have hEncoded := (mapRun_work field (8 * field)
+    (fun d => (EncodedTable.demand index d, 8 * field)) ds (fun _ _ => le_rfl)).trans
+      (Nat.add_le_add_right (Nat.mul_le_mul_right _ h) _)
+  have he : encoded.1.length ≤ width := by simpa [encoded] using h
+  have hDemands := mapRun_work field (width * (8 * field + 3 * field) + 2 * field)
+    (fun d => memRun field (8 * field) d encoded.1) (EncodedFactors.demandAlphabet n k) fun d _ =>
+      (memRun_work field (8 * field) d encoded.1).trans
+        (Nat.add_le_add_right (Nat.mul_le_mul_right _ he) _)
+  simp only [List.length_finRange] at hMask
+  simp only [EncodedFactors.length_demandAlphabet] at hDemands
+  unfold keyRun keyBudget
+  dsimp only
+  change 8 * field * (n + 1) + _ + _ + encoded.2 + _ + 5 * field * (n + 1) ≤ _
+  rw [show 13 * field * (n + 1) = 8 * field * (n + 1) + 5 * field * (n + 1) by ring]
+  change encoded.2 ≤ _ at hEncoded
+  omega
+
+/-- Count each newly allocated trie node along the persistent insertion path.
+    The untouched branch stays shared. -/
+def insertRun (field : ℕ) : EncodedRowTrie → List Bool → Run EncodedRowTrie
+  | .empty, [] => (.branch true .empty .empty, 8 * field)
+  | .branch _ l r, [] => (.branch true l r, 8 * field)
+  | .empty, false :: tail =>
+      let out := insertRun field .empty tail
+      (.branch false out.1 .empty, out.2 + 8 * field)
+  | .empty, true :: tail =>
+      let out := insertRun field .empty tail
+      (.branch false .empty out.1, out.2 + 8 * field)
+  | .branch hit l r, false :: tail =>
+      let out := insertRun field l tail
+      (.branch hit out.1 r, out.2 + 8 * field)
+  | .branch hit l r, true :: tail =>
+      let out := insertRun field r tail
+      (.branch hit l out.1, out.2 + 8 * field)
+
+@[simp] theorem insertRun_result (field : ℕ) (trie : EncodedRowTrie) (key : List Bool) :
+    (insertRun field trie key).1 = trie.insert key := by
+  induction key generalizing trie with
+  | nil => cases trie <;> rfl
+  | cons bit tail ih => cases trie <;> cases bit <;> simp [insertRun, EncodedRowTrie.insert, ih]
+
+theorem insertRun_work (field : ℕ) (trie : EncodedRowTrie) (key : List Bool) :
+    (insertRun field trie key).2 = (key.length + 1) * (8 * field) := by
+  induction key generalizing trie with
+  | nil => cases trie <;> simp [insertRun]
+  | cons bit tail ih =>
+    cases trie <;> cases bit <;> simp [insertRun, ih, Nat.succ_mul, Nat.add_assoc]
+
+omit [Fintype V] in
+def insertRowsRun (field : ℕ) (index : V ≃ Fin n) (trie : EncodedRowTrie) :
+    List (Finset V × List (Demand V k)) → Run EncodedRowTrie
+  | [] => (trie, field)
+  | (U, ds) :: rows =>
+    let tail := insertRowsRun field index trie rows
+    let key := keyRun field index U ds
+    let out := insertRun field tail.1 key.1
+    (out.1, tail.2 + key.2 + out.2 + 6 * field)
+
+omit [Fintype V] in
+@[simp] theorem insertRowsRun_result (field : ℕ) (index : V ≃ Fin n) (trie : EncodedRowTrie)
+    (rows : List (Finset V × List (Demand V k))) :
+    (insertRowsRun field index trie rows).1 = EncodedTable.insertRows index trie rows := by
+  induction rows with
+  | nil => rfl
+  | cons row rows ih => rcases row with ⟨U, ds⟩; simp [insertRowsRun, EncodedTable.insertRows, ih]
+
+theorem insertRowsRun_work (field : ℕ) (index : V ≃ Fin n) (trie : EncodedRowTrie)
+    (rows : List (Finset V × List (Demand V k))) {width : ℕ}
+    (h : ∀ row ∈ rows, row.2.length ≤ width) :
+    (insertRowsRun field index trie rows).2 ≤ rows.length *
+      (keyBudget field n k width + (n + k * n * n + 1) * (8 * field) + 6 * field) + field := by
+  induction rows with
+  | nil => simp [insertRowsRun]
+  | cons row rows ih =>
+    rcases row with ⟨U, ds⟩
+    have hRow := keyRun_work field index U ds (h (U, ds) (by simp))
+    have hTail := ih (fun row hm => h row (by simp [hm]))
+    simp only [insertRowsRun, insertRun_work, keyRun_result, EncodedTable.key,
+      EncodedFactors.length_rowKey, List.length_cons, Nat.succ_mul]
+    omega
 
 end DSPP.Sparse.Structural
