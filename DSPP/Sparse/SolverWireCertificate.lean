@@ -7,6 +7,8 @@ open Groundwork Sparse
 
 variable {n m k : ℕ} (input : IndexedBinaryInput n m k)
 
+-- REVIEW [P1]: Refine the graph driver's bit-cost execution to this ledger.
+-- The strict direct assignment product exceeds its local retained-space allowance in Verify.lean.
 /-- Include the scans that validate and decode the explicit graph record in
     the driver's work envelope. -/
 def sparseWireWork (M : CountingMachine) (degree : ℕ) : ℕ :=
