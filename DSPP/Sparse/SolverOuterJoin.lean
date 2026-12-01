@@ -199,7 +199,9 @@ theorem choosePatternWithWork_le (trie : EncodedRowTrie) {U : Finset V} (ds : Li
   change cs.2 + tags.2 + tuples.2 + (countedSearch test tuples.1).2 + 16 * field ≤ _
   change cs.2 ≤ _ at hC
   change tags.2 ≤ _ at hT
-  exact Nat.add_le_add_right (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hC hT) hGenerate) hScan') _
+  apply (Nat.add_le_add_right (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hC hT) hGenerate) hScan') _).trans_eq
+  dsimp only [arity, bound, slots, A]
+  ring
 
 def measuredTryJoinBudget (field vertices roles width sparseLimit trialCap : ℕ) : ℕ :=
   choosePatternBudget field vertices roles width sparseLimit trialCap + 4 * field
@@ -260,7 +262,7 @@ private theorem codeFromListWithWork_result (input : TableInput G) (p : Crossing
     (ys : List (Id input)) :
     (codeFromListWithWork field input p ys).1 =
       (if h : ys.length = p.length then some (p.codeOf input (fun j => ys[(Fin.cast h.symm j).val])) else none) := by
-  unfold codeFromListWithWork codeOf arc
+  unfold codeFromListWithWork codeOf CrossingPattern.arc
   dsimp only
   split <;> try rfl
   simp only [mapRun_result, listReadWithWork_result, productWithWork_result]
@@ -299,9 +301,8 @@ theorem codeFromListWithWork_le (input : TableInput G) (p : CrossingPattern V k)
       have hA : a.2 ≤ crossings * (5 * field) :=
         (listReadWithWork_le field ys _).trans (Nat.mul_le_mul_right _ hY)
       have hE : e.2 ≤ vertices ^ 2 * (5 * field) := by
-        have ht := listReadWithWork_le field arcs.1 (Fin.cast (congrArg List.length ha).symm a.1)
-        rw [hav] at ht
-        exact ht
+        exact (listReadWithWork_le field arcs.1 (Fin.cast (congrArg List.length ha).symm a.1)).trans
+          (Nat.mul_le_mul_right _ hav.le)
       have hW : word.2 ≤ crossings * (5 * field) :=
         (listReadWithWork_le field p _).trans (Nat.mul_le_mul_right _ hP)
       unfold write cap
@@ -332,7 +333,10 @@ private theorem selectValues_length {n k c x a : ℕ}
   | cons j js ih =>
     unfold EncodedFactors.selectValues at h
     obtain ⟨v, _, ht⟩ := Option.bind_eq_some_iff.mp h
-    obtain ⟨zs, hZ, rfl⟩ := Option.bind_eq_some_iff.mp ht
+    obtain ⟨zs, hZ, hEq⟩ := Option.bind_eq_some_iff.mp ht
+    change some (v :: zs) = some ys at hEq
+    have hYs := Option.some.inj hEq
+    subst ys
     simp only [List.length_cons, ih _ hZ]
 
 def measuredTraceJoin : TraceJoinRun V k :=
@@ -341,12 +345,12 @@ def measuredTraceJoin : TraceJoinRun V k :=
     match tested.1 with
     | none => (none, tested.2 + 4 * field)
     | some p =>
-      let prefix := observedPrefix M degree level input index width sparseLimit trie ds children p
-      match prefix.1 with
-      | none => (none, tested.2 + prefix.2 + 8 * field)
+      let recovered := observedPrefix M degree level input index width sparseLimit trie ds children p
+      match recovered.1 with
+      | none => (none, tested.2 + recovered.2 + 8 * field)
       | some ys =>
         let out := codeFromListWithWork field input p ys
-        (out.1, tested.2 + prefix.2 + out.2 + 12 * field)
+        (out.1, tested.2 + recovered.2 + out.2 + 12 * field)
 
 theorem measuredTraceJoin_result (trie : EncodedRowTrie) {U : Finset V} (ds : List (Demand V k))
     {children : Finset (Finset V)} (hp : Partition U children) :
@@ -402,10 +406,10 @@ theorem measuredTraceJoin_le (trie : EncodedRowTrie) {U : Finset V} (ds : List (
       · exact le_max_left _ _
       · exact le_max_right _ _
     have hx := (CrossingPattern.mem_enumerate.mp hm).1.trans hLimit
-    let prefix := observedPrefix M degree level input index width sparseLimit trie ds children p
-    change ((match prefix.1 with | none => _ | some _ => _) : Run (Option (List (ArcDemand V k)))).2 ≤ _
-    change prefix.2 ≤ C at hRan
-    cases hPrefix : prefix.1 with
+    let recovered := observedPrefix M degree level input index width sparseLimit trie ds children p
+    change ((match recovered.1 with | none => _ | some _ => _) : Run (Option (List (ArcDemand V k)))).2 ≤ _
+    change recovered.2 ≤ C at hRan
+    cases hPrefix : recovered.1 with
     | none => dsimp only; omega
     | some ys =>
       have hSpec := (observedPrefix_result M degree level input index width sparseLimit trie ds children p).symm.trans hPrefix

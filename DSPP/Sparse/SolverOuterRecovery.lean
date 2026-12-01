@@ -245,6 +245,7 @@ theorem recoverEntryWithOuterWork_le
               subst r
               refine ⟨Finset.card_le_univ _, ?_⟩
               intro ps hps
+              change R = .stored ps at hps
               rw [hps] at hR
               exact recoverEntryWithOuterWork_shape field M level input index T width sparseLimit
                 select hSelect fuel A (replayChildKeyWithWork field ds code A).1 hR)

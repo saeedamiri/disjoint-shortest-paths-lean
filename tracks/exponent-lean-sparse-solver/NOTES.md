@@ -185,6 +185,11 @@ measured join artifacts in the local library. Its equalities compare
 child-key construction and rope assembly against native replay. The
 rope work proof counts the root flatten's actual copied vertices.
 
+`sparse-outer-front11.log` checked all graph guards and the replay
+selector, including actual membership, row comparison and short-circuit
+split costs. The final focused replay batch uses the checked sibling
+join artifacts and leaves the sibling build untouched.
+
 The composition draft now uses the actual preceding trie for each
 row, builds the ordered split and row lists once at each replay step,
 and invokes the measured initial and conditioned count operations along
@@ -192,7 +197,15 @@ the selected branches. `SolverOuterPower.lean` lifts the resulting
 arithmetic budgets to the existing structural exponent plus three.
 `SolverOuterCertificate.lean` connects the graph wire driver's value
 and work projections to the original graph and manuscript exponent.
-These last two modules still need elaboration and the axiom audit.
+P1 remains open. `sparse-outer-front11.log` reached the outer join and
+diagnosed the eager crossing budget association, a dependent list-index
+rewrite during code assembly, and the conditioned replay proof. The
+source now avoids the reserved `prefix` binder and the dependent index
+rewrite. Replay `SolverOuterRecovery`, `SolverOuterRoot`, and
+`SolverOuterJoin` first, then `SolverOuterComposition`,
+`SolverOuterPower`, and `SolverOuterCertificate`. The root and final
+certificate still need fresh elaboration. Audit the final measured wire
+theorem and its ready-stage work bound when they compile.
 
 The front-end focused logs are `.heavy/sparse-outer-front*.log`.
 `replay_outer.py` is the reproducible focused checker for the complete
