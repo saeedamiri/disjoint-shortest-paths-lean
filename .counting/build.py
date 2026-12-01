@@ -83,6 +83,14 @@ EXACT_PORT = {
             ('coeff 0 (op a (-(h : ℤ)) b)', '(op a (-(h : ℤ)) b).coeff 0'),
         ),
     ),
+    'ClauseBound.Alg.CertLevel': (
+        'f2a5bea3693262ed2f387c4cf610d74067cfb5a5d6341738cc40e5926d456e84',
+        (('intro q r hq hr\n    fun_prop',
+          'intro q r hq hr\n'
+          '    exact PolyT.ite\' (PolyT.decide_leZ (PolyT.const 0) ha) (PolyT.natCast hq)\n'
+          '      (PolyT.ite\' (PolyT.decide_eq hb (PolyT.const 0)) (PolyT.const 0)\n'
+          '        (PolyT.negZ (PolyT.natCast (PolyT.add hr (PolyT.const 1)))))'),),
+    ),
     'ClauseBound.Alg.Decode': (
         'f8d65cc8d915054c405afee41d1b60f6f16776d0d3dbf5898cf79e215c9205c7',
         (('PolyT.take (by fun_prop) hr',
@@ -94,10 +102,33 @@ EXACT_PORT = {
           'unfold pzF\n  exact PolyT.ite\' (PolyT.decide_leZ (PolyT.const 0) hE)\n'
           '    (PolyT.getD hT (PolyT.toNat hE) (PolyT.const 0)) (PolyT.const 0)'),),
     ),
+    'ClauseBound.Inst.CertHalfTab': (
+        '076c433b191a2df2cba92d1cca3fb7de616101bb8095428dcc7f0569547d8d9c',
+        (
+            ('unfold betF; fun_prop',
+             'unfold betF\n  exact PolyT.ite\' (PolyT.decide_eq hr (PolyT.const 0)) '
+             '(PolyT.const 0) (by fun_prop)'),
+            ('tab_polyT (f := fun _ π σ => if π = σ then 1 else 0) hf (by fun_prop)',
+             'tab_polyT (f := fun _ π σ => if π = σ then 1 else 0) hf\n'
+             '    (PolyT.ite\' (PolyT.decide_eq PolyT.id\'.snd.fst PolyT.id\'.snd.snd)\n'
+             '      (PolyT.const 1) (PolyT.const 0))'),
+            ('unfold topF; fun_prop',
+             'unfold topF\n'
+             '  exact PolyT.ite\' (PolyT.decide_eq hr '
+             '(PolyT.subZ (PolyT.natCast (PolyT.sum hπ)) (PolyT.natCast (PolyT.sum hσ))))\n'
+             '    (PolyT.mulZ (sgnZ_polyT (PolyT.natCast hi)) hs) (PolyT.const 0)'),
+        ),
+    ),
     'ClauseBound.Part.Lower': (
         '72cb0c3037ed30aa67f83ce2d38b3319408080a3d1ac51bf6ce2faef2bbf8494',
         (('public import ClauseBound.Part.Rec',
           'public import ClauseBound.Part.Rec\nimport Mathlib.Analysis.PSeries'),),
+    ),
+    'Eight.SecCrossing_Cert': (
+        '5baf35c41d1effe5e73b83232baae068153c78dc7e5e57f5a21f1ab3ca48d9f8',
+        (('(PolyT.ite\' (by fun_prop) (PolyT.const 1) (PolyT.const 0))',
+          '(PolyT.ite\' (PolyT.decide_eq (PolyT.append (by fun_prop) (by fun_prop))\n'
+          '      (by fun_prop)) (PolyT.const 1) (PolyT.const 0))'),),
     ),
     'GeneralPieces.GenF.Bra': (
         DERIVATIVE_PORT['Bra'][0],
@@ -186,6 +217,17 @@ EXACT_PORT = {
         'cf2bdd481196dcb61076c3f7b8a95ee26beb80ba9d01214a19349b0b468f3499',
         (('layP, vset, filter_filter]\n  congr 1\n  ext e\n  simp [clAt]',
           'layP, vset, filter_filter]\n  congr 1'),),
+    ),
+    'PaddedDescent.F.MarkSize': (
+        '93644c724b6f907137ffeef2dad177e3053cc06c680c1b99d385cec44f03c619',
+        (
+            ('max_eq_right hp.le]\n      congr 1\n      ext e\n      simp',
+             'max_eq_right hp.le]\n      congr 1'),
+            ('length_filter_eq_card]\n  congr 1\n  ext e\n  simp [clAt]',
+             'length_filter_eq_card]\n  congr 1'),
+            ('rw [← card_filter, tst, length_filter_eq_card]\n    congr 1\n    ext e\n    simp',
+             'rw [← card_filter, tst, length_filter_eq_card]\n    congr 1'),
+        ),
     ),
     'ToTuring.Lib.Int': (
         '8b01a60c1fb793f78c4e75c40519257f1b936bfb71a32462755a5a162a82daf3',

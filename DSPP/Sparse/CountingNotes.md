@@ -62,9 +62,11 @@ the polynomial before the index. The affected statements and proofs use dot
 notation and specialize the zero-coefficient identity to a single index where
 needed. `ToTuring.Closure.Cases` qualifies `TM.code` to resolve its name in
 tactic arguments. The list proofs normalize Boolean conditionals in induction
-hypotheses. The arithmetic and decoder proofs invoke existing polynomial-time
-combinators directly where tactic elaboration fails. The runner guards these edits by source
-digest and match count. The modified copies go in `.counting/port`.
+hypotheses. The arithmetic, decoder, and certificate proofs invoke existing
+polynomial-time combinators directly where tactic elaboration fails. The
+layer-cardinality proofs use congruence to close the filter equalities. The
+runner guards these edits by source digest and match count. The modified
+copies go in `.counting/port`.
 
 Use the Lean 4.36.0 Elan toolchain and a precompiled `.lake/packages` junction
 with Mathlib `fc4f59e577feb1a4956671bc04ac18aaaf8cd842`. The runner reads the
@@ -92,11 +94,10 @@ a focused replay. To run a bridge check in the same import environment, use
 The guarded source check passed for 1,047 Lean inputs, including the 633 in
 the import closure. Focused replay checked `PaddedDescent.Col.Colouring`,
 `AppHalfPiecesStatement`, and `ClauseBound.ParityChecks.Approx` with their
-compatibility edits. The latest exclusive replay checked the first 329 modules,
-including the explicit decoder and integer comparison proofs and the
-congruence proof in `PaddedDescent.F.MarkPi`. The next module,
-`PaddedDescent.F.MarkSize`, reported that congruence had already closed
-three goals.
+compatibility edits. The latest exclusive replay checked the first 407 modules,
+including the explicit decoder, integer comparison, and certificate proofs,
+as well as the layer-cardinality proofs. The window expired while checking
+`ClauseBound.ParityChecks.CertNum`.
 Resume with an exclusive compile window and reuse the private build keys.
 The five-entry-point audit is pending. Lean 4.33.1 is absent from the local
 toolchains, and the junction supplies the 4.36 cache.
