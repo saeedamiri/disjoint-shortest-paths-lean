@@ -227,4 +227,3 @@ theorem readyStageWithWork_le (field : ℕ) (M : CountingMachine) (hM : M.Exact)
     omega
 
 end DSPP.Sparse.EncodedTable
-
