@@ -32,7 +32,8 @@ private theorem placeRun_work (field cap : ℕ) (cmp : α → α → Run Bool) (
   | cons b bs ih =>
     have hb := hc b (by simp)
     have ht := ih (fun c hm => hc c (by simp [hm]))
-    simp only [placeRun, List.length_cons, Nat.succ_mul]
+    simp only [placeRun, List.length_cons]
+    rw [Nat.succ_mul bs.length (cap + 8 * field)]
     split <;> omega
 
 def sortRun (field : ℕ) (cmp : α → α → Run Bool) : List α → Run (List α)
