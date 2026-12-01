@@ -56,10 +56,12 @@ private def rootDemandKeyWithWork (field : ℕ) (s t : Fin k → V) : Run (Finse
     (fun _ _ => rfl) ds.1
   (key.1, ds.2 + key.2 + (4 * k + 4) * field)
 
+omit [Fintype V] in
 @[simp] private theorem rootDemandKeyWithWork_result (field : ℕ) (s t : Fin k → V) :
     (rootDemandKeyWithWork field s t).1 = (rootDemands s t).toFinset := by
   simp [rootDemandKeyWithWork, rootDemands]
 
+omit [Fintype V] in
 private theorem rootDemandKeyWithWork_le (field : ℕ) (s t : Fin k → V) :
     (rootDemandKeyWithWork field s t).2 ≤ (17 * k + 8) * field + (k + 1) ^ 2 * (14 * field) := by
   let ds := mapRun field (fun j => ((j, s j, t j), 8 * field)) (List.finRange k)
@@ -107,7 +109,8 @@ private theorem rootPathsWithWork_le (field vertices width : ℕ)
   have hr := ReplayPaths.read_work field width paths d hShape
   have h := flattenRope_work field rope.1
   rw [ReplayPaths.read_result] at h
-  have hv := Nat.mul_le_mul_right (16 * field) (hLen i)
+  have hv : (paths.witness d).length * (16 * field) ≤ vertices * (16 * field) :=
+    Nat.mul_le_mul_right _ (hLen i)
   change rope.2 + (flattenRope field rope.1).2 + 8 * field ≤ _
   change rope.2 ≤ _ at hr
   omega
@@ -145,7 +148,7 @@ theorem readyStageWithWork_result (field : ℕ) (M : CountingMachine) (level : O
         recoverRoot M level input index T width sparseLimit s t) := by
   unfold readyStageWithWork recoverRoot
   dsimp only
-  simp only [rootLookupWithWork_result, hSweep, ← decideRoot, rootDemandKeyWithWork_result]
+  simp only [rootLookupWithWork_result, hSweep, decideRoot, rootDemandKeyWithWork_result]
   split
   · next h =>
     let replay := recoverEntryWithOuterWork field input select (input.vertices.length + 1)
@@ -154,7 +157,7 @@ theorem readyStageWithWork_result (field : ℕ) (M : CountingMachine) (level : O
       select hSelect (input.vertices.length + 1) Finset.univ (rootDemands s t).toFinset
     change replay.1.map ReplayPaths.witness = _ at hr
     rw [← hr]
-    cases hh : replay.1 <;> simp [h, hh, rootPathsWithWork_result]
+    cases replay.1 <;> simp [h, rootPathsWithWork_result]
   · next h => simp [h]
 
 def readyStageBudget (field vertices roles width sparseLimit sweep localReplay : ℕ) : ℕ :=
@@ -186,10 +189,12 @@ theorem readyStageWithWork_le (field : ℕ) (M : CountingMachine) (hM : M.Exact)
     exact ⟨G.s j, Finset.mem_univ _⟩
   have hRoot := rootLookupWithWork_le field index trie.1 G.s G.t
   have hKey := rootDemandKeyWithWork_le field G.s G.t
-  have hReplay := recoverEntryWithOuterWork_le_vertices field M level input index T width sparseLimit
+  have hReplayed := recoverEntryWithOuterWork_le_vertices field M level input index T width sparseLimit
     select hSelect replayBudget hSelectWork fuel hV key.1
-  rw [hFuel, Finset.card_univ, hN] at hReplay
-  change R.2 ≤ _ at hReplay
+  rw [Finset.card_univ, hN] at hReplayed
+  have hReplay : R.2 ≤ (n + 1) * n * replayOuterBudget field n k width sparseLimit replayBudget := by
+    change R.2 ≤ _ at hReplayed
+    exact hReplayed.trans_eq (by rw [hFuel])
   change trie.2 ≤ _ at hSweepWork
   change root.2 ≤ _ at hRoot
   change key.2 ≤ _ at hKey
@@ -199,7 +204,9 @@ theorem readyStageWithWork_le (field : ℕ) (M : CountingMachine) (hM : M.Exact)
   · rename_i hTrue
     change ((match R.1 with | none => _ | some _ => _) : Run (Bool × Option (Fin k → List V))).2 ≤ _
     cases hResult : R.1 with
-    | none => dsimp only; omega
+    | none =>
+      change trie.2 + root.2 + 8 * field + key.2 + R.2 + 8 * field ≤ _
+      omega
     | some paths =>
       have hTest : decideRoot M level input index T width sparseLimit G.s G.t = true := by
         have h := rootLookupWithWork_result field index trie.1 G.s G.t
@@ -209,7 +216,7 @@ theorem readyStageWithWork_le (field : ℕ) (M : CountingMachine) (hM : M.Exact)
       have hRec : recoverRoot M level input index T width sparseLimit G.s G.t =
           some (fun i => paths.witness (i, G.s i, G.t i)) := by
         unfold recoverRoot
-        rw [if_pos hTest, ← recoverEntryWithOuterWork_result field M level input index T width sparseLimit
+        rw [ite_eq_left hTest, ← recoverEntryWithOuterWork_result field M level input index T width sparseLimit
           select hSelect fuel Finset.univ (rootDemands G.s G.t).toFinset]
         have he : key.1 = (rootDemands G.s G.t).toFinset := rootDemandKeyWithWork_result field _ _
         rw [← he]
@@ -221,9 +228,10 @@ theorem readyStageWithWork_le (field : ℕ) (M : CountingMachine) (hM : M.Exact)
         (fun ps hps => recoverEntryWithOuterWork_shape field M level input index T width sparseLimit
           select hSelect fuel Finset.univ key.1 (hResult.trans (congrArg some hps)))
         (fun i => (hp.1 i).1.2.length_le_card.trans_eq hN)
-      dsimp only
+      change trie.2 + root.2 + 8 * field + key.2 + R.2 + 8 * field +
+        (rootPathsWithWork field G.s G.t paths).2 + 4 * field ≤ _
       omega
-  · dsimp only
+  · change trie.2 + root.2 + 8 * field ≤ _
     omega
 
 end DSPP.Sparse.EncodedTable

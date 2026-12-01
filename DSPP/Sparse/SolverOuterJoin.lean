@@ -43,6 +43,7 @@ private def tagAlphabetWithWork (field : ℕ) (ds : List (Demand V k)) (cs : Lis
   let tags := productWithWork field (fun d (q : Finset V × Finset V) => (d, q.1, q.2)) ds pairs.1
   (tags.1, pairs.2 + tags.2)
 
+omit [Fintype V] [DecidableEq V] in
 @[simp] private theorem tagAlphabetWithWork_result (field : ℕ)
     (ds : List (Demand V k)) (cs : List (Finset V)) :
     (tagAlphabetWithWork field ds cs).1 = alphabet ds cs := by
@@ -58,6 +59,7 @@ private theorem productWithWork_length {α β γ : Type*} (field : ℕ) (f : α 
   | nil => simp
   | cons a xs ih => simp [List.flatMap_cons, ih, Nat.add_mul, Nat.add_comm]
 
+omit [Fintype V] [DecidableEq V] in
 private theorem tagAlphabetWithWork_le (field : ℕ) (ds : List (Demand V k)) (cs : List (Finset V))
     {width arity : ℕ} (hD : ds.length ≤ width) (hC : cs.length ≤ arity) :
     (tagAlphabetWithWork field ds cs).2 ≤
@@ -231,6 +233,11 @@ private def listReadWithWork {α : Type*} (field : ℕ) :
   | nil => exact Fin.elim0 i
   | cons a xs ih => exact Fin.cases rfl (fun j => ih j) i
 
+private theorem listGet_cast {α : Type*} {xs ys : List α} (h : xs = ys) (i : Fin ys.length) :
+    xs.get (Fin.cast (congrArg List.length h).symm i) = ys.get i := by
+  cases h
+  rfl
+
 private theorem listReadWithWork_le {α : Type*} (field : ℕ) (xs : List α) (i : Fin xs.length) :
     (listReadWithWork field xs i).2 ≤ xs.length * (5 * field) := by
   induction xs with
@@ -265,8 +272,12 @@ private theorem codeFromListWithWork_result (input : TableInput G) (p : Crossing
   unfold codeFromListWithWork codeOf CrossingPattern.arc
   dsimp only
   split <;> try rfl
-  simp only [mapRun_result, listReadWithWork_result, productWithWork_result]
-  rfl
+  simp only [mapRun_result, listReadWithWork_result, Option.some.injEq]
+  apply List.map_congr_left
+  intro j _
+  apply Prod.ext
+  · exact listGet_cast (productWithWork_result field Prod.mk input.vertices input.vertices) _
+  · rfl
 
 def codeBuildBudget (field vertices crossings : ℕ) : ℕ :=
   8 * field * (crossings + 1) + 4 * field + productBudget field vertices vertices +
@@ -316,7 +327,9 @@ theorem codeFromListWithWork_le (input : TableInput G) (p : CrossingPattern V k)
       ring
     rw [hReorder] at hw
     change 8 * field * (ys.length + 1) + 4 * field + arcs.2 + (mapRun field write (List.finRange p.length)).2 +
-      (5 * p.length + 4) * field ≤ _
+      (5 * p.length + 4) * field ≤ 8 * field * (crossings + 1) + 4 * field +
+        productBudget field vertices vertices + (crossings * (5 * (2 * crossings + vertices ^ 2) * field +
+          13 * field) + field) + (5 * crossings + 4) * field
     omega
   · omega
 
@@ -394,7 +407,9 @@ theorem measuredTraceJoin_le (trie : EncodedRowTrie) {U : Finset V} (ds : List (
   unfold measuredTraceJoin measuredTraceJoinBudget
   change ((match tested.1 with | none => _ | some _ => _) : Run (Option (List (ArcDemand V k)))).2 ≤ _
   cases hP : tested.1 with
-  | none => dsimp only; omega
+  | none =>
+    change tested.2 + 4 * field ≤ _
+    omega
   | some p =>
     have hFind := (choosePatternWithWork_result field M degree level input index width sparseLimit trie ds hp).symm.trans hP
     have hm := List.mem_of_find?_eq_some hFind
@@ -410,13 +425,15 @@ theorem measuredTraceJoin_le (trie : EncodedRowTrie) {U : Finset V} (ds : List (
     change ((match recovered.1 with | none => _ | some _ => _) : Run (Option (List (ArcDemand V k)))).2 ≤ _
     change recovered.2 ≤ C at hRan
     cases hPrefix : recovered.1 with
-    | none => dsimp only; omega
+    | none =>
+      change tested.2 + recovered.2 + 8 * field ≤ _
+      omega
     | some ys =>
       have hSpec := (observedPrefix_result M degree level input index width sparseLimit trie ds children p).symm.trans hPrefix
       have hy := selectValues_length _ _ _ hSpec
       rw [List.length_finRange] at hy
       have hCopy := codeFromListWithWork_le field input p ys hx (hy.trans_le hx)
-      dsimp only
+      change tested.2 + recovered.2 + (codeFromListWithWork field input p ys).2 + 12 * field ≤ _
       omega
 
 end DSPP.Sparse.EncodedTable
