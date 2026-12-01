@@ -39,7 +39,7 @@ theorem sparseExponent_le_square (k : ℕ) [NeZero k] : sparseExponent k ≤ (k 
   let L := Real.logb 2 ((k : ℝ) + 1)
   have hL : 1 ≤ L := logb_roles_ge_one k
   have hK : L ≤ k := by
-    have hNat : k + 1 ≤ 2 ^ k := Nat.succ_le_of_lt (Nat.lt_two_pow_self k)
+    have hNat : k + 1 ≤ 2 ^ k := Nat.succ_le_of_lt Nat.lt_two_pow_self
     have hReal : (k : ℝ) + 1 ≤ (2 : ℝ) ^ k := by exact_mod_cast hNat
     have hl := Real.logb_le_logb_of_le (b := 2) (by norm_num) (by positivity) hReal
     simpa only [L, Real.logb_pow, Real.logb_self_eq_one (by norm_num), mul_one] using hl

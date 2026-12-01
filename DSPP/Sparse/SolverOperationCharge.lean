@@ -209,7 +209,7 @@ theorem conditioned_dimensions (input : TableInput G) (index : V ≃ Fin n) (tri
   · exact hc
   · exact hCross
   · unfold arcIdentifierBits
-    exact Nat.clog_le_of_le_pow (Nat.lt_two_pow_self _).le
+    exact Nat.clog_le_of_le_pow Nat.lt_two_pow_self.le
   · exact hLen.trans hCross
   · intro i
     simp only [F, EncodedFactors.setConditions, encode, Vector.get_ofFn, CrossingPattern.ports]
@@ -351,7 +351,7 @@ theorem conditioned_native_power [NeZero k] (M : CountingMachine) (e : ℕ → �
       refine (Nat.pow_le_pow_left hDim 2).trans_eq ?_
       rw [mul_pow, ← pow_mul]
     exact_mod_cast p
-  have hX : 1 ≤ X := by unfold X; linarith [Nat.cast_nonneg n]
+  have hX : 1 ≤ X := by unfold X; linarith [show (0 : ℝ) ≤ n from Nat.cast_nonneg n]
   have hX4 : (1 : ℝ) ≤ X ^ (4 : ℕ) := one_le_pow₀ hX
   have hExtra : (g : ℝ) * (P + 1) + (2 * K).size + 1 ≤
       ((g : ℝ) * ((A : ℝ) ^ 2 + 1) + (2 * K).size + 1) * X ^ (4 : ℕ) := by

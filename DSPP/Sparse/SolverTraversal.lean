@@ -6,17 +6,12 @@ open Instance Logarithmic CrossingPattern
 
 variable {V : Type*} [Fintype V] [DecidableEq V] {n k : ℕ} {G : Instance V k}
 
+private theorem findSomeTest_eq_find {α : Type*} (p : α → Bool) (xs : List α) :
+    (xs.findSome? fun a => if p a then some a else none) = xs.find? p := List.findSome?_guard
+
 private theorem findSomeTest_isSome {α : Type*} (p : α → Bool) (xs : List α) :
     (xs.findSome? fun a => if p a then some a else none).isSome = xs.any p := by
-  induction xs with
-  | nil => rfl
-  | cons a xs ih => cases h : p a <;> simp [List.findSome?, h, ih]
-
-private theorem findSomeTest_eq_find {α : Type*} (p : α → Bool) (xs : List α) :
-    (xs.findSome? fun a => if p a then some a else none) = xs.find? p := by
-  induction xs with
-  | nil => rfl
-  | cons a xs ih => cases h : p a <;> simp [List.findSome?, List.find?, h, ih]
+  rw [findSomeTest_eq_find, List.isSome_find?]
 
 def patternSlots (k width sparseLimit : ℕ) : ℕ :=
   (width * (2 * k + 1) ^ 2 + 1) ^ (max (2 * width) sparseLimit)
@@ -117,7 +112,7 @@ theorem visitEntry_result (M : CountingMachine) (level : Option ℕ) (input : Ta
       entryOn M level input index width sparseLimit trie U splits ds := by
   cases he : validEndpoints U ds <;>
     cases hs : (ds.all fun d => decide (d.2.1 = d.2.2)) <;>
-    simp only [visitEntry, entryOn, he, hs, Bool.not_false, Bool.not_true, Bool.true_eq_true,
+    simp only [visitEntry, entryOn, he, hs, Bool.not_false, Bool.not_true,
       Bool.false_eq_true, ite_true, ite_false, Bool.false_and, Bool.true_and, Bool.false_or,
       Bool.true_or, countedSearch_result]
   have hVisit : (fun children : Finset (Finset V) =>
@@ -163,7 +158,8 @@ theorem visitEntry_work (M : CountingMachine) (level : Option ℕ) (input : Tabl
             hp hArity hd (hB children hm hArity)
         · exact Nat.zero_le _)
   have h := hVisit.trans (Nat.mul_le_mul_right _ hSplits)
-  omega
+  rw [Nat.add_comm 1]
+  exact Nat.add_le_add_right h 1
 
 def stageVisitWork (M : CountingMachine) (level : Option ℕ) (input : TableInput G) (index : V ≃ Fin n)
     (T : Comparisons V k) (width sparseLimit : ℕ) (trie : EncodedRowTrie) (size : ℕ)
@@ -263,6 +259,7 @@ theorem stagesCounted_result (M : CountingMachine) (level : Option ℕ) (input :
       insertRows index _ (stageRows M level input index T width sparseLimit (orderedCells input T)
         (stages M level input index T width sparseLimit size) size)
     rw [ih]
+    rfl
 
 theorem stagesCounted_work (M : CountingMachine) (level : Option ℕ) (input : TableInput G) (index : V ≃ Fin n)
     (T : Comparisons V k) (width sparseLimit : ℕ)
@@ -296,15 +293,15 @@ theorem replayVisits_le {α : Type*} (next : ℕ → Finset V → α → Option 
     have hCard := Finset.card_pos.mpr hU
     rw [replayVisits, Nat.succ_mul]
     cases hNext : next fuel U state with
-    | none => rw [hNext]; omega
+    | none => dsimp only; omega
     | some selection =>
       obtain ⟨children, childState⟩ := selection
-      rw [hNext]
+      dsimp only
       split
       · rename_i hTest
         have hp := (partitionTest_correct U children).mp hTest
-        have hSum : (∑ A ∈ children, A.card) = U.card := by
-          rw [← Finset.card_biUnion hp.disjoint, hp.cover]
+        have hSum : (∑ A ∈ children, A.card) = U.card :=
+          (Finset.card_biUnion hp.disjoint).symm.trans (congrArg Finset.card hp.cover)
         have hWork : (∑ A ∈ children, replayVisits next fuel A (childState A)) ≤ fuel * U.card := by
           rw [← hSum, Finset.mul_sum]
           exact Finset.sum_le_sum fun A hA => ih (hp.child_nonempty A hA) (childState A)

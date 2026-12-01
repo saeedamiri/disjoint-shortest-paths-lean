@@ -149,7 +149,7 @@ theorem recoverEntry_step (M : CountingMachine) (level : Option ℕ) (input : Ta
     | true =>
       dsimp only [trie] at hEntry
       have hAll : ∀ (i : Fin k) (v w : V), (i, v, w) ∈ ds → v = w := by simpa using hLeaf
-      simp [recoverEntry, selectReplay, hEntry, hAll, finishReplay]
+      simp [recoverEntry, selectReplay, hEntry, if_pos hAll, finishReplay]
     | false =>
       have hAll : ¬ ∀ (i : Fin k) (v w : V), (i, v, w) ∈ ds → v = w := by
         intro h
@@ -174,7 +174,8 @@ theorem selectReplay_partition (M : CountingMachine) (level : Option ℕ) (input
   dsimp only at h
   obtain ⟨selected, _, hSelected⟩ := Option.bind_eq_some_iff.mp h
   split at hSelected
-  · change some (.leaf _) = some (.join ds children code) at hSelected
+  · change some (ReplaySelection.leaf (fun d : Demand V k => [d.2.1])) =
+      some (ReplaySelection.join ds children code) at hSelected
     cases hSelected
   · obtain ⟨cs, hSplit, hCode⟩ := Option.bind_eq_some_iff.mp hSelected
     obtain ⟨crossings, _, hAction⟩ := Option.bind_eq_some_iff.mp hCode

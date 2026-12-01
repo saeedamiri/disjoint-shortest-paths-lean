@@ -1,4 +1,4 @@
-import DSPP.Sparse.SolverTotalWork
+import DSPP.Sparse.SolverRationalWork
 
 namespace DSPP.Sparse
 
@@ -23,5 +23,6 @@ namespace DSPP.Sparse
 #print axioms grouped_tape_growth
 #print axioms totalExponent_le
 #print axioms originalVertexPower_le
+#print axioms Logarithmic.Preprocess.IndexedBinaryInput.nativeSparseWork_le
 
 end DSPP.Sparse

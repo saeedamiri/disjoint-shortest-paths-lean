@@ -19,8 +19,9 @@ theorem labelBits_mul_le (K g P U : ℕ) (hK : 1 ≤ K) :
       calc
         _ ≤ K * U + g * P + K ^ 3 := Nat.sub_le _ _
         _ ≤ K * U + K * (g * P) + K ^ 3 := by
-          gcongr
-          simpa using Nat.mul_le_mul_right (g * P) hK
+          apply Nat.add_le_add_right
+          apply Nat.add_le_add_left
+          simpa only [Nat.one_mul] using Nat.mul_le_mul_right (g * P) hK
         _ = _ := by ring
 
 theorem cliqueBits_le (K g P B : ℕ) : cliqueBits K g P B ≤ 2 * g * P + K + g ^ 2 * B := by
@@ -61,11 +62,11 @@ theorem groupedMass_bounds {k : ℕ} [NeZero k] {b K g P U : ℕ}
     exact (pow_le_pow_right₀ (by linarith : 1 ≤ (K : ℝ)) (by decide : 8 * 2 ≤ 32)).trans hH
   have hgReal : (g : ℝ) = 3 * (K : ℝ) ^ 8 := by exact_mod_cast hg
   have hg₂ : (g : ℝ) ^ 2 ≤ 9 * H := by
-    have h₁ := Real.sqrt_nonneg H
-    have h₂ := Real.sq_sqrt (by linarith : 0 ≤ H)
-    rw [hgReal, mul_pow, ← pow_mul]
-    gcongr
-    exact (pow_le_pow_right₀ (by linarith : 1 ≤ (K : ℝ)) (by decide : 8 * 2 ≤ 32)).trans hH
+    have h : (K : ℝ) ^ 16 ≤ H :=
+      (pow_le_pow_right₀ (by linarith : 1 ≤ (K : ℝ)) (by decide : 16 ≤ 32)).trans hH
+    calc
+      _ = 9 * (K : ℝ) ^ 16 := by rw [hgReal]; ring
+      _ ≤ _ := mul_le_mul_of_nonneg_left h (by norm_num : (0 : ℝ) ≤ 9)
   have hg₁ : (g : ℝ) ≤ 3 * H := by
     rw [hgReal]
     apply mul_le_mul_of_nonneg_left _ (by norm_num)
@@ -89,7 +90,8 @@ theorem groupedMass_bounds {k : ℕ} [NeZero k] {b K g P U : ℕ}
     apply hmass'.trans
     calc
       _ ≤ 3 * H + b * (2 * (530 * k * H) + 48000 * k * H) := by gcongr
-      _ ≤ 50000 * M := by dsimp [M] at hHH ⊢; linarith only [hHH]
+      _ = 3 * H + 49060 * M := by unfold M; ring
+      _ ≤ 50000 * M := by linarith only [hHH, hH1]
   have hU' : (U : ℝ) ≤ 1060 * M := by
     have h := (show (U : ℝ) ≤ 2 * solverCrossings k * b by exact_mod_cast hU)
     apply h.trans
@@ -106,27 +108,28 @@ theorem groupedMass_bounds {k : ℕ} [NeZero k] {b K g P U : ℕ}
     simpa using mul_le_mul_of_nonneg_right (show (1 : ℝ) ≤ (K : ℝ) ^ 2 by nlinarith) (Nat.cast_nonneg lam)
   exact ⟨hMass', by linarith, by linarith, by linarith⟩
 
-open Instance Logarithmic in
+open Instance Logarithmic CrossingPattern in
 theorem arcIdentifierBits_log {V : Type*} [Fintype V] [DecidableEq V] {k : ℕ} {G : Instance V k}
     (input : TableInput G) :
     (arcIdentifierBits input : ℝ) ≤ 4 * Real.logb 2 ((Fintype.card V : ℝ) + 2) := by
   let n := Fintype.card V
   let t := Nat.clog 2 (n + 2)
   have ht : 0 < t := Nat.clog_pos (by decide) (by omega)
-  have hbase : n ^ 2 + 1 ≤ (n + 2) ^ 2 := by nlinarith
+  have hbase : n ^ 2 + 1 ≤ (n + 2) ^ 2 := by nlinarith only [Nat.zero_le n]
   have hp : (n + 2) ^ 2 ≤ 2 ^ (t * 2) := by
     rw [pow_mul]
     exact Nat.pow_le_pow_left (Nat.le_pow_clog (by decide) _) _
   have hb : arcIdentifierBits input ≤ 2 * t := by
-    rw [arcIdentifierBits, length_arcAlphabet, (Nat.clog_le_iff_le_pow (by decide : 1 < 2)), Nat.mul_comm]
-    exact hbase.trans hp
+    rw [arcIdentifierBits, length_arcAlphabet, Nat.clog_le_iff_le_pow (by decide : 1 < 2)]
+    exact hbase.trans (by simpa only [Nat.mul_comm 2 t] using hp)
   have hlt : (2 : ℝ) ^ t.pred < (n : ℝ) + 2 := by
     exact_mod_cast Nat.pow_pred_clog_lt_self 2 (show 1 < n + 2 by omega)
   have hlog := Real.logb_le_logb_of_le (b := 2) (by norm_num) (by positivity) hlt.le
   rw [Real.logb_pow, Real.logb_self_eq_one (by norm_num), mul_one] at hlog
   have hone : (1 : ℝ) ≤ Real.logb 2 ((n : ℝ) + 2) := by
     simpa using Real.logb_le_logb_of_le (b := 2) (by norm_num : (1 : ℝ) < 2)
-      (by norm_num : (0 : ℝ) < 2) (show (2 : ℝ) ≤ n + 2 by positivity)
+      (by norm_num : (0 : ℝ) < 2) (show (2 : ℝ) ≤ n + 2 by
+        linarith [show (0 : ℝ) ≤ n from Nat.cast_nonneg n])
   have ht' : (t.pred : ℝ) + 1 = t := by exact_mod_cast Nat.succ_pred_eq_of_pos ht
   have hb' : (arcIdentifierBits input : ℝ) ≤ 2 * t := by exact_mod_cast hb
   linarith
@@ -159,12 +162,12 @@ theorem harmonic_ratio_with_one (k : ℕ) (h : 2 ≤ (harmonic k : ℝ)) :
   change 4 * (X / Real.sqrt (Real.logb 2 X)) ≤ 8 * (X / Real.sqrt (1 + Real.logb 2 X))
   have h₁ : 0 < Real.sqrt (Real.logb 2 X) := Real.sqrt_pos.mpr (by linarith)
   have h₂ : 0 < Real.sqrt (1 + Real.logb 2 X) := Real.sqrt_pos.mpr (by linarith)
-  rw [mul_div_assoc, mul_div_assoc, div_le_div_iff₀ h₁ h₂]
+  rw [← mul_div_assoc, ← mul_div_assoc, div_le_div_iff₀ h₁ h₂]
   calc
     _ ≤ (4 * X) * (2 * Real.sqrt (Real.logb 2 X)) := by gcongr
     _ = _ := by ring
 
-def groupedLogCharge (K g P U C₀ C₁ : ℕ) (e : ℝ) : ℝ :=
+noncomputable def groupedLogCharge (K g P U C₀ C₁ : ℕ) (e : ℝ) : ℝ :=
   let lam := CountingMachine.labelBits K g P U
   let B' := CountingMachine.cliqueBits K g P 1
   e * (K : ℝ) ^ 2 * lam + (C₀ : ℝ) * (K : ℝ) ^ 2 * Real.logb 2 (K * (lam + (B' : ℝ))) +
@@ -202,8 +205,10 @@ theorem groupedLogCharge_le {k : ℕ} [NeZero k] {b K g P U C₀ C₁ : ℕ} {e 
   have hMass' : (g : ℝ) * P ≤ 200000 * b * k * H := by
     apply (show _ ≤ 50000 * ((b : ℝ) * k * H) from hMass).trans
     change 50000 * ((b : ℝ) * k * H) ≤ 200000 * b * k * H
-    rw [mul_assoc, mul_assoc]
-    gcongr <;> (first | positivity | exact (Logarithmic.one_le_harmonicReal k).trans' zero_le_one)
+    have hH₀ : 0 ≤ H := zero_le_one.trans (Logarithmic.one_le_harmonicReal k)
+    calc
+      _ ≤ 200000 * ((b : ℝ) * k * H) := mul_le_mul_of_nonneg_right (by norm_num) (by positivity)
+      _ = _ := by ring
   have hk : 0 < k := Nat.pos_of_ne_zero (NeZero.ne k)
   have hHk : H ≤ k := by simpa [H, Logarithmic.harmonicReal_eq] using harmonic_le_index k
   have hklog : Real.logb 2 k ≤ 2 * H := by simpa [H, Logarithmic.harmonicReal_eq] using logb_le_two_harmonic k hk

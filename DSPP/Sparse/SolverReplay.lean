@@ -103,7 +103,7 @@ theorem visitTrace_work (trie : EncodedRowTrie) (ds : List (Demand V k)) {U : Fi
 def selectedReplayChildren (_ : ℕ) (U : Finset V) (D : Finset (Demand V k)) :
     Option (Finset (Finset V) × (Finset V → Finset (Demand V k))) :=
   match selectReplay M level input index T width sparseLimit U D with
-  | some (.join ds children code) => some (children, replayChildKey ds code)
+  | some (.join ds children crossings) => some (children, replayChildKey ds crossings)
   | _ => none
 
 /-- Replay the actual short-circuit child traversals with a charge for the
@@ -116,12 +116,12 @@ def recoverEntryCounted (charge : Finset V → Finset (Demand V k) → ℕ) :
     match selectReplay M level input index T width sparseLimit U D with
     | none => (none, here)
     | some (.leaf paths) => (some paths, here)
-    | some (.join ds children code) =>
+    | some (.join ds children crossings) =>
       let cs := listedChildren input children
       let childrenResult := visitChildren (fun A =>
-        let out := recoverEntryCounted charge fuel A (replayChildKey ds code A)
+        let out := recoverEntryCounted charge fuel A (replayChildKey ds crossings A)
         (out.1.map fun W => (A, W), out.2)) cs
-      (childrenResult.1.map (fun records => concatReplayPaths ds cs records code), here + childrenResult.2)
+      (childrenResult.1.map (fun records => concatReplayPaths ds cs records crossings), here + childrenResult.2)
 
 theorem recoverEntryCounted_result (charge : Finset V → Finset (Demand V k) → ℕ) (fuel : ℕ) :
     ∀ U D, (recoverEntryCounted M level input index T width sparseLimit charge fuel U D).1 =
