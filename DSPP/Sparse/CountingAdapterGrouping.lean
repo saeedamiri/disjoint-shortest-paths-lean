@@ -20,6 +20,7 @@ theorem countingLevel_eq_K (seed j : ℕ) : countingLevel seed j = Levels.Gen.K 
     unfold countingLevel
     rw [← pow_add, ← pow_mul]
     congr 1
+    change 2 * _ + 6 * j + 2 * seed = (3 * j + seed + _) * 2
     omega
 
 theorem pinnedLevel_step (seed j : ℕ) (hseed : 1 ≤ seed) :
@@ -31,14 +32,21 @@ theorem pinnedLevel_step (seed j : ℕ) (hseed : 1 ≤ seed) :
 test rejects all indices whose level is larger than this input. -/
 def cliqueArgument (kf : List Unit × List Unit → Option (List Unit)) (input : CliqueInput) : CliqueInput :=
   let index := (List.range (input.1.length + 1)).find? fun j =>
-    decide (kf (unary j, input.1) = some input.1)
-  (index.elim [] unary, input.2)
+    decide (kf (input.1.take j, input.1) = some input.1)
+  (index.elim [] input.1.take, input.2)
 
 theorem cliqueArgument_poly {K : ℕ → ℕ} {kf : List Unit × List Unit → Option (List Unit)}
     (hkf : CliqueLevels.ComputesLevels K kf) : PolyT (cliqueArgument kf) := by
-  have := hkf.1
+  have hRange : PolyT (fun input : CliqueInput => List.range (input.1.length + 1)) :=
+    PolyT.range ((Unary.of_length (w := Prod.fst) (by fun_prop)).add (Unary.const 1))
+  have hComputer := hkf.1
+  have hTest : PolyT (fun p : CliqueInput × ℕ => decide (kf (p.1.1.take p.2, p.1.1) = some p.1.1)) :=
+    PolyT.decide_eq (by fun_prop) (by fun_prop)
+  have hIndex := PolyT.find?
+    (f := fun input j => decide (kf (input.1.take j, input.1) = some input.1)) hTest hRange
   unfold cliqueArgument
-  fun_prop
+  exact PolyT.prodMk (PolyT.optionElim (f := fun input j => input.1.take j) hIndex (PolyT.const [])
+    (by fun_prop)) (by fun_prop)
 
 theorem cliqueArgument_eval {K : ℕ → ℕ} {e : ℕ → ℝ} {C₀ : ℕ}
     {kf : List Unit × List Unit → Option (List Unit)} (hl : CliqueLevels.Levels K e C₀)
@@ -48,22 +56,29 @@ theorem cliqueArgument_eval {K : ℕ → ℕ} {e : ℕ → ℝ} {C₀ : ℕ}
     induction l with
     | zero => omega
     | succ l ih => have := hl.K_lt l; omega
-  have htest (j : ℕ) :
-      decide (kf (unary j, unary (K l)) = some (unary (K l))) = true ↔ j = l := by
-    rw [decide_eq_true_eq, hkf.2]
+  have hTake (j : ℕ) (hj : j ≤ K l) : (unary (K l)).take j = unary j := by
+    simp [unary, Nat.min_eq_left hj]
+  have htest (j : ℕ) (hj : j ≤ K l) :
+      decide (kf ((unary (K l)).take j, unary (K l)) = some (unary (K l))) = true ↔ j = l := by
+    rw [hTake j hj, decide_eq_true_eq, hkf.2]
     split_ifs with h
     · simp only [Option.some.injEq]
-      refine ⟨fun ht => (strictMono_nat_of_lt_succ hl.K_lt).injective ?_, congrArg _⟩
+      refine ⟨fun ht => (strictMono_nat_of_lt_succ hl.K_lt).injective ?_, congrArg (fun t => unary (K t))⟩
       simpa [unary] using congrArg List.length ht
-    · simp only [reduceCtorEq, false_iff]
+    · simp only [false_iff]
       rintro rfl
       exact h le_rfl
+  have hlidx : l ≤ K l := by omega
   have hj : ((List.range (K l + 1)).find? fun j =>
-      decide (kf (unary j, unary (K l)) = some (unary (K l)))) = some l := by
+      decide (kf ((unary (K l)).take j, unary (K l)) = some (unary (K l)))) = some l := by
     rw [List.find?_range_eq_some]
-    exact ⟨(htest l).2 rfl, List.mem_range.mpr hidx, fun j hj => by
-      simpa only [Bool.not_eq_true, htest j] using hj.ne⟩
-  simp [cliqueArgument, unary, hj]
+    refine ⟨(htest l hlidx).2 rfl, List.mem_range.mpr hidx, fun j hj => ?_⟩
+    have hne : ¬ decide (kf ((unary (K l)).take j, unary (K l)) = some (unary (K l))) = true :=
+      fun h => hj.ne ((htest j (by omega)).1 h)
+    cases h : decide (kf ((unary (K l)).take j, unary (K l)) = some (unary (K l))) <;> simp_all
+  unfold cliqueArgument
+  have hLen : (unary (K l)).length = K l := List.length_replicate
+  simp only [hLen, hj, Option.elim_some, hTake l hlidx]
 
 theorem cliqueUniform {E : QueryMachine TableQuery ℤ CliqueInput ℤ}
     {K : ℕ → ℕ} {e : ℕ → ℝ} {C₀ : ℕ}
@@ -88,7 +103,6 @@ theorem groupingLabel (K g P U : ℕ) (hK : 0 < K) :
       ((K * U + g * P : ℕ) : ℝ) / ((K ^ 3 : ℕ) : ℝ) := by
     push_cast
     field_simp
-    <;> ring
   rw [AppRunningTime.Lof, he, ceil_nat_ratio _ _ (by positivity)]
   rfl
 
@@ -147,6 +161,11 @@ theorem exists_execute_bounds (seed C₀ : ℕ) (E : QueryMachine TableQuery ℤ
   let I := CountingMachineInput.ofNetwork j P B N
   let input := groupingInputOn K I
   let G := groupingProgram seed E
+  change ∃ p, execute seed C₀ C₁ E I wire = some (N.value, p) ∧
+    (p.operations : ℝ) ≤ ((K : ℝ) ^ g + bound * (2 : ℝ) ^ (2 * (g : ℝ) * P / K) * queryBound) *
+      ((g : ℝ) * (P + B)) ^ C₁ ∧
+    (p.stateSize : ℝ) ≤ bound + ((g : ℝ) * (P + B) + (2 * K).size + 1) ^ (2 * C₁) ∧
+    p.queryPrice ≤ queryBound
   have hK : 2 ≤ K := by simpa [K, countingLevel_eq_K] using hl.K_two j
   have hK0 : 0 < K := by omega
   have hKg : K ≤ g := by
@@ -158,8 +177,7 @@ theorem exists_execute_bounds (seed C₀ : ℕ) (E : QueryMachine TableQuery ℤ
     groupingLabel K g P N.totalCapacity hK0
   have hbpos : 1 ≤ width := by
     have h : 0 < g ^ 2 * B := Nat.mul_pos (Nat.pow_pos (by omega)) hv.positiveBitBudget
-    unfold width CountingMachine.cliqueBits
-    omega
+    exact (show 1 ≤ g ^ 2 * B from h).trans (Nat.le_add_left _ _)
   have hlpos : 1 ≤ lam := by
     rw [← hlab, AppRunningTime.Lof, Nat.one_le_iff_ne_zero]
     apply (Nat.ceil_pos.2 _).ne'
@@ -190,7 +208,7 @@ theorem exists_execute_bounds (seed C₀ : ℕ) (E : QueryMachine TableQuery ℤ
           ((g : ℝ) * (P + B)) ^ C₁ := by
     have h := hC₁ CliqueInput E (cliqueArgument (CliqueLevels.levelsUnder seed)) 1 (2 * K) K g
       (pinnedNetwork N) P B τ ⌊bound⌋₊ ⌊bound⌋₊ hK hg (by decide) hFraction hIs hτ hgroupCase
-    rw [hlab] at h
+    simp only [Nat.cast_one, hlab] at h
     change (SolvesCliques E _ K lam width ⌊bound⌋₊ ⌊bound⌋₊) → _ at h
     obtain ⟨T, hr, ht⟩ := h hCliques
     refine ⟨T, ?_, ht⟩
@@ -201,7 +219,7 @@ theorem exists_execute_bounds (seed C₀ : ℕ) (E : QueryMachine TableQuery ℤ
   let n := fuel K g P B lam width C₀ C₁
   obtain ⟨T₁, hOne, hT₁⟩ := hGroup 1 (by decide)
   have hFuel : T₁ ≤ n := by
-    apply Nat.cast_le.mp (α := ℝ)
+    apply (Nat.cast_le (α := ℝ)).mp
     apply hT₁.trans
     simp only [Nat.cast_one, mul_one]
     apply le_trans _ (operationBudget_le_fuel (hl.e_le j) K g P B lam width C₀ C₁ (by omega))
@@ -217,23 +235,30 @@ theorem exists_execute_bounds (seed C₀ : ℕ) (E : QueryMachine TableQuery ℤ
   · have hLevel : boundedCountingLevel seed I.level I.lengths.length = some K := by
       have hInputLength : I.lengths.length = g := by simp [I, CountingMachineInput.ofNetwork, g, K]
       change boundedCountingLevel seed j I.lengths.length = some K
-      rw [hInputLength, boundedCountingLevel_spec, if_pos hKg]
+      rw [hInputLength, boundedCountingLevel_spec, ite_eq_left hKg]
     have hL : labelLength input = lam ∧ bitsOut K g P B = width := by
       rw [hInput]
       have h := labelLengthIsL 1 (2 * K) K g (pinnedNetwork N) P B (by omega) hFraction hK0 hIs
       exact ⟨h.1.trans hlab, h.2⟩
-    have hG : inG input = g := by simp [input, groupingInputOn, I, CountingMachineInput.ofNetwork, inG, unary]
+    have hG : inG input = g := by simp [input, groupingInputOn, I, CountingMachineInput.ofNetwork, inG, unary, g, K]
     have hP : inP input = P := by rw [hInput]; exact inP_groupingInput _ _ _ _ _ _
     have hB : inB input = B := by rw [hInput]; exact inB_groupingInput _ _ _ _ _ _
-    simpa only [execute, hLevel, Option.bind_some, hG, hP, hB, hL.1, hL.2] using hp
+    unfold execute
+    rw [hLevel]
+    change drive G wire (fuel K (inG input) (inP input) (inB input) (labelLength input)
+      (bitsOut K (inG input) (inP input) (inB input)) C₀ C₁) (G.init input) {} = _
+    rw [hG, hP, hB, hL.1, hL.2]
+    exact hp
   · apply (Nat.cast_le.mpr hop).trans (hT.trans ?_)
-    push_cast
     gcongr
   · apply (Nat.cast_le.mpr hspace).trans ?_
     have hExt := enlargedStateBound g P B K C₁ hg hv.positiveLengthBudget hv.positiveBitBudget
-    dsimp [space]
-    push_cast
-    gcongr
-    exact_mod_cast hExt
+    have hExt' : (((g * (P + B) + ((2 * K).size + 3)) ^ C₁ : ℕ) : ℝ) ≤
+        ((g : ℝ) * (P + B) + (2 * K).size + 1) ^ (2 * C₁) := by exact_mod_cast hExt
+    have hCast : (space : ℝ) = (⌊bound⌋₊ : ℝ) + (((g * (P + B) + ((2 * K).size + 3)) ^ C₁ : ℕ) : ℝ) := by
+      rw [← Nat.cast_add]
+      simp [space, Nat.add_assoc]
+    rw [hCast]
+    exact add_le_add hFloor hExt'
 
 end DSPP.Sparse.CountingAdapter

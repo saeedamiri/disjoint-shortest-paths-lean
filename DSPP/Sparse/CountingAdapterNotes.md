@@ -37,12 +37,12 @@ The executable receives encoded metadata and the priced wire callback.
 bounded decoder for `K` lets grouping call the single clique machine with the
 correct unary index. `groupingExplicit` uses case (i) at `g = 3*K^8`. The
 label width is the ceiling of `(K*U + g*P)/K^3`, and the output bit width is
-`ceil(2*g*P/K) + g^2*B` as in `sec-sparse.tex`. The local contract uses the
-unrounded real clique bound. Since the pinned operations and state limits are
-natural numbers below that real, the floor supplies both `SolvesCliques`
-arguments. This also establishes the manuscript's ceiling bound. The size of
-`(1, 2*K)` in the pin is `(2*K).size + 3`; absorbing the extra two into a
-larger fixed power supplies the local state bound.
+`ceil(2*g*P/K) + g^2*B` as in `sec-sparse.tex`. The pinned operations and
+state limits are natural numbers below the real clique bound, so its floor
+supplies both `SolvesCliques` arguments. The solver's `Counted` contract
+uses the manuscript's natural ceiling. The size of `(1, 2*K)` in the pin
+is `(2*K).size + 3`. Doubling the fixed polynomial exponent absorbs the
+extra two in the local state bound.
 
 ## Replay and remaining certificates
 
@@ -58,8 +58,10 @@ not retain the trace.
 The grouping proof draft uses one certificate with every query at unit price
 to justify fuel and another with the provider's price bound to limit counted
 operations. The binary fuel uses the wider integer budget from `e ≤ 1` and
-`K ≥ 2`. The bit simulation must include its construction and decrement, and
-also the construction of the normalized input and decoding of the exact result.
+`K ≥ 2`. The native runner uses this fuel to stay within a total recursive
+definition. The finite tape host loops until the checked halt condition and
+returns the encoded signed integer. Its input consists of the exported record
+and the normalized grouping metadata.
 
 `CountingAdapterCosts` connects the solver callback to all four priced wire
 forms and derives finite-alphabet bounds for queries, answers and state words.
