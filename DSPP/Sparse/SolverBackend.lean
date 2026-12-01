@@ -60,6 +60,20 @@ def cliqueBits (K g P B : ℕ) : ℕ := (2 * g * P + K - 1) / K + g ^ 2 * B
 noncomputable def cliqueBound (e : ℝ) (K C₀ lam B' : ℕ) : ℝ :=
   (2 : ℝ) ^ (e * (K : ℝ) ^ 2 * lam) * ((K : ℝ) * (lam + (B' : ℝ))) ^ (C₀ * K ^ 2)
 
+/-- The manuscript's integral clique budget. The real expression is retained
+    separately for the logarithmic estimates. -/
+noncomputable def cliqueCeiling (e : ℝ) (K C₀ lam B' : ℕ) : ℕ :=
+  ⌈cliqueBound e K C₀ lam B'⌉₊
+
+theorem cliqueBound_le_ceiling (e : ℝ) (K C₀ lam B' : ℕ) :
+    cliqueBound e K C₀ lam B' ≤ cliqueCeiling e K C₀ lam B' := Nat.le_ceil _
+
+theorem cliqueCeiling_le_add_one (e : ℝ) (K C₀ lam B' : ℕ) :
+    (cliqueCeiling e K C₀ lam B' : ℝ) ≤ cliqueBound e K C₀ lam B' + 1 := by
+  apply (Nat.ceil_lt_add_one ?_).le
+  unfold cliqueBound
+  positivity
+
 /-- Correctness is restricted to the valid grouped networks accepted by the machine.
     The implementation of this hypothesis is supplied separately. -/
 def Exact (M : CountingMachine) : Prop :=
@@ -68,15 +82,16 @@ def Exact (M : CountingMachine) : Prop :=
     N.Valid P B → (∀ w, (query w).1 = N.wireAnswer w) →
     (M.run (.ofNetwork j P B N) query).value = N.value
 
-/-- Grouping uses the clique operation and state bounds separately. The priced run
-    charges the network callback through `queryBound`. The last inequality is the
-    finite-alphabet simulation with its additional encoded input and query state. -/
-structure Counted (M : CountingMachine) (e : ℕ → ℝ) (R : ℝ) (C₀ C₁ degree : ℕ) : Prop where
+/-- The native grouping bounds count the clique operations and retained state.
+    A tape simulation also needs the finite representation of the prepared
+    callback. An arbitrary function of type `CountingQuery.Wire → Option ℤ × ℕ`
+    carries no bound on that representation. -/
+structure Counted (M : CountingMachine) (e : ℕ → ℝ) (R : ℝ) (C₀ C₁ : ℕ) : Prop where
   positiveSeed : 1 ≤ M.seed
   rate_nonnegative : ∀ j, 0 ≤ e j
   rate : ∀ j, e j ≤ R / Real.sqrt (Real.logb 2 (M.level j))
   exact : M.Exact
-  work : ∀ (j P B queryBound encodingBits : ℕ) (N : CountingNetwork (M.groups j))
+  work : ∀ (j P B queryBound : ℕ) (N : CountingNetwork (M.groups j))
       (query : CountingQuery.Wire → Option ℤ × ℕ),
     N.Valid P B → (∀ w, (query w).1 = N.wireAnswer w) → 1 ≤ queryBound →
     (∀ w, (N.wireAnswer w).isSome = true → (query w).2 ≤ queryBound) →
@@ -84,14 +99,12 @@ structure Counted (M : CountingMachine) (e : ℕ → ℝ) (R : ℝ) (C₀ C₁ d
     let g := M.groups j
     let lam := labelBits K g P N.totalCapacity
     let B' := cliqueBits K g P B
-    let bound := cliqueBound (e j) K C₀ lam B'
+    let bound : ℝ := cliqueCeiling (e j) K C₀ lam B'
     let I := CountingMachineInput.ofNetwork j P B N
     let result := M.run I query
     (result.operations : ℝ) ≤ ((K : ℝ) ^ g + bound * (2 : ℝ) ^ (2 * (g : ℝ) * P / K) * queryBound) *
       ((g : ℝ) * (P + B)) ^ C₁ ∧
-    (result.stateSize : ℝ) ≤ bound + ((g : ℝ) * (P + B) + (2 * K).size + 1) ^ C₁ ∧
-    result.bitSteps ≤ degree * (result.operations + 1) *
-      (I.bits + encodingBits + queryBound + result.stateSize + 1) ^ degree
+    (result.stateSize : ℝ) ≤ bound + ((g : ℝ) * (P + B) + (2 * K).size + 1) ^ C₁
 
 end CountingMachine
 end DSPP.Sparse

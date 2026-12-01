@@ -81,7 +81,7 @@ private def chosenSplit (M : CountingMachine) (level : Option ℕ) (input : Tabl
   (orderedSplits input T U).find? fun children => decide (children.card ≤ 2 * k + 1) &&
     tryJoin M level input index trie ds children width sparseLimit
 
-private def joinedPaths (ds : List (Demand V k)) (cs : List (Finset V))
+def concatReplayPaths (ds : List (Demand V k)) (cs : List (Finset V))
     (records : List (Finset V × TableWitness V k)) (code : List (ArcDemand V k)) : TableWitness V k :=
   storePaths ds fun d => (subChain code d).flatMap fun t =>
     match owner cs t.2.1 with
@@ -104,7 +104,88 @@ def recoverEntry (M : CountingMachine) (level : Option ℕ) (input : TableInput 
       let records ← cs.mapM fun A =>
         (recoverEntry M level input index T width sparseLimit fuel A
           (childPieces A (allChains code ds)).toFinset).map fun R => (A, R)
-      return joinedPaths ds cs records code
+      return concatReplayPaths ds cs records code
+
+/-- The replay's local action after the row, split and conditioned code searches. -/
+inductive ReplaySelection (V : Type*) (k : ℕ) where
+  | leaf (paths : TableWitness V k)
+  | join (ds : List (Demand V k)) (children : Finset (Finset V)) (code : List (ArcDemand V k))
+
+def selectReplay (M : CountingMachine) (level : Option ℕ) (input : TableInput G) (index : V ≃ Fin n)
+    (T : Comparisons V k) (width sparseLimit : ℕ) (U : Finset V) (D : Finset (Demand V k)) :
+    Option (ReplaySelection V k) := do
+  let trie := stages M level input index T width sparseLimit U.card
+  let ds ← chosenEntry M level input index T width sparseLimit trie U D
+  if ds.all (fun d => decide (d.2.1 = d.2.2)) then
+    return .leaf fun d => [d.2.1]
+  else
+    let children ← chosenSplit M level input index T width sparseLimit trie U ds
+    let code ← traceJoin M level input index trie ds children width sparseLimit
+    return .join ds children code
+
+def replayChildKey (ds : List (Demand V k)) (code : List (ArcDemand V k)) (A : Finset V) :
+    Finset (Demand V k) := (childPieces A (allChains code ds)).toFinset
+
+def finishReplay (input : TableInput G) (recur : Finset V → Finset (Demand V k) → Option (TableWitness V k)) :
+    ReplaySelection V k → Option (TableWitness V k)
+  | .leaf paths => some paths
+  | .join ds children crossings => do
+    let cs := listedChildren input children
+    let records ← cs.mapM fun A => (recur A (replayChildKey ds crossings A)).map fun R => (A, R)
+    return concatReplayPaths ds cs records crossings
+
+theorem recoverEntry_step (M : CountingMachine) (level : Option ℕ) (input : TableInput G) (index : V ≃ Fin n)
+    (T : Comparisons V k) (width sparseLimit fuel : ℕ) (U : Finset V) (D : Finset (Demand V k)) :
+    recoverEntry M level input index T width sparseLimit (fuel + 1) U D =
+      (selectReplay M level input index T width sparseLimit U D).bind
+        (finishReplay input (recoverEntry M level input index T width sparseLimit fuel)) := by
+  let trie := stages M level input index T width sparseLimit U.card
+  cases hEntry : chosenEntry M level input index T width sparseLimit trie U D with
+  | none =>
+    dsimp only [trie] at hEntry
+    simp [recoverEntry, selectReplay, hEntry]
+  | some ds =>
+    cases hLeaf : (ds.all fun d => decide (d.2.1 = d.2.2)) with
+    | true =>
+      dsimp only [trie] at hEntry
+      have hAll : ∀ (i : Fin k) (v w : V), (i, v, w) ∈ ds → v = w := by simpa using hLeaf
+      simp [recoverEntry, selectReplay, hEntry, if_pos hAll, finishReplay]
+    | false =>
+      have hAll : ¬ ∀ (i : Fin k) (v w : V), (i, v, w) ∈ ds → v = w := by
+        intro h
+        have he : (ds.all fun d => decide (d.2.1 = d.2.2)) = true := by simpa using h
+        rw [hLeaf] at he
+        contradiction
+      cases hSplit : chosenSplit M level input index T width sparseLimit trie U ds with
+      | none =>
+        dsimp only [trie] at hEntry hSplit
+        simp [recoverEntry, selectReplay, hEntry, hAll, hSplit]
+      | some children =>
+        cases hCode : traceJoin M level input index trie ds children width sparseLimit <;>
+          dsimp only [trie] at hEntry hSplit hCode <;>
+          simp [recoverEntry, selectReplay, hEntry, hAll, hSplit, hCode, finishReplay, replayChildKey]
+
+theorem selectReplay_partition (M : CountingMachine) (level : Option ℕ) (input : TableInput G)
+    (index : V ≃ Fin n) (T : Comparisons V k) (width sparseLimit : ℕ) (U : Finset V) (D : Finset (Demand V k))
+    {ds : List (Demand V k)} {children : Finset (Finset V)} {code : List (ArcDemand V k)}
+    (h : selectReplay M level input index T width sparseLimit U D = some (.join ds children code)) :
+    Partition U children := by
+  unfold selectReplay at h
+  dsimp only at h
+  obtain ⟨selected, _, hSelected⟩ := Option.bind_eq_some_iff.mp h
+  split at hSelected
+  · change some (ReplaySelection.leaf (fun d : Demand V k => [d.2.1])) =
+      some (ReplaySelection.join ds children code) at hSelected
+    cases hSelected
+  · obtain ⟨cs, hSplit, hCode⟩ := Option.bind_eq_some_iff.mp hSelected
+    obtain ⟨crossings, _, hAction⟩ := Option.bind_eq_some_iff.mp hCode
+    unfold chosenSplit at hSplit
+    have hMem := List.mem_of_find?_eq_some hSplit
+    have hTest := (Finset.mem_filter.mp ((mem_orderedSplits input T U cs).mp hMem)).2
+    rw [Bool.and_eq_true] at hTest
+    have hp := (partitionTest_correct U cs).mp hTest.1
+    cases hAction
+    exact hp
 
 theorem recoverEntry_eq (M : CountingMachine) (hM : M.Exact) (level : Option ℕ)
     (input : TableInput G) (index : V ≃ Fin n) (T : Comparisons V k) (width sparseLimit fuel : ℕ) :
@@ -235,5 +316,21 @@ theorem selectValuesCounted_spec (counter : EncodedFactors n k c x a → ℕ)
         exact Option.map_eq_bind.symm
       rw [hOut, hOld]
       exact ⟨congrArg (Option.map (v :: ·)) hRest.1, hB⟩
+
+def recoverAssignmentCounted (counter : EncodedFactors n k c x a → ℕ) (E : EncodedFactors n k c x a) :
+    Option (EndpointQuery.Assignment x a) × ℕ :=
+  let selected := selectValuesCounted counter E (List.finRange x)
+  (selected.1.bind fun ys => if h : ys.length = x then
+    some (fun j => ys[(Fin.cast h.symm j).val]) else none, selected.2)
+
+theorem recoverAssignmentCounted_spec (counter : EncodedFactors n k c x a → ℕ) (E : EncodedFactors n k c x a) :
+    (recoverAssignmentCounted counter E).1 = E.recoverAssignment counter ∧
+      (recoverAssignmentCounted counter E).2 ≤ a * x + 1 := by
+  obtain ⟨hValue, hCount⟩ := selectValuesCounted_spec counter E (List.finRange x)
+  refine ⟨?_, by simpa only [recoverAssignmentCounted, List.length_finRange] using hCount⟩
+  unfold recoverAssignmentCounted recoverAssignment
+  dsimp only
+  rw [hValue]
+  rfl
 
 end DSPP.Sparse.EncodedFactors

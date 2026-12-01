@@ -18,13 +18,14 @@ def decideSparseRational : Bool :=
       (Sparse.solverWidth (pairCount k)) (Sparse.solverCrossings (pairCount k)) source sink
   else false
 
+set_option maxHeartbeats 450000 in
 theorem decideSparseRational_correct (hM : M.Exact) :
     decideSparseRational M B src tgt s t index arcs complete = true ↔ (B.input src tgt s t).HasSolution := by
   let b := prepareBinary B src tgt s t index arcs
   let G := binaryModel B src tgt s t index arcs complete b rfl
   let input := binaryTableInput B src tgt s t index arcs complete b rfl
   let T := cappedComparisons b.data.table index source sink
-  letI : NeZero (pairCount k) := ⟨by have := two_le_pairCount k; omega⟩
+  let : NeZero (pairCount k) := ⟨by have := two_le_pairCount k; omega⟩
   have hNorm : G.HasSolution ↔ (B.input src tgt s t).HasSolution := by
     unfold G
     rw [binaryModel_eq]
@@ -38,14 +39,14 @@ theorem decideSparseRational_correct (hM : M.Exact) :
     unfold G
     rw [binaryModel_eq]
     exact prepareBinary_represents B src tgt s t index arcs complete
-  have hT : T.Correct (capped G) := cappedComparisons_correct hRep
-  change (if b.data.reachable then EncodedTable.decideRoot M (selectedLevel M (pairCount k)) input index T
-    (Sparse.solverWidth (pairCount k)) (Sparse.solverCrossings (pairCount k)) G.s G.t else false) = true ↔ _
-  by_cases hr : b.data.reachable = true
-  · rw [if_pos hr]
-    exact (EncodedTable.decideRoot_correct M hM _ input index T hT _ _
-      (solverWidth_bounds (pairCount k)).1 (solverCrossings_bounds (pairCount k)).1).trans hNorm
-  · rw [if_neg hr]
+  have hT : T.Correct (capped G) := cappedComparisons_correct (G := G) hRep
+  have hCorrect := (EncodedTable.decideRoot_correct M hM (selectedLevel M (pairCount k)) input index T hT _ _
+    (solverWidth_bounds (pairCount k)).1 (solverCrossings_bounds (pairCount k)).1).trans hNorm
+  unfold decideSparseRational
+  by_cases hr : (prepareBinary B src tgt s t index arcs).data.reachable = true
+  · simp only [hr, ↓reduceIte]
+    exact hCorrect
+  · simp only [hr]
     exact ⟨by simp, fun h => (hr (hReach h)).elim⟩
 
 namespace IndexedBinaryInput
