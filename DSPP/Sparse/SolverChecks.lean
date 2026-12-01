@@ -1,3 +1,8 @@
+import DSPP
+import DSPP.Sparse.SolverDirectEnumeration
+import DSPP.Sparse.SolverPreparedTape
+import DSPP.Sparse.SolverPrefixCharge
+import DSPP.Sparse.SolverRationalCertificate
 import DSPP.Sparse.SolverRationalWork
 
 namespace DSPP.Sparse
@@ -7,6 +12,20 @@ namespace DSPP.Sparse
 #guard (groupAssignment (g := 2) (c := 4) (by decide) fun t =>
   if t = 0 then 5 else if t = 1 then 4 else if t = 2 then 3 else 2).toList == [1, 0, 1, 0]
 #guard CountingMachine.labelBits 2 (3 * 2 ^ 8) 1 4 == 97
+#guard EndpointQuery.countPrefixes 2 3 (fun z => z 0 == z 1) == 4
+
+private def unreachableInput : Logarithmic.Preprocess.IndexedBinaryInput 2 0 1 where
+  tails := #v[]
+  heads := #v[]
+  sources := #v[0]
+  targets := #v[1]
+  numerators := #v[]
+  denominators := #v[]
+  numerator_pos e := e.elim0
+  denominator_pos e := e.elim0
+
+example (M : CountingMachine) : unreachableInput.runSparse M = (false, none) := by
+  rfl
 
 #print axioms EncodedTable.decideRoot_correct
 #print axioms EncodedTable.recoverRoot_sound
@@ -24,5 +43,12 @@ namespace DSPP.Sparse
 #print axioms totalExponent_le
 #print axioms originalVertexPower_le
 #print axioms Logarithmic.Preprocess.IndexedBinaryInput.nativeSparseWork_le
+#print axioms CountingProvider.exists_counted_prepared_tape
+#print axioms exists_concrete_rational_solver
+#print axioms EncodedTable.conditionedPreparedTape
+#print axioms EncodedTable.observedPrefix_le
+#print axioms EncodedTable.observedBitTraversalWork_le
+#print axioms Logarithmic.Preprocess.IndexedBinaryInput.sparseBitWork_le_manuscript
+#print axioms exists_rational_solver_bit_envelope
 
 end DSPP.Sparse
