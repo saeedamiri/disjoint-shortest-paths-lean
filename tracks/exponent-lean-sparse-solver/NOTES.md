@@ -208,6 +208,9 @@ rewrite. Replay `SolverOuterRoot` and `SolverOuterJoin` first, then `SolverOuter
 `SolverOuterPower`, and `SolverOuterCertificate`. The root and final
 certificate still need fresh elaboration. Audit the final measured wire
 theorem and its ready-stage work bound when they compile.
+The final root-only command reached the compiler and timed out at its
+43-second limit in `sparse-outer-root13.log`. Use the default per-module
+limit on the next replay and retain the other checked local artifacts.
 
 The front-end focused logs are `.heavy/sparse-outer-front*.log`.
 `replay_outer.py` is the reproducible focused checker for the complete
