@@ -454,20 +454,20 @@ theorem orderedSplitsRun_result (field : ℕ) (input : TableInput G) (T : Compar
   rw [inputSplitsRun_result]
   rfl
 
-private def maskEqualityBudget (field vertices : ℕ) : ℕ :=
+def maskEqualityBudget (field vertices : ℕ) : ℕ :=
   2 * vertices * (vertices * (field + 3 * field) + 5 * field) + 3 * field
 
 private theorem maskEquality_work (field : ℕ) (a b : Finset V) :
     (sameFinsetRun field field a b).2 ≤ maskEqualityBudget field (Fintype.card V) :=
   sameFinsetRun_work field field a b (Finset.card_le_univ a) (Finset.card_le_univ b)
 
-private def vertexMemBudget (field vertices : ℕ) : ℕ := vertices * (field + 3 * field) + 2 * field
+def vertexMemBudget (field vertices : ℕ) : ℕ := vertices * (field + 3 * field) + 2 * field
 
 private theorem vertexMem_work (field : ℕ) (v : V) (A : Finset V) :
     (memFinsetRun field field v A).2 ≤ vertexMemBudget field (Fintype.card V) :=
   Nat.add_le_add_right (Nat.mul_le_mul_right _ (Finset.card_le_univ A)) _
 
-private def maskBudget (field vertices roles : ℕ) : ℕ :=
+def maskBudget (field vertices roles : ℕ) : ℕ :=
   vertices * (cellMembershipBudget field roles + 6 * field) + 4 * field
 
 private theorem mask_work (field : ℕ) (input : TableInput G) (T : Comparisons V k)
@@ -494,7 +494,7 @@ theorem splitDescriptionsRun_work (field : ℕ) (input : TableInput G) :
     List.length_map, List.length_product, List.length_finRange, input.length_vertices, rowSlots, pow_zero, Nat.mul_one]
   exact Nat.add_le_add_right (Nat.add_le_add_right (Nat.add_le_add (Nat.add_le_add hb hc) hp) _) _
 
-private def fiberBudget (field N : ℕ) : ℕ :=
+def fiberBudget (field N : ℕ) : ℕ :=
   (N * (8 * field + 6 * field) + field) + (N * (2 * field + 5 * field) + field) +
     ((N + 1) ^ 2 * (field + 6 * field) + 3 * field)
 
@@ -515,7 +515,7 @@ private theorem fiberFromRun_work (field : ℕ) (codes : List (V × Code k)) (z 
     (Nat.add_le_add_right (Nat.mul_le_mul_right _ (Nat.pow_le_pow_left (Nat.add_le_add_right hv 1) 2)) _)
   exact Nat.add_le_add (Nat.add_le_add h₁ h₂) h₃
 
-private def fibersBudget (field N k : ℕ) : ℕ :=
+def fibersBudget (field N k : ℕ) : ℕ :=
   let c := 2 * k + 1
   (N * (vertexMemBudget field N + 6 * field) + field) +
     (N * (64 * field * (k + 1) ^ 2 + 4 * field + 5 * field) + field) +
@@ -557,7 +557,7 @@ private theorem fibersRun_work (field : ℕ) (input : TableInput G) (T : Compari
     (Nat.mul_le_mul_right _ (Nat.pow_le_pow_left (Nat.add_le_add_right hGood 1) 2))
   exact Nat.add_le_add_right (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add h₁ h₂) h₃) h₄) h₅) _
 
-private def splitChildBound (k : ℕ) : ℕ := 2 * k + 2
+def splitChildBound (k : ℕ) : ℕ := 2 * k + 2
 
 private theorem splitFamilyRun_length (field : ℕ) (input : TableInput G) (T : Comparisons V k)
     (U : Finset V) (d : SplitDescription V k) :
@@ -574,7 +574,7 @@ private theorem splitFamilyRun_length (field : ℕ) (input : TableInput G) (T : 
     simp only [filterRun_result, mapRun_result]
     exact (List.length_filter_le _ _).trans (by simp only [List.length_map, codeAlphabet_length]; omega)
 
-private def splitFamilyBudget (field N k : ℕ) : ℕ :=
+def splitFamilyBudget (field N k : ℕ) : ℕ :=
   (maskBudget field N k + maskBudget field N k +
     9 * (maskEqualityBudget field N + 6 * field) + 8 * field) + fibersBudget field N k
 
@@ -592,7 +592,7 @@ private theorem splitFamilyRun_work (field : ℕ) (input : TableInput G) (T : Co
       (mask_work field input T b)) h) _).trans (Nat.le_add_right _ _)
   · exact (fibersRun_work field input T U D σ).trans (Nat.le_add_left _ _)
 
-private def childFamilyEqualityBudget (field vertices children : ℕ) : ℕ :=
+def childFamilyEqualityBudget (field vertices children : ℕ) : ℕ :=
   2 * (children * (children * (maskEqualityBudget field vertices + 3 * field) + 5 * field) + field) + field
 
 private theorem childFamilyEqRun_work (field : ℕ) (a b : List (Finset V)) {c : ℕ}
@@ -619,7 +619,7 @@ private theorem childFamilyEqRun_work (field : ℕ) (a b : List (Finset V)) {c :
   change _ ≤ 2 * (c * (c * (e + 3 * field) + 5 * field) + field) + field
   split <;> omega
 
-private def splitCandidatesBudget (field N k : ℕ) : ℕ :=
+def splitCandidatesBudget (field N k : ℕ) : ℕ :=
   let s := splitSlots N k
   splitDescriptionsBudget field N k + (s * (splitFamilyBudget field N k + 5 * field) + field) +
     (s + 1) ^ 2 * (childFamilyEqualityBudget field N (splitChildBound k) + 6 * field)
@@ -661,7 +661,7 @@ private theorem splitCandidatesRun_length (field : ℕ) (input : TableInput G)
   simp only [mapRun_result, List.length_map, splitDescriptionsRun_length]
   exact le_rfl
 
-private def regularCellsBudget (field N k : ℕ) : ℕ :=
+def regularCellsBudget (field N k : ℕ) : ℕ :=
   let c := ((N + 2) ^ k) ^ 2
   256 * field * ((k + 1) * (N + 3) * c) +
     (c * (maskBudget field N k + 5 * field) + field) +
@@ -699,7 +699,7 @@ private theorem regularCellsRun_length (field : ℕ) (input : TableInput G) (T :
   simp only [mapRun_result, List.length_map, boxDescriptionsRun_length, input.length_vertices]
   exact le_rfl
 
-private def vertexPairBudget (field N : ℕ) : ℕ := N * (vertexMemBudget field N + vertexMemBudget field N + 8 * field) + field
+def vertexPairBudget (field N : ℕ) : ℕ := N * (vertexMemBudget field N + vertexMemBudget field N + 8 * field) + field
 
 private theorem subsetRun_work (field : ℕ) (input : TableInput G) (A B : Finset V) :
     (subsetRun field input A B).2 ≤ vertexPairBudget field (Fintype.card V) := by
@@ -719,7 +719,7 @@ private theorem disjointRun_work (field : ℕ) (input : TableInput G) (A B : Fin
   · rw [vertexPairBudget, input.length_vertices]
     ring
 
-private def partitionBudget (field N c : ℕ) : ℕ :=
+def partitionBudget (field N c : ℕ) : ℕ :=
   let e := maskEqualityBudget field N
   let p := vertexPairBudget field N
   let m := vertexMemBudget field N
@@ -764,7 +764,7 @@ private theorem partitionRun_work (field : ℕ) (input : TableInput G) (U : Fins
   rw [input.length_vertices] at h₃
   exact Nat.add_le_add_right (Nat.add_le_add (Nat.add_le_add h₁ h₂) h₃) _
 
-private def legalSplitBudget (field N c r : ℕ) : ℕ :=
+def legalSplitBudget (field N c r : ℕ) : ℕ :=
   partitionBudget field N c + c * (r * (maskEqualityBudget field N + 3 * field) + 2 * field + 3 * field) +
     field + 8 * field * (c + 1)
 
@@ -811,7 +811,7 @@ theorem inputSplitsRun_work (field : ℕ) (input : TableInput G) (T : Comparison
     (Nat.add_le_add_right (Nat.mul_le_mul_right _ (splitCandidatesRun_length field input T U)) _)
   exact Nat.add_le_add (Nat.add_le_add hs hr) hf
 
-private def splitKeyBudget (field N c : ℕ) : ℕ :=
+def splitKeyBudget (field N c : ℕ) : ℕ :=
   (c + 1) ^ 2 * (maskCmpBudget field N + 10 * field) +
     (c * (maskKeyBudget field N + 5 * field) + field) + 3 * field
 
@@ -829,7 +829,7 @@ private theorem splitKeyRun_work (field : ℕ) (input : TableInput G) (cs : List
     (Nat.add_le_add_right (Nat.mul_le_mul_right _ hLen) _)
   exact Nat.add_le_add_right (Nat.add_le_add hOrd hMap) _
 
-private def splitCmpBudget (field N c : ℕ) : ℕ :=
+def splitCmpBudget (field N c : ℕ) : ℕ :=
   splitKeyBudget field N c + splitKeyBudget field N c + 32 * field * ((N + 1) * (c + c + 1))
 
 private theorem splitCmpRun_work (field : ℕ) (input : TableInput G) (a b : List (Finset V))

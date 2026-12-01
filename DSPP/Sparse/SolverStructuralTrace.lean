@@ -59,10 +59,11 @@ def stageRowsRun (field : ℕ) (input : TableInput G) (T : Comparisons V k) (wid
   let out := flattenRun field rows.1
   (out.1, selected.2 + rows.2 + out.2)
 
-theorem stageRowsRun_result (M : CountingMachine) (level : Option ℕ) (field : ℕ)
+theorem stageRowsRun_result_ordered (M : CountingMachine) (level : Option ℕ) (field : ℕ)
     (input : TableInput G) (index : V ≃ Fin n) (T : Comparisons V k) (width sparseLimit : ℕ)
-    (entry : EntryRun V k) (h : ∀ trie U splits ds,
-      (entry trie U splits ds).1 = entryOn M level input index width sparseLimit trie U splits ds)
+    (entry : EntryRun V k) (h : ∀ trie U ds,
+      (entry trie U (orderedSplits input T U) ds).1 =
+        entryOn M level input index width sparseLimit trie U (orderedSplits input T U) ds)
     (cells : List (Finset V)) (trie : EncodedRowTrie) (m : ℕ) :
     (stageRowsRun field input T width entry cells trie m).1 =
       stageRows M level input index T width sparseLimit cells trie m := by
@@ -80,10 +81,11 @@ def stagesOnRun (field : ℕ) (input : TableInput G) (index : V ≃ Fin n) (T : 
     let out := insertRowsRun field index prev.1 rows.1
     (out.1, prev.2 + rows.2 + out.2 + 8 * field)
 
-theorem stagesOnRun_result (M : CountingMachine) (level : Option ℕ) (field : ℕ)
+theorem stagesOnRun_result_ordered (M : CountingMachine) (level : Option ℕ) (field : ℕ)
     (input : TableInput G) (index : V ≃ Fin n) (T : Comparisons V k) (width sparseLimit : ℕ)
-    (entry : EntryRun V k) (h : ∀ trie U splits ds,
-      (entry trie U splits ds).1 = entryOn M level input index width sparseLimit trie U splits ds)
+    (entry : EntryRun V k) (h : ∀ trie U ds,
+      (entry trie U (orderedSplits input T U) ds).1 =
+        entryOn M level input index width sparseLimit trie U (orderedSplits input T U) ds)
     (cells : List (Finset V)) (m : ℕ) :
     (stagesOnRun field input index T width entry cells m).1 =
       stagesOn M level input index T width sparseLimit cells m := by
@@ -91,7 +93,7 @@ theorem stagesOnRun_result (M : CountingMachine) (level : Option ℕ) (field : �
   | zero => rfl
   | succ m ih =>
     simp only [stagesOnRun, stagesOn, ih, insertRowsRun_result,
-      stageRowsRun_result M level field input index T width sparseLimit entry h]
+      stageRowsRun_result_ordered M level field input index T width sparseLimit entry h]
 
 def stagesRun (field : ℕ) (input : TableInput G) (index : V ≃ Fin n) (T : Comparisons V k)
     (width : ℕ) (entry : EntryRun V k) (m : ℕ) : Run EncodedRowTrie :=
@@ -99,16 +101,26 @@ def stagesRun (field : ℕ) (input : TableInput G) (index : V ≃ Fin n) (T : Co
   let out := stagesOnRun field input index T width entry cells.1 m
   (out.1, cells.2 + out.2 + 3 * field)
 
+theorem stagesRun_result_ordered (M : CountingMachine) (level : Option ℕ) (field : ℕ)
+    (input : TableInput G) (index : V ≃ Fin n) (T : Comparisons V k) (width sparseLimit : ℕ)
+    (entry : EntryRun V k) (h : ∀ trie U ds,
+      (entry trie U (orderedSplits input T U) ds).1 =
+        entryOn M level input index width sparseLimit trie U (orderedSplits input T U) ds)
+    (m : ℕ) : (stagesRun field input index T width entry m).1 =
+      stages M level input index T width sparseLimit m := by
+  simp only [stagesRun, stagesOnRun_result_ordered M level field input index T width sparseLimit entry h,
+    orderedCellsRun_result, stages]
+
 theorem stagesRun_result (M : CountingMachine) (level : Option ℕ) (field : ℕ)
     (input : TableInput G) (index : V ≃ Fin n) (T : Comparisons V k) (width sparseLimit : ℕ)
     (entry : EntryRun V k) (h : ∀ trie U splits ds,
       (entry trie U splits ds).1 = entryOn M level input index width sparseLimit trie U splits ds)
     (m : ℕ) : (stagesRun field input index T width entry m).1 =
-      stages M level input index T width sparseLimit m := by
-  simp only [stagesRun, stagesOnRun_result M level field input index T width sparseLimit entry h,
-    orderedCellsRun_result, stages]
+      stages M level input index T width sparseLimit m :=
+  stagesRun_result_ordered M level field input index T width sparseLimit entry
+    (fun trie U ds => h trie U (orderedSplits input T U) ds) m
 
-private def rowsPerCell (N k width : ℕ) : ℕ := (k * N ^ 2 + 1) ^ width
+def rowsPerCell (N k width : ℕ) : ℕ := (k * N ^ 2 + 1) ^ width
 
 private theorem rowsForCellRun_length (field : ℕ) (input : TableInput G) (T : Comparisons V k)
     (width : ℕ) (entry : EntryRun V k) (trie : EncodedRowTrie) (U : Finset V) :
@@ -116,7 +128,7 @@ private theorem rowsForCellRun_length (field : ℕ) (input : TableInput G) (T : 
   rw [rowsForCellRun_result, List.length_map]
   exact (List.length_filter_le _ _).trans (entry_slots input width U)
 
-private def cellRowBudget (field N k width cap : ℕ) : ℕ :=
+def cellRowBudget (field N k width cap : ℕ) : ℕ :=
   let r := rowsPerCell N k width
   orderedSplitsBudget field N k + demandListsBudget field N k width +
     (r * (cap + 6 * field) + field) + (r * (4 * field + 5 * field) + field)
@@ -183,7 +195,7 @@ def stageRowsBudget (field N k width count cap : ℕ) : ℕ :=
 
 theorem stageRowsRun_work (field : ℕ) (input : TableInput G) (T : Comparisons V k) (width : ℕ)
     (entry : EntryRun V k) (cells : List (Finset V)) (trie : EncodedRowTrie) (m cap : ℕ)
-    (h : ∀ U ∈ cells, ∀ ds ∈ demandLists input width U,
+    (h : ∀ U ∈ cells, U.card = m → ∀ ds ∈ demandLists input width U,
       (entry trie U (orderedSplits input T U) ds).2 ≤ cap) :
     (stageRowsRun field input T width entry cells trie m).2 ≤
       stageRowsBudget field (Fintype.card V) k width cells.length cap := by
@@ -198,7 +210,8 @@ theorem stageRowsRun_work (field : ℕ) (input : TableInput G) (T : Comparisons 
     (fun U _ => Nat.mul_le_mul_left _ (Nat.add_le_add_right (Finset.card_le_univ U) 1))
   have h₂ := (mapRun_work field _ (rowsForCellRun field input T width entry trie) selected.1 (fun U hU => by
     rw [filterRun_result] at hU
-    exact rowsForCellRun_work field input T width cap entry trie U (h U (List.mem_filter.mp hU).1))).trans
+    obtain ⟨hm, hj⟩ := List.mem_filter.mp hU
+    exact rowsForCellRun_work field input T width cap entry trie U (h U hm (of_decide_eq_true hj)))).trans
       (Nat.add_le_add_right (Nat.mul_le_mul_right _ hs) _)
   have h₃ := (flattenRun_work field (rowsPerCell (Fintype.card V) k width) rows.1 (fun rr hm => by
     simp only [rows, mapRun_result, List.mem_map] at hm
@@ -211,10 +224,11 @@ def stageBudget (field N k width count cap : ℕ) : ℕ :=
   stageRowsBudget field N k width count cap + count * rowsPerCell N k width *
     (keyBudget field N k width + (N + k * N * N + 1) * (8 * field) + 6 * field) + field + 8 * field
 
-theorem stagesOnRun_work (field : ℕ) (input : TableInput G) (index : V ≃ Fin n) (T : Comparisons V k)
+theorem stagesOnRun_work_prefix (field : ℕ) (input : TableInput G) (index : V ≃ Fin n) (T : Comparisons V k)
     (width : ℕ) (entry : EntryRun V k) (cells : List (Finset V)) (m cap : ℕ)
-    (h : ∀ trie U, U ∈ cells → ∀ ds ∈ demandLists input width U,
-      (entry trie U (orderedSplits input T U) ds).2 ≤ cap) :
+    (h : ∀ j < m, ∀ U ∈ cells, U.card = j → ∀ ds ∈ demandLists input width U,
+      (entry (stagesOnRun field input index T width entry cells j).1
+        U (orderedSplits input T U) ds).2 ≤ cap) :
     (stagesOnRun field input index T width entry cells m).2 ≤
       m * stageBudget field n k width cells.length cap + field := by
   have hn : Fintype.card V = n := (Fintype.card_congr index).trans (Fintype.card_fin n)
@@ -223,7 +237,8 @@ theorem stagesOnRun_work (field : ℕ) (input : TableInput G) (index : V ≃ Fin
   | succ m ih =>
     let trie := (stagesOnRun field input index T width entry cells m).1
     let rows := stageRowsRun field input T width entry cells trie m
-    have hRows := stageRowsRun_work field input T width entry cells trie m cap (h trie)
+    have hPrev := ih (fun j hj => h j (Nat.lt_succ_of_lt hj))
+    have hRows := stageRowsRun_work field input T width entry cells trie m cap (h m (Nat.lt_succ_self m))
     have hLen := stageRowsRun_length field input T width entry cells trie m
     rw [hn] at hRows hLen
     have hInsert := (insertRowsRun_work field index trie rows.1
@@ -245,10 +260,10 @@ theorem stagesBudget_entry (field N k width m cap : ℕ) :
   simp only [stagesBudget, stageBudget, stageRowsBudget, cellRowBudget]
   ring
 
-theorem stagesRun_work (field : ℕ) (input : TableInput G) (index : V ≃ Fin n) (T : Comparisons V k)
+theorem stagesRun_work_prefix (field : ℕ) (input : TableInput G) (index : V ≃ Fin n) (T : Comparisons V k)
     (width : ℕ) (entry : EntryRun V k) (m cap : ℕ)
-    (h : ∀ trie U, U ∈ orderedCells input T → ∀ ds ∈ demandLists input width U,
-      (entry trie U (orderedSplits input T U) ds).2 ≤ cap) :
+    (h : ∀ j < m, ∀ U ∈ orderedCells input T, U.card = j → ∀ ds ∈ demandLists input width U,
+      (entry (stagesRun field input index T width entry j).1 U (orderedSplits input T U) ds).2 ≤ cap) :
     (stagesRun field input index T width entry m).2 ≤ stagesBudget field n k width m cap := by
   let cells := orderedCellsRun field input T
   have hn : Fintype.card V = n := (Fintype.card_congr index).trans (Fintype.card_fin n)
@@ -260,12 +275,33 @@ theorem stagesRun_work (field : ℕ) (input : TableInput G) (index : V ≃ Fin n
   have hStage : stageBudget field n k width cells.1.length cap ≤ stageBudget field n k width (rowSlots n k 0) cap := by
     unfold stageBudget stageRowsBudget
     gcongr
-  have hBuild := (stagesOnRun_work field input index T width entry cells.1 m cap
-    (fun trie U hU => h trie U (orderedCellsRun_result field input T ▸ hU))).trans
+  have hBuild := (stagesOnRun_work_prefix field input index T width entry cells.1 m cap
+    (fun j hj U hU => h j hj U (orderedCellsRun_result field input T ▸ hU))).trans
       (Nat.add_le_add_right (Nat.mul_le_mul_left _ hStage) _)
   have hOrder := orderedCellsRun_work field input T
   rw [hn] at hOrder
   exact Nat.add_le_add_right (Nat.add_le_add hOrder hBuild) _
+
+theorem stagesRun_work (field : ℕ) (input : TableInput G) (index : V ≃ Fin n) (T : Comparisons V k)
+    (width : ℕ) (entry : EntryRun V k) (m cap : ℕ)
+    (h : ∀ trie U, U ∈ orderedCells input T → ∀ ds ∈ demandLists input width U,
+      (entry trie U (orderedSplits input T U) ds).2 ≤ cap) :
+    (stagesRun field input index T width entry m).2 ≤ stagesBudget field n k width m cap :=
+  stagesRun_work_prefix field input index T width entry m cap (fun j _ U hU _ =>
+    h (stagesRun field input index T width entry j).1 U hU)
+
+theorem stagesRun_work_native (M : CountingMachine) (level : Option ℕ) (field : ℕ)
+    (input : TableInput G) (index : V ≃ Fin n) (T : Comparisons V k) (width sparseLimit : ℕ)
+    (entry : EntryRun V k) (hEntry : ∀ trie U ds,
+      (entry trie U (orderedSplits input T U) ds).1 =
+        entryOn M level input index width sparseLimit trie U (orderedSplits input T U) ds)
+    (m cap : ℕ) (h : ∀ j < m, ∀ U ∈ orderedCells input T, U.card = j → ∀ ds ∈ demandLists input width U,
+      (entry (stages M level input index T width sparseLimit j) U (orderedSplits input T U) ds).2 ≤ cap) :
+    (stagesRun field input index T width entry m).2 ≤ stagesBudget field n k width m cap := by
+  apply stagesRun_work_prefix
+  intro j hj U hU hCard ds hds
+  rw [stagesRun_result_ordered M level field input index T width sparseLimit entry hEntry]
+  exact h j hj U hU hCard ds hds
 
 section Checks
 

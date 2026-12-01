@@ -163,7 +163,7 @@ private theorem rowAllowedRun_work (field : ℕ) (U : Finset V) (ds : List (Dema
   rw [h₃] at h₁
   split <;> omega
 
-private def alphabetWork (field vertices roles : ℕ) : ℕ :=
+def alphabetWork (field vertices roles : ℕ) : ℕ :=
   32 * field * ((roles + 1) * (vertices + 1) ^ 2)
 
 /-- The two nested alphabet scans allocate their tuple and list fields.
