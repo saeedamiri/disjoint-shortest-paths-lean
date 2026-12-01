@@ -1,4 +1,4 @@
-import DSPP.Sparse.SolverStructuralCells
+import DSPP.Sparse.SolverStructuralOrder
 import DSPP.Sparse.SolverReplay
 
 namespace DSPP.Sparse.EncodedTable
@@ -502,5 +502,127 @@ theorem concatPathsWithWork_shape (field : ℕ) (ds : List (Demand V k)) (cs : L
   unfold concatPathsWithWork at h
   obtain rfl := ReplayPaths.stored.inj h
   simp
+
+private def filterMapWithWork {α β : Type*} (field : ℕ) (run : α → Run (Option β)) :
+    List α → Run (List β)
+  | [] => ([], field)
+  | a :: as =>
+    let head := run a
+    let tail := filterMapWithWork field run as
+    ((head.1.map (· :: tail.1)).getD tail.1, head.2 + tail.2 + 5 * field)
+
+@[simp] private theorem filterMapWithWork_result {α β : Type*} (field : ℕ) (run : α → Run (Option β))
+    (xs : List α) : (filterMapWithWork field run xs).1 = xs.filterMap (fun x => (run x).1) := by
+  induction xs with
+  | nil => rfl
+  | cons a xs ih => cases h : (run a).1 <;> simp [filterMapWithWork, List.filterMap_cons, h, ih]
+
+private theorem filterMapWithWork_work {α β : Type*} (field cap : ℕ) (run : α → Run (Option β))
+    (xs : List α) (h : ∀ a ∈ xs, (run a).2 ≤ cap) :
+    (filterMapWithWork field run xs).2 ≤ xs.length * (cap + 5 * field) + field := by
+  induction xs with
+  | nil => simp [filterMapWithWork]
+  | cons a xs ih =>
+    have hh := h a (by simp)
+    have ht := ih (fun a ha => h a (List.mem_cons_of_mem _ ha))
+    simp only [filterMapWithWork, List.length_cons, Nat.succ_mul]
+    omega
+
+def childSortBudget (field vertices arity : ℕ) : ℕ :=
+  (arity + 1) ^ 2 * (maskCmpBudget field vertices + 10 * field)
+
+theorem childSort_refines (field : ℕ) (input : TableInput G) (xs : List (Finset V)) (hn : xs.Nodup) :
+    (sortRun field (maskCmpRun field input) xs).1 = xs.toFinset.sort (cellOrder input) ∧
+      (sortRun field (maskCmpRun field input) xs).2 ≤ childSortBudget field (Fintype.card V) xs.length :=
+  ⟨sortSetRun_result field _ (cellOrder input) (maskCmpRun_result field input) xs hn,
+    sortRun_work field _ _ (cellOrder input) (maskCmpRun_result field input) xs
+      (fun a _ b _ => maskCmpRun_work field input a b)⟩
+
+/-- In a partition each vertex has at most one owner. Search each vertex in
+the production order, then retain the first occurrence of each owner. -/
+def listedChildrenWithWork (field : ℕ) (input : TableInput G) (children : Finset (Finset V)) :
+    Run (List (Finset V)) :=
+  let sorted := children.sort (cellOrder input)
+  let seen := filterMapWithWork field (fun v =>
+    findWithWork field (fun A => setMemWithWork field v A) sorted) input.vertices
+  let unique := dedupRun field (sameFinsetRun field field) seen.1
+  (unique.1, childSortBudget field (Fintype.card V) children.card + seen.2 + unique.2 + 8 * field)
+
+private theorem listedChildAt_result (input : TableInput G) {U : Finset V} {children : Finset (Finset V)}
+    (hp : Partition U children) (v : V) :
+    (children.sort (cellOrder input)).find? (fun A => decide (v ∈ A)) =
+      let S := (children.filter fun A => v ∈ A).biUnion id
+      if S.Nonempty then some S else none := by
+  let sorted := children.sort (cellOrder input)
+  let S := (children.filter fun A => v ∈ A).biUnion id
+  change sorted.find? (fun A => decide (v ∈ A)) = if S.Nonempty then some S else none
+  cases h : sorted.find? (fun A => decide (v ∈ A)) with
+  | none =>
+    have hNo (A : Finset V) (hA : A ∈ children) : v ∉ A := by
+      have hFail := List.find?_eq_none.mp h A ((Finset.mem_sort _).mpr hA)
+      simpa only [decide_eq_false_iff_not] using hFail
+    have hEmpty : S = ∅ := by
+      ext w
+      simp [S, hNo, Finset.mem_biUnion, Finset.mem_filter]
+    simp [hEmpty]
+  | some A =>
+    have hA := (Finset.mem_sort _).mp (List.mem_of_find?_eq_some h)
+    have hV : v ∈ A := of_decide_eq_true (List.find?_some h)
+    have he : S = A := by
+      ext w
+      simp only [S, Finset.mem_biUnion, Finset.mem_filter, id_eq]
+      exact ⟨fun ⟨B, ⟨hB, hvB⟩, hw⟩ => (hp.same_child hB hA hvB hV) ▸ hw,
+        fun hw => ⟨A, ⟨hA, hV⟩, hw⟩⟩
+    simp [he, show A.Nonempty from ⟨v, hV⟩]
+
+theorem listedChildrenWithWork_result (field : ℕ) (input : TableInput G)
+    {U : Finset V} {children : Finset (Finset V)} (hp : Partition U children) :
+    (listedChildrenWithWork field input children).1 = listedChildren input children := by
+  unfold listedChildrenWithWork listedChildren
+  dsimp only
+  rw [dedupRun_result field _ id (sameFinsetRun_result field field), filterMapWithWork_result]
+  congr 1
+  apply List.filterMap_congr
+  intro v _
+  simp only [findWithWork_result, setMemWithWork]
+  exact listedChildAt_result input hp v
+
+def listedChildrenBudget (field vertices arity : ℕ) : ℕ :=
+  let search := arity * (vertices * (4 * field) + 7 * field) + field
+  let same := 2 * vertices * (vertices * (4 * field) + 5 * field) + 3 * field
+  childSortBudget field vertices arity + (vertices * (search + 5 * field) + field) +
+    (vertices + 1) ^ 2 * (same + 6 * field) + 8 * field
+
+theorem listedChildrenWithWork_le (field : ℕ) (input : TableInput G) (children : Finset (Finset V))
+    {arity : ℕ} (hC : children.card ≤ arity) :
+    (listedChildrenWithWork field input children).2 ≤ listedChildrenBudget field (Fintype.card V) arity := by
+  let N := Fintype.card V
+  let sorted := children.sort (cellOrder input)
+  let search := fun v => findWithWork field (fun A => setMemWithWork field v A) sorted
+  let seen := filterMapWithWork field search input.vertices
+  let budget := arity * (N * (4 * field) + 7 * field) + field
+  let same := 2 * N * (N * (4 * field) + 5 * field) + 3 * field
+  have hSorted : sorted.length ≤ arity := by simpa [sorted] using hC
+  have hSearch (v : V) : (search v).2 ≤ budget := by
+    refine (findWithWork_work field (N * (4 * field) + 2 * field) _ sorted
+      (fun A _ => Nat.add_le_add_right (Nat.mul_le_mul_right _ (Finset.card_le_univ A)) _)).trans ?_
+    unfold budget
+    rw [show N * (4 * field) + 2 * field + 5 * field = N * (4 * field) + 7 * field by ring]
+    exact Nat.add_le_add_right (Nat.mul_le_mul_right _ hSorted) _
+  have hSeen : seen.2 ≤ N * (budget + 5 * field) + field := by
+    simpa only [input.length_vertices] using
+      filterMapWithWork_work field budget search input.vertices (fun v _ => hSearch v)
+  have hLen : seen.1.length ≤ N := by
+    simpa only [seen, filterMapWithWork_result, input.length_vertices] using
+      (List.length_filterMap_le (fun v => (search v).1) input.vertices)
+  have hDedup : (dedupRun field (sameFinsetRun field field) seen.1).2 ≤ (N + 1) ^ 2 * (same + 6 * field) := by
+    refine (dedupRun_work field same (sameFinsetRun field field) id (sameFinsetRun_result field field)
+      seen.1 (fun a _ b _ => (sameFinsetRun_work field field a b (Finset.card_le_univ a)
+        (Finset.card_le_univ b)).trans_eq (by unfold same; ring))).trans ?_
+    gcongr
+  have hSort : childSortBudget field N children.card ≤ childSortBudget field N arity := by
+    unfold childSortBudget
+    gcongr
+  exact Nat.add_le_add_right (Nat.add_le_add (Nat.add_le_add hSort hSeen) hDedup) _
 
 end DSPP.Sparse.EncodedTable
