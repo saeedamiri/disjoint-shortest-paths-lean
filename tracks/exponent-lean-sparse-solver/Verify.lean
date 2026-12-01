@@ -65,7 +65,12 @@ private def arcBits := arcIdentifierBits input
 
 private theorem directUsesProduct (M : CountingMachine) :
     EncodedTable.patternCounter M none arcBits factors factors =
-      (Finset.univ.filter fun z => factors.endpointQuery.accepts z = true).card := rfl
+      (Finset.univ.filter fun z => factors.endpointQuery.accepts z = true).card :=
+  factors.endpointQuery.directCount_exact
+
+private theorem directUsesPrefixes (M : CountingMachine) :
+    EncodedTable.patternCounter M none arcBits factors factors =
+      factors.endpointQuery.directCount := rfl
 
 private def productSlots {n k c x a : ℕ} (_ : EncodedFactors n k c x a) : ℕ := a ^ x
 

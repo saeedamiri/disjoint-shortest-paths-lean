@@ -46,9 +46,7 @@ def observeBitCount (M : CountingMachine) (degree : ℕ) (level : Option ℕ) (b
 theorem observeBitCount_result (M : CountingMachine) (degree : ℕ) (level : Option ℕ) (b : ℕ)
     (base F : EncodedFactors n k c x a) : (base.observeBitCount M degree level b F).1 =
       EncodedTable.patternCounter M level b base F := by
-  cases level with
-  | none => exact F.endpointQuery.directCount_exact
-  | some _ => rfl
+  cases level <;> rfl
 
 theorem directBitCharge_le {b N A rows r nativeCoefficient nativeExponent degree : ℕ}
     (F : EncodedFactors n k c x a) (hDim : F.queryEnvelope 1 b + 1 ≤ A * (N + 2) ^ 2)

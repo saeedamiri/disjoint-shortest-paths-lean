@@ -1,4 +1,5 @@
 import DSPP.Sparse.SolverBackend
+import DSPP.Sparse.SolverDirectEnumeration
 
 namespace DSPP.Sparse
 
@@ -266,7 +267,7 @@ variable {V : Type*} [Fintype V] [DecidableEq V] {n k c x a : ℕ} {G : Instance
 def patternCounter (M : CountingMachine) (level : Option ℕ) (b : ℕ)
     (E : EncodedFactors n k c x a) : EncodedFactors n k c x a → ℕ :=
   match level with
-  | none => fun F => F.endpointQuery.exactValue
+  | none => fun F => F.endpointQuery.directCount
   | some j =>
     let assignment := groupAssignment (M.groups_pos j) fun i => (E.children.get i).ports.length
     EncodedFactors.groupedCount M j b assignment
@@ -284,7 +285,7 @@ theorem patternCounter_exact (M : CountingMachine) (hM : M.Exact) (level : Optio
     patternCounter M level (arcIdentifierBits input) E F = F.endpointQuery.exactValue
   intro F hF
   cases level with
-  | none => rfl
+  | none => exact F.endpointQuery.directCount_exact
   | some j =>
     apply EncodedFactors.groupedCount_exact M hM
     · exact (Nat.le_succ _).trans (Nat.le_pow_clog (by decide) _)

@@ -44,7 +44,7 @@ def setConditions (F : EncodedFactors n k c x a) (conditions : List (Fin x × Fi
 def observeCount (M : CountingMachine) (level : Option ℕ) (b : ℕ)
     (base F : EncodedFactors n k c x a) : ℕ × ℕ :=
   match level with
-  | none => (F.endpointQuery.exactValue, F.directAssignmentWork)
+  | none => (F.endpointQuery.directCount, F.directAssignmentWork)
   | some j =>
     let f := groupAssignment (M.groups_pos j) base.childLoads
     let Q := PreparedQueries.ofFactors F f b
