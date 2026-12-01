@@ -1,4 +1,5 @@
 import DSPP.Sparse.SolverStructuralCells
+import DSPP.Sparse.SolverSlots
 
 namespace DSPP.Sparse.Structural
 
@@ -53,7 +54,7 @@ theorem insertionSort_toFinset [DecidableEq α] (r : α → α → Prop)
     xs.insertionSort r = xs.toFinset.sort r := by
   rw [← List.mergeSort_eq_insertionSort r]
   unfold Finset.sort
-  rw [List.toFinset_eq h, Multiset.coe_sort]
+  rw [← List.toFinset_eq h, Multiset.coe_sort]
 
 theorem sortSetRun_result [DecidableEq α] (field : ℕ) (cmp : α → α → Run Bool) (r : α → α → Prop)
     [DecidableRel r] [IsTrans α r] [Std.Antisymm r] [Std.Total r]
@@ -166,10 +167,12 @@ theorem orderedCellsRun_result (field : ℕ) (input : TableInput G) (T : Compari
     cellsRun_result]
   rfl
 
+def orderedCellsBudget (field vertices roles : ℕ) : ℕ :=
+  cellsBudget field vertices roles + (EncodedTable.rowSlots vertices roles 0 + 1) ^ 2 *
+    (maskCmpBudget field vertices + 10 * field) + 3 * field
+
 theorem orderedCellsRun_work (field : ℕ) (input : TableInput G) (T : Comparisons V k) :
-    (orderedCellsRun field input T).2 ≤ cellsBudget field (Fintype.card V) k +
-      (Fintype.card (CellDescription V k) + 1) ^ 2 *
-        (maskCmpBudget field (Fintype.card V) + 10 * field) + 3 * field := by
+    (orderedCellsRun field input T).2 ≤ orderedCellsBudget field (Fintype.card V) k := by
   let cells := cellsRun field input T
   have h := sortRun_work field _ (maskCmpRun field input) (cellOrder input)
     (maskCmpRun_result field input) cells.1 (fun a _ b _ => maskCmpRun_work field input a b)
@@ -177,6 +180,9 @@ theorem orderedCellsRun_work (field : ℕ) (input : TableInput G) (T : Compariso
     rw [← List.toFinset_card_of_nodup (cellsRun_nodup field input T), cellsRun_result]
     exact cells_bound T
   have hb := h.trans (Nat.mul_le_mul_right _ (Nat.pow_le_pow_left (Nat.add_le_add_right hc 1) 2))
+  unfold orderedCellsBudget
+  rw [← show Fintype.card (CellDescription V k) = EncodedTable.rowSlots (Fintype.card V) k 0 by
+    rw [cellDescription_card, EncodedTable.rowSlots, pow_zero, Nat.mul_one]]
   exact Nat.add_le_add_right (Nat.add_le_add (cellsRun_work field input T) hb) _
 
 end DSPP.Sparse.Structural
