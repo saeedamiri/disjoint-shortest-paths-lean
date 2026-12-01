@@ -85,6 +85,115 @@ def groupAssignment {g c : ℕ} (hg : 0 < g) (load : Fin c → ℕ) : Vector (Fi
   let is := (schedule hg ws).2
   ⟨is.toArray, by simp [is, schedule_length, ws]⟩
 
+private def loadedStep {g : ℕ} (load : Fin g → ℕ × ℕ)
+    (best : Fin g × ℕ) (i : Fin g) : Fin g × ℕ :=
+  let left := load i
+  let right := load best.1
+  (if left.1 < right.1 then i else best.1, best.2 + left.2 + right.2 + 3)
+
+private theorem loadedFold_value {g : ℕ} (load : Fin g → ℕ × ℕ)
+    (groups : List (Fin g)) (best : Fin g × ℕ) :
+    (groups.foldl (loadedStep load) best).1 =
+      groups.foldl (fun b i => if (load i).1 < (load b).1 then i else b) best.1 := by
+  induction groups generalizing best with
+  | nil => rfl
+  | cons i is ih => simp only [List.foldl_cons, ih, loadedStep]
+
+private theorem loadedFold_work {g : ℕ} (load : Fin g → ℕ × ℕ)
+    (groups : List (Fin g)) (best : Fin g × ℕ) (B : ℕ) (h : ∀ i, (load i).2 ≤ B) :
+    (groups.foldl (loadedStep load) best).2 ≤ best.2 + groups.length * (2 * B + 3) := by
+  induction groups generalizing best with
+  | nil => simp
+  | cons i is ih =>
+    have hStep : (loadedStep load best i).2 ≤ best.2 + (2 * B + 3) := by
+      have hLeft := h i
+      have hRight := h best.1
+      change best.2 + (load i).2 + (load best.1).2 + 3 ≤ _
+      omega
+    rw [List.foldl_cons, List.length_cons, Nat.succ_mul]
+    exact (ih (loadedStep load best i)).trans (by omega)
+
+private structure Scheduled (g : ℕ) where
+  load : Fin g → ℕ × ℕ
+  assignment : List (Fin g)
+  scans : ℕ
+
+/-- The scheduler reads the saved load updates, compares two loads for each
+    candidate, and stores the winning group and its new load. -/
+private def scheduleScanned {g : ℕ} (hg : 0 < g) : List ℕ → Scheduled g
+  | [] => ⟨fun _ => (0, 1), [], 1⟩
+  | w :: ws =>
+    let tail := scheduleScanned hg ws
+    let found := (List.finRange g).foldl (loadedStep tail.load) (⟨0, hg⟩, 1)
+    let next i :=
+      let out := tail.load i
+      if i = found.1 then (out.1 + w, out.2 + 2) else (out.1, out.2 + 1)
+    ⟨next, found.1 :: tail.assignment, tail.scans + found.2 + 3⟩
+
+private theorem scheduleScanned_value {g : ℕ} (hg : 0 < g) (ws : List ℕ) :
+    (fun i => ((scheduleScanned hg ws).load i).1) = (schedule hg ws).1 ∧
+      (scheduleScanned hg ws).assignment = (schedule hg ws).2 := by
+  induction ws with
+  | nil => exact ⟨rfl, rfl⟩
+  | cons w ws ih =>
+    let tail := scheduleScanned hg ws
+    let best := (List.finRange g).foldl (loadedStep tail.load) (⟨0, hg⟩, 1)
+    have hBest : best.1 = leastLoaded hg (schedule hg ws).1 := by
+      unfold best leastLoaded
+      rw [loadedFold_value]
+      have hLoad (i : Fin g) : (tail.load i).1 = (schedule hg ws).1 i := congrFun ih.1 i
+      simp only [hLoad]
+    constructor
+    · funext i
+      have hLoad : (tail.load i).1 = (schedule hg ws).1 i := congrFun ih.1 i
+      change (if i = best.1 then ((tail.load i).1 + w, _) else ((tail.load i).1, _)).1 =
+        if i = leastLoaded hg (schedule hg ws).1 then (schedule hg ws).1 i + w else (schedule hg ws).1 i
+      rw [hBest, hLoad]
+      split <;> rfl
+    · change best.1 :: tail.assignment = _
+      rw [hBest, show tail.assignment = _ from ih.2]
+      rfl
+
+private theorem scheduleScanned_work {g : ℕ} (hg : 0 < g) (ws : List ℕ) :
+    (∀ i, ((scheduleScanned hg ws).load i).2 ≤ 2 * ws.length + 1) ∧
+      (scheduleScanned hg ws).scans ≤ (ws.length + 1) * (g + 1) * (4 * ws.length + 12) := by
+  induction ws with
+  | nil => simp [scheduleScanned]; omega
+  | cons w ws ih =>
+    let tail := scheduleScanned hg ws
+    let best := (List.finRange g).foldl (loadedStep tail.load) (⟨0, hg⟩, 1)
+    constructor
+    · intro i
+      have h : (tail.load i).2 ≤ 2 * ws.length + 1 := ih.1 i
+      change (if i = best.1 then ((tail.load i).1 + w, (tail.load i).2 + 2)
+        else ((tail.load i).1, (tail.load i).2 + 1)).2 ≤ _
+      split <;> simp only [List.length_cons] <;> omega
+    · have hBest : best.2 ≤ 1 + g * (2 * (2 * ws.length + 1) + 3) := by
+        simpa only [best, List.length_finRange] using
+          loadedFold_work tail.load (List.finRange g) (⟨0, hg⟩, 1) _ ih.1
+      have hAdd : best.2 + 3 ≤ (g + 1) * (4 * ws.length + 12) := by nlinarith
+      change tail.scans + best.2 + 3 ≤ _
+      simp only [List.length_cons]
+      calc
+        _ ≤ (ws.length + 1) * (g + 1) * (4 * ws.length + 12) + (g + 1) * (4 * ws.length + 12) := by
+          rw [Nat.add_assoc]
+          exact Nat.add_le_add ih.2 hAdd
+        _ = (ws.length + 1 + 1) * (g + 1) * (4 * ws.length + 12) := by ring
+        _ ≤ _ := Nat.mul_le_mul_left _ (by omega)
+
+def groupAssignmentScans {g c : ℕ} (hg : 0 < g) (load : Fin c → ℕ) : List (Fin g) × ℕ :=
+  let out := scheduleScanned hg (List.ofFn load)
+  (out.assignment, out.scans)
+
+theorem groupAssignmentScans_result {g c : ℕ} (hg : 0 < g) (load : Fin c → ℕ) :
+    (groupAssignmentScans hg load).1 = (groupAssignment hg load).toList := by
+  simpa [groupAssignmentScans, groupAssignment, Vector.toList] using
+    (scheduleScanned_value hg (List.ofFn load)).2
+
+theorem groupAssignmentScans_work {g c : ℕ} (hg : 0 < g) (load : Fin c → ℕ) :
+    (groupAssignmentScans hg load).2 ≤ (c + 1) * (g + 1) * (4 * c + 12) := by
+  simpa only [groupAssignmentScans, List.length_ofFn] using (scheduleScanned_work hg (List.ofFn load)).2
+
 private theorem schedule_load_eq {g c : ℕ} (hg : 0 < g) (load : Fin c → ℕ) (i : Fin g) :
     (schedule hg (List.ofFn load)).1 i =
       ∑ t, if (groupAssignment hg load).get t = i then load t else 0 := by

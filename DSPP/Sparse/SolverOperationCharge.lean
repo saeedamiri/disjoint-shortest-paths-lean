@@ -40,7 +40,7 @@ def setConditions (F : EncodedFactors n k c x a) (conditions : List (Fin x × Fi
     EncodedFactors n k c x a := { F with conditions := conditions }
 
 /-- Observe the operations of the same grouped run used by `patternCounter`.
-    The direct case charges its explicit assignment product. -/
+    The direct case charges the child scans at each completed prefix. -/
 def observeCount (M : CountingMachine) (level : Option ℕ) (b : ℕ)
     (base F : EncodedFactors n k c x a) : ℕ × ℕ :=
   match level with
@@ -212,6 +212,35 @@ theorem conditioned_network_bounds (M : CountingMachine) (j : ℕ) (input : Tabl
     exact ⟨l, r, hs⟩
   obtain ⟨_, hBudget, hCapacity⟩ := pattern_network_bounds input index trie ds p (M.groups_pos j) hn hm hc
   exact ⟨Q.network_valid f rfl hPorts, hBudget, hCapacity⟩
+
+theorem conditionedCount_signed (M : CountingMachine) (hM : M.Exact) (j : ℕ)
+    (input : TableInput G) (index : V ≃ Fin n) (trie : EncodedRowTrie)
+    (ds : List (Demand V k)) (p : CrossingPattern V k) {cs : List (Finset V)} {width limit : ℕ}
+    (hNodup : cs.Nodup) (hm : p ∈ CrossingPattern.enumerate ds cs limit) (hc : p.check ds cs width = true)
+    (conditions : List (Fin p.length × Id input)) :
+    let b := arcIdentifierBits input
+    let E := encode input index trie p ds cs
+    let F := E.setConditions conditions
+    let f := groupAssignment (M.groups_pos j) E.childLoads
+    let Q := PreparedQueries.ofFactors F f b
+    let d := F.queryEnvelope (M.groups j) b
+    (Q.run M j d).value = F.endpointQuery.exactValue := by
+  let b := arcIdentifierBits input
+  let E := encode input index trie p ds cs
+  let F := E.setConditions conditions
+  let f := groupAssignment (M.groups_pos j) E.childLoads
+  let Q := PreparedQueries.ofFactors F f b
+  let d := F.queryEnvelope (M.groups j) b
+  let N := (Q.plan.countingJoin b F).network
+  have hv := (conditioned_network_bounds M j input index trie ds p hNodup hm hc conditions).1
+  calc
+    (Q.run M j d).value = N.value := hM j Q.budget 1 N (Q.wire d) hv (Q.wire_value d)
+    _ = _ := by
+      apply EncodedGroupPlan.value_eq_exactValue
+      · exact (Nat.le_succ _).trans (Nat.le_pow_clog (by decide) _)
+      · intro v
+        obtain ⟨l, r, _, hs⟩ := encode_port_endpoints input index trie ∅ p ds hNodup hm hc v
+        exact ⟨l, (hs l).mpr (.inl rfl)⟩
 
 theorem conditioned_dimensions (input : TableInput G) (index : V ≃ Fin n) (trie : EncodedRowTrie)
     (ds : List (Demand V k)) (p : CrossingPattern V k) {cs : List (Finset V)} {width limit g : ℕ}

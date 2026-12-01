@@ -8,12 +8,25 @@ namespace EncodedFactors
 
 variable {n k c x a : ℕ}
 
-/-- Full traversal of the direct assignment product. Even an assignment
-    rejected by an early child is charged for all of its children here. -/
+/-- Sum a ceiling for each completed assignment in prefix order. The
+    ceiling includes every child, including those after a rejection. -/
 def directAssignmentWork (F : EncodedFactors n k c x a) : ℕ :=
-  ∑ z : EndpointQuery.Assignment x a,
+  EndpointQuery.sumPrefixes a x fun z =>
     (1 + ∑ i : Fin c,
       (F.childAnswer i (F.endpointQuery.localSetting i z) (F.children.get i).ports.length).2)
+
+theorem directAssignmentWork_eq_sum (F : EncodedFactors n k c x a) :
+    F.directAssignmentWork = ∑ z : EndpointQuery.Assignment x a,
+      (1 + ∑ i : Fin c,
+        (F.childAnswer i (F.endpointQuery.localSetting i z) (F.children.get i).ports.length).2) :=
+  EndpointQuery.sumPrefixes_eq_sum _ _ _
+
+theorem assignments_le_directAssignmentWork (F : EncodedFactors n k c x a) :
+    a ^ x ≤ F.directAssignmentWork := by
+  rw [directAssignmentWork_eq_sum]
+  calc
+    _ = ∑ _ : EndpointQuery.Assignment x a, 1 := by simp [EndpointQuery.Assignment]
+    _ ≤ _ := Finset.sum_le_sum fun _ _ => by omega
 
 theorem directAssignmentWork_le (F : EncodedFactors n k c x a) {d : ℕ}
     (hn : n ≤ d) (hk : k ≤ d) (hc : c ≤ d)
@@ -21,7 +34,7 @@ theorem directAssignmentWork_le (F : EncodedFactors n k c x a) {d : ℕ}
     (ht : ∀ i, (F.children.get i).templates.length ≤ d) (hf : F.conditions.length ≤ d) :
     F.directAssignmentWork ≤ Fintype.card (EndpointQuery.Assignment x a) *
       (1 + d * childWorkBound d d d d d d) := by
-  unfold directAssignmentWork
+  rw [directAssignmentWork_eq_sum]
   let W := childWorkBound d d d d d d
   calc
     _ ≤ ∑ _ : EndpointQuery.Assignment x a, (1 + d * W) := by
