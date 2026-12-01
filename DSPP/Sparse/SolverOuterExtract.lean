@@ -88,7 +88,8 @@ theorem recoverWithWork_le (field : Nat) (index : Vertex (Fin N) p ≃ Fin n)
   have h (i : Fin p) :
       (projectStepsWithWork field index labels (source (originalPair i)) (Q (originalPair i)).tail).2 +
           3 * field ≤ 4 * field + n * c := by
-    have ht : (Q (originalPair i)).tail.length ≤ n := (List.length_tail_le _).trans (hQ _)
+    have ht : (Q (originalPair i)).tail.length ≤ n :=
+      (show (Q (originalPair i)).tail.length ≤ (Q (originalPair i)).length by simp).trans (hQ _)
     have hw := projectStepsWithWork_work field index labels (source (originalPair i)) (Q (originalPair i)).tail
     change _ ≤ field + (Q (originalPair i)).tail.length * c at hw
     have hMul := Nat.mul_le_mul_right c ht
@@ -114,7 +115,7 @@ theorem recoverWithWork_length (field : Nat) (index : Vertex (Fin N) p ≃ Fin n
       · simp
       · simpa only [List.length_cons, Nat.succ_le_succ_iff] using ih v
   exact (List.length_filterMap_le _ _).trans
-    ((hSteps (source (originalPair i)) (Q (originalPair i)).tail).trans (List.length_tail_le _))
+    ((hSteps (source (originalPair i)) (Q (originalPair i)).tail).trans (by simp))
 
 namespace IndexedBinaryInput
 

@@ -138,10 +138,10 @@ private def setupLevelExponent (ctx seed : ℕ) : ℕ → PreparedBitRun ℕ
     (sum.1, old.2 + first.2 + second.2 + third.2 + partialSum.2 + sum.2)
 
 private theorem setupLevelExponent_result (ctx seed j : ℕ) :
-    (setupLevelExponent ctx seed j).1 = levelExponent seed j := by
+    (setupLevelExponent ctx seed j).1 = countingLevelExponent seed j := by
   induction j with
   | zero => rfl
-  | succ j ih => simp only [setupLevelExponent, setupMul, setupAdd, levelExponent, ih]
+  | succ j ih => simp only [setupLevelExponent, setupMul, setupAdd, countingLevelExponent_succ, ih]
 
 private def setupLevelTest (ctx seed cutoff j log : ℕ) : PreparedBitRun Bool :=
   let e := setupLevelExponent ctx seed j
@@ -156,8 +156,8 @@ private def setupLevelTest (ctx seed cutoff j log : ℕ) : PreparedBitRun Bool :
 private theorem setupLevelTest_result (ctx seed cutoff j : ℕ) :
     (setupLevelTest ctx seed cutoff j cutoff.log2).1 =
       (boundedCountingLevel seed j cutoff).any (fun base => base ^ 32 ≤ cutoff) := by
-  unfold setupLevelTest boundedCountingLevel
-  simp only [setupLevelExponent_result, setupPow_result]
+  unfold setupLevelTest
+  simp only [setupLevelExponent_result, setupPow_result, boundedCountingLevel_eq_exponent]
   split <;> simp_all
 
 private def setupFirstFailure (ctx : ℕ) (fits : ℕ → PreparedBitRun Bool) :
@@ -172,11 +172,11 @@ private def setupFirstFailure (ctx : ℕ) (fits : ℕ → PreparedBitRun Bool) :
     else (some j, test.2 + 8 * (ctx.size + j.size + 1))
 
 private theorem setupFirstFailure_result (ctx : ℕ) (fits : ℕ → PreparedBitRun Bool) (fuel j : ℕ) :
-    (setupFirstFailure ctx fits fuel j).1 = firstFailure (fun i => (fits i).1) fuel j := by
+    (setupFirstFailure ctx fits fuel j).1 = countingFirstFailure (fun i => (fits i).1) fuel j := by
   induction fuel generalizing j with
   | zero => rfl
   | succ fuel ih =>
-    cases h : (fits j).1 <;> simp [setupFirstFailure, firstFailure, setupAdd, h, ih]
+    cases h : (fits j).1 <;> simp [setupFirstFailure, setupAdd, h, ih]
 
 private def setupLevel (ctx seed cutoff : ℕ) : PreparedBitRun (Option ℕ) :=
   let lg := setupLog ctx cutoff
@@ -190,7 +190,8 @@ private def setupLevel (ctx seed cutoff : ℕ) : PreparedBitRun (Option ℕ) :=
 private theorem setupLevel_result (ctx Mseed k : ℕ) :
     (setupLevel ctx Mseed (heightFloor k)).1 =
       selectCountingLevel (boundedCountingLevel Mseed) (heightFloor k) := by
-  unfold setupLevel selectCountingLevel
+  unfold setupLevel
+  rw [selectCountingLevel_eq_firstFailure]
   dsimp only [setupAdd]
   simp only [setupFirstFailure_result, setupLog_result, setupLevelTest_result]
   split <;> rfl

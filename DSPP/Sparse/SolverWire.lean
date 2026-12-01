@@ -114,6 +114,7 @@ private theorem wireLength_work {α : Type} (field : ℕ) (xs : List α) :
   | cons a xs ih => simp only [wireLength, List.length_cons, ih]; ring
 
 private def wireRead {α : Type} (field : ℕ) : (xs : List α) → Fin xs.length → PreparedBitRun α
+  | [], i => Fin.elim0 i
   | a :: xs, i => Fin.cases (a, 4 * field)
       (fun j => let rest := wireRead field xs j; (rest.1, rest.2 + 5 * field)) i
 
