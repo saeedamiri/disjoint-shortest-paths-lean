@@ -63,10 +63,39 @@ also the construction of the normalized input and decoding of the exact result.
 
 `CountingAdapterCosts` connects the solver callback to all four priced wire
 forms and derives finite-alphabet bounds for queries, answers and state words.
-Its fragment certificates give common polynomial bounds for the pinned
-transition functions. The `CountingMachine` wrapper still needs the actual
-tape composition to supply `TapeMeter`, including provider dispatch with the
-encoded child records and suspended clique state. The wrapper's `Exact`
-statement is independent of that meter. `Counted` remains open until the
-composed simulation certifies the meter. No numeral parameters or final
-runtime bound have been audited.
+It also turns a measured successful run into a closed stepped run when given
+a stepped provider, with at most three times the measured operations and
+space for the retained context, suspended state, and provider. Its fragment
+certificates give common polynomial bounds for the pinned transitions.
+`CountingAdapterTape` composes polynomial-time fragments into a finite host
+that runs on an encoded input and returns the encoded integer.
+`CountingAdapterSimulation` composes these statements, including the provider
+workspace and state copying in the tape bound. Lean 4.36 replayed these three
+modules. The costs replay reported a style warning on the membership proof.
+
+The focused replay used `.lake/check_adapter.py` under the `sparse-machine-adapter`
+heavy slot with one compiler and the project watchdog. It used the solver
+library at `2f3d27f` copied into the private build root, the pinned replay
+library, and the shared read-only Mathlib package paths. Lean resolves `DSPP`
+from the first library root containing that package, so the copied solver
+objects and the adapter outputs must occupy that same root. The six compiled
+modules were `CountingAdapterRun`, `CountingAdapterNumbers`,
+`CountingAdapterChecks`, `CountingAdapterCosts`, `CountingAdapterTape`, and
+`CountingAdapterSimulation`. The pinned grouping and clique proof imports
+were unavailable in this compiler window.
+
+Replay `CountingAdapterNetwork`, `CountingAdapterGrouping`,
+`CountingAdapterPieces`, and `CountingAdapter` against the completed upstream
+closure. To apply the checked tape composition, encode `PreparedQueries` in
+one uniform finite record type, keeping the child rows and the group plan in
+the retained context. Prove a stepped provider reads that representation and
+returns the four answers of `PreparedQueries.wire`. A one-step provider in
+the abstract model needs a `PolyT` proof of its query function, including
+trie lookup, and a bound on the provider's encoded state size. Then use the
+pinned `stPolyPlug` certificate to compile grouping with that provider.
+
+The wrapper's `Exact` statement is independent of `TapeMeter`. To obtain
+`Counted`, connect the compiled run to the meter, bound the encoded context
+and provider space by the solver inputs, and account for metadata conversion
+and exact output decoding. A standalone evaluator also needs fixed numeral
+values for the piece constants and the fuel exponents.

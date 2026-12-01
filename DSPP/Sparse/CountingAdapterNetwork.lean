@@ -26,7 +26,7 @@ theorem pinnedNetwork_is {g P B : ℕ} (N : CountingNetwork g) (h : N.Valid P B)
     (pinnedNetwork N).Is P B where
   P_pos := h.positiveLengthBudget
   B_pos := h.positiveBitBudget
-  len_S _ _ hw := (CountingNetwork.mem_settings.mp hw).1
+  len_S _ _ hw := ((CountingNetwork.mem_settings N).mp hw).1
   len_le := h.lengthBound
   Ψ_symm := h.symmetricInteraction
   c_symm := h.symmetricCapacity
