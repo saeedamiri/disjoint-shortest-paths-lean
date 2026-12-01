@@ -1,8 +1,8 @@
 # Binary work verification for Theorem 6.1
 
-## Round 3 checkpoint
+## Round 3 verdict
 
-**Blocked pending the independent source rebuild.** The candidate is
+**Accepted.** The candidate is
 `9ca7ead85a65ca1301681556334fbf5933250f6d`, after review
 `6a6b9febaece45df08f83e0989f314c8d0182510`. The pre-feature baseline is
 `8e04000`.
@@ -33,26 +33,33 @@ Preliminary executable checks imported candidate objects from
 `.heavy/inbox-repair/lib`. The `membership-runtime`, `membership-branches`
 and `audit` runs exited 0, as did all four C generation commands. The
 launcher used the wrong generated symbol for terminal reachability on its
-first completed probe run. The actual generated body and the audit log
-passed a separate check, and the launcher now uses the correct symbol.
+first completed probe run. A separate inspection verified the generated
+body, and the corrected check passed against the clean rebuild.
 
 The clean build verified all nine package pins and validated the 23 old
 objects against their recorded SHA-256 digests, exact source checksums,
-compiler revision and compiler flags. It rebuilt another 25 project
-modules through `DSPP.Logarithmic.CellEnumeration`. The private checkpoint
-contains **48 of 99 independently compiled modules**. Acceptance and
-review-marker removal require finishing the closure and running the final
-probes against its objects.
+compiler revision and compiler flags. It rebuilt 25 more modules in the
+first window and 51 in the second, completing **99 of 99 project modules**
+in 5,986.29 seconds of compiler time across the checkpoints. Lean
+4.36.0 reported commit `611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9`.
+Against these objects, the runtime reproduction, branch guards and root
+audit exited 0 in 56.33, 57.80 and 59.17 seconds respectively. All four
+generated-C checks passed. The review marker was removed after these
+checks. The final implementation delta is removal of its three comment
+lines.
 
 ```powershell
 python -X utf8 verification/logarithmic_bit_build.py --reconcile-from 6a6b9febaece45df08f83e0989f314c8d0182510 --checkpoint-only
 python -X utf8 C:/Users/Saeed/agent-skills/cycle-router/heavy_slot.py run --need-gb 5 --name harmonic-verification --log .heavy/harmonic-verification.log -- python -X utf8 verification/logarithmic_bit_build.py --probes-library .heavy/inbox-repair/lib --module-seconds 150
 python -X utf8 C:/Users/Saeed/agent-skills/cycle-router/heavy_slot.py run --need-gb 5 --name harmonic-verification --log .heavy/harmonic-verification.log -- python -X utf8 verification/logarithmic_bit_build.py --reconcile-from 6a6b9febaece45df08f83e0989f314c8d0182510 --stage-seconds 1510 --module-seconds 150
+python -X utf8 C:/Users/Saeed/agent-skills/cycle-router/heavy_slot.py run --need-gb 5 --name harmonic-verification --log .heavy/harmonic-verification.log -- python -X utf8 verification/logarithmic_bit_build.py --stage-seconds 4800 --module-seconds 180
 ```
 
-Resume the signed checkpoint with the same guarded command, omitting
-`--reconcile-from` and adjusting `--stage-seconds` to the compiler window.
-The preceding stage log is `.heavy/harmonic-verification/stage2.log`.
+The two continuation logs are `stage2.log` and `stage3.log` under
+`.heavy/harmonic-verification`. The checkpoint's source hashes describe the
+candidate with its review comment. For a rebuild from the acceptance commit,
+start with an empty `.heavy/harmonic-verification` pane and use the final
+guarded command with enough compiler windows to finish the closure.
 
 ## Previous round
 
@@ -157,4 +164,4 @@ two stored one-vertex paths into the forward path and rejected the reverse
 demand. Fourteen certificate declarations reported only `propext`,
 `Classical.choice` and `Quot.sound`.
 
-Handoff: verify
+Handoff: integrate

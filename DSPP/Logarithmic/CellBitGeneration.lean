@@ -63,9 +63,6 @@ private def optionalQuery (o : Option V) (query : V → CellQuery V k) : Bool ×
   | none => (true, field)
   | some a => let test := run (query a); (test.1, field + test.2)
 
--- REVIEW [P1]: Eager construction of the coordinate range is absent from the
--- short-circuit charge. `lake env lean --run verification/CellMembershipSetup.lean`
--- reports 514 bits for a branch that writes at least 2048 bits of range nodes.
 private def boxWithWork (D : BoxIndex V k) (v : V) (coordinates : List (Fin k)) : Bool × Nat :=
   allWithWork field (fun j => andThen (optionalQuery run field (D.1 j) fun a => .coordinate j a v)
     (fun _ => optionalQuery run field (D.2 j) fun b => .coordinate j v b)) coordinates
