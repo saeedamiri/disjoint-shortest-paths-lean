@@ -189,6 +189,9 @@ rope work proof counts the root flatten's actual copied vertices.
 selector, including actual membership, row comparison and short-circuit
 split costs. The final focused replay batch uses the checked sibling
 join artifacts and leaves the sibling build untouched.
+`sparse-outer-recovery12.log` checked recursive witness recovery against
+native replay, including the total work bound from the selected partition
+tree and the conditional reconstruction cost at each child.
 
 The composition draft now uses the actual preceding trie for each
 row, builds the ordered split and row lists once at each replay step,
@@ -201,8 +204,7 @@ P1 remains open. `sparse-outer-front11.log` reached the outer join and
 diagnosed the eager crossing budget association, a dependent list-index
 rewrite during code assembly, and the conditioned replay proof. The
 source now avoids the reserved `prefix` binder and the dependent index
-rewrite. Replay `SolverOuterRecovery`, `SolverOuterRoot`, and
-`SolverOuterJoin` first, then `SolverOuterComposition`,
+rewrite. Replay `SolverOuterRoot` and `SolverOuterJoin` first, then `SolverOuterComposition`,
 `SolverOuterPower`, and `SolverOuterCertificate`. The root and final
 certificate still need fresh elaboration. Audit the final measured wire
 theorem and its ready-stage work bound when they compile.
