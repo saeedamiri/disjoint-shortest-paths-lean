@@ -11,6 +11,24 @@ theorem positiveKeys_length_le (t : EncodedRowTrie) : (positiveKeys t).length �
   | branch present left right ihL ihR =>
     cases present <;> simp [positiveKeys, EncodedRowTrie.bits] <;> omega
 
+/-- Charge the visits and list cells used to collect positive keys before the
+records are placed on the tape. A map adds one bit and one spine cell per key,
+and the final concatenation can copy the left spine. -/
+def positiveKeysPreparation : EncodedRowTrie → ℕ
+  | .empty => 1
+  | .branch _ left right => positiveKeysPreparation left + positiveKeysPreparation right +
+    6 + 3 * ((positiveKeys left).length + (positiveKeys right).length)
+
+theorem positiveKeysPreparation_le (t : EncodedRowTrie) : positiveKeysPreparation t ≤ 3 * t.bits ^ 2 := by
+  induction t with
+  | empty => decide
+  | branch present left right ihL ihR =>
+    have hL := positiveKeys_length_le left
+    have hR := positiveKeys_length_le right
+    simp only [positiveKeysPreparation, EncodedRowTrie.bits]
+    nlinarith only [ihL, ihR, hL, hR, Nat.zero_le left.bits, Nat.zero_le right.bits,
+      Nat.zero_le (left.bits * right.bits)]
+
 theorem positiveKeys_wordLength_le (t : EncodedRowTrie) :
     ∀ key ∈ positiveKeys t, key.length ≤ t.bits := by
   induction t with

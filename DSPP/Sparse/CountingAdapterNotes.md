@@ -103,6 +103,8 @@ simulation includes the full retained record in each transition's polynomial
 overhead. `CountingProviderMetadata` separates the row section and bounds the
 other records by the fourth power of the dimension envelope. The serialized
 positive keys have exponent at most `2 * (4*k + 2*width + 3)` in `n + 2`.
+Collecting them also has a quadratic bound in the trie size in the native
+record model, including list-spine copying.
 For per-operation tape degree `degree`, the exponent becomes the operation
 exponent plus `degree` times the maximum of the row and other workspace
 exponents. `CountingProviderBounds` expresses these estimates and absorbs
@@ -111,7 +113,7 @@ the binary fuel length by a fixed sixth power of the metadata size.
 
 The focused provider runner is `.lake/check_provider.ps1`. It takes the
 granted deadline as a Unix timestamp and checks the record, executable
-provider, native guards, agreement, and fuel modules in that order. The
+provider, native guards, agreement, fuel, and metadata modules in that order. The
 provider modules remain drafts until replay. `CountingProviderPoly` needs
 the pinned list closure modules, and `CountingProviderSimulation` needs the
 pinned `stPolyPlug` certificate. `CountingProviderGrouping` uses that
