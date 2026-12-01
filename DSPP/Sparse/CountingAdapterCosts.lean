@@ -1,5 +1,6 @@
 import DSPP.Sparse.SolverNetworkWork
 import DSPP.Sparse.CountingAdapterRun
+import QueryMachines.Runs
 import ToTuring.EncLemmas
 
 namespace DSPP.Sparse.CountingAdapter
@@ -42,6 +43,11 @@ theorem wire_word_le_valid {g P B : ℕ} {N : CountingNetwork g} (hN : N.Valid P
     rw [EncodedGroupPlan.decode_payload h] at hp
     exact (wire_word_le w).trans (by omega)
 
+private theorem mem_of_legal {g : ℕ} {N : CountingNetwork g} {i : Fin g} {w : List Bool}
+    (h : (decide (w.length = N.length i) && N.legal i w) = true) : w ∈ N.settings i := by
+  rw [Bool.and_eq_true] at h
+  exact (CountingNetwork.mem_settings N).mpr ⟨of_decide_eq_true h.1, h.2⟩
+
 private theorem answer_abs_lt {g P B : ℕ} {N : CountingNetwork g} (hN : N.Valid P B)
     {q : CountingQuery g} {a : ℤ} (h : N.answer q = some a) : |a| < 2 ^ B := by
   cases q with
@@ -49,7 +55,9 @@ private theorem answer_abs_lt {g P B : ℕ} {N : CountingNetwork g} (hN : N.Vali
     simp only [CountingNetwork.answer] at h
     split at h
     · have hTwo : (2 : ℤ) ≤ 2 ^ B := by
-        exact_mod_cast (show 2 ≤ 2 ^ B from Nat.pow_le_pow_right (by decide) hN.positiveBitBudget)
+        have hNat : (2 : ℕ) ^ 1 ≤ 2 ^ B :=
+          Nat.pow_le_pow_right (by decide : 0 < 2) hN.positiveBitBudget
+        exact_mod_cast hNat
       split at h <;> simp only [Option.some.injEq] at h <;> subst a <;> norm_num <;> omega
     · contradiction
   | weight i w =>
@@ -57,28 +65,21 @@ private theorem answer_abs_lt {g P B : ℕ} {N : CountingNetwork g} (hN : N.Vali
     split at h
     next hh =>
       obtain rfl := Option.some.inj h
-      apply hN.weightBound i w
-      exact CountingNetwork.mem_settings.mpr ⟨of_decide_eq_true (Bool.and_eq_true.mp hh).1,
-        (Bool.and_eq_true.mp hh).2⟩
+      exact hN.weightBound i w (mem_of_legal hh)
     next => contradiction
   | interaction i j w v =>
     simp only [CountingNetwork.answer] at h
     split at h
     next hh =>
       obtain rfl := Option.some.inj h
-      exact hN.interactionBound i j hh.1 w (CountingNetwork.mem_settings.mpr
-        ⟨of_decide_eq_true (Bool.and_eq_true.mp hh.2.1).1, (Bool.and_eq_true.mp hh.2.1).2⟩) v
-        (CountingNetwork.mem_settings.mpr
-          ⟨of_decide_eq_true (Bool.and_eq_true.mp hh.2.2).1, (Bool.and_eq_true.mp hh.2.2).2⟩)
+      exact hN.interactionBound i j hh.1 w (mem_of_legal hh.2.1) v (mem_of_legal hh.2.2)
     next => contradiction
   | factor i j w v =>
     simp only [CountingNetwork.answer] at h
     split at h
     next hh =>
       obtain rfl := Option.some.inj h
-      exact hN.factorBound i j hh.1 w (CountingNetwork.mem_settings.mpr
-        ⟨of_decide_eq_true (Bool.and_eq_true.mp hh.2.1).1, (Bool.and_eq_true.mp hh.2.1).2⟩) v
-        (mem_bitWords.mpr hh.2.2)
+      exact hN.factorBound i j hh.1 w (mem_of_legal hh.2.1) v (mem_bitWords.mpr hh.2.2)
     next => contradiction
 
 theorem answer_word_le {g P B : ℕ} {N : CountingNetwork g} (hN : N.Valid P B)
@@ -137,7 +138,7 @@ theorem exists_kernel_fragments {Q A α β : Type} [Enc Q] [Enc A] [Enc α] [Enc
       ∃ d : ℕ, FragmentBound M.init d ∧ FragmentBound M.step d ∧ FragmentBound M.out d ∧
         FragmentBound M.ask d ∧ FragmentBound (fun p : M.σ × A => M.resume p.1 p.2) d := by
   obtain ⟨cert⟩ := hM
-  letI := cert.enc
+  let _ : Enc M.σ := cert.enc
   obtain ⟨di, hi⟩ := PolyT.exists_fragmentBound cert.init
   obtain ⟨ds, hs⟩ := PolyT.exists_fragmentBound cert.step
   obtain ⟨doUt, ho⟩ := PolyT.exists_fragmentBound cert.out
@@ -149,8 +150,32 @@ theorem exists_kernel_fragments {Q A α β : Type} [Enc Q] [Enc A] [Enc α] [Enc
 theorem state_word_le {Q A α β : Type} [Enc Q] [Enc A] [Enc α] [Enc β]
     {M : QueryMachine Q A α β} (cert : QueryMachine.IsPolyQ M) (s : M.σ) (S : ℕ)
     (hs : size s ≤ S) : @len M.σ cert.enc s + 2 ≤ 7 * S := by
-  letI := cert.enc
-  letI := cert.carried
+  let _ : Enc M.σ := cert.enc
+  let _ : Carried M.σ := cert.carried
   exact (Carried.le s).trans (Nat.mul_le_mul_left _ hs)
+
+/-- Compose the measured run with a stepped implementation of the wire
+provider. The factor three pays for suspending and resuming each query. -/
+theorem plug_measured_run {α C : Type} [HasSize C] (M : QueryMachine CountingQuery.Wire ℤ α ℤ)
+    (R : Stepped (C × CountingQuery.Wire) ℤ) (context : C) (input : α)
+    (wire : WireProvider) (fuel : ℕ) (v : ℤ) (p : Profile) (providerSpace : ℕ)
+    (h : drive M wire fuel (M.init input) {} = some (v, p))
+    (hProvider : ∀ q a, (wire q).1 = some a → R.Runs (context, q) (price wire q) providerSpace a) :
+    (M.plug R).Runs (context, input) (3 * p.operations)
+      (size context + p.stateSize + providerSpace + 1) v := by
+  obtain ⟨own, L, hRun, hOperations, _⟩ := drive_trace M wire fuel (M.init input) {} v p h
+  have hPlug := stPlug _ _ _ _ _ M R (fun q => (wire q).1) context input own
+    p.stateSize providerSpace L v (price wire) hRun (fun q _ a ha => hProvider q a ha)
+  have hQuerySum : (L.map fun q => price wire q + 2).sum ≤ 3 * (L.map (price wire)).sum := by
+    clear hRun hOperations hPlug
+    induction L with
+    | nil => simp
+    | cons q L ih =>
+      have hq : 1 ≤ price wire q := le_max_left _ _
+      simp only [List.map_cons, List.sum_cons] at *
+      omega
+  apply hPlug.mono _ le_rfl
+  change p.operations = 0 + own + (L.map (price wire)).sum at hOperations
+  omega
 
 end DSPP.Sparse.CountingAdapter
