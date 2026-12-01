@@ -71,7 +71,7 @@ theorem runSparseWithOuterWork_le (M : CountingMachine) (hM : M.Exact) (solve : 
   let x := B.preparedSizeBound
   let front := B.sparseOuterFrontWithWork M
   have hFront := B.sparseOuterFrontWithWork_le M
-  change front.2 ≤ _ at hFront
+  change front.2 ≤ 30000 * x ^ 8 + (solverSetupWithWork M K₀).2 at hFront
   have h2 : x ^ 2 ≤ x ^ 8 := Nat.pow_le_pow_right B.preparationDimensions_le.1 (by decide)
   have h6 : x ^ 6 ≤ x ^ 8 := Nat.pow_le_pow_right B.preparationDimensions_le.1 (by decide)
   unfold runSparseWithOuterWork
@@ -111,6 +111,7 @@ theorem runSparseWithOuterWork_le (M : CountingMachine) (hM : M.Exact) (solve : 
         exact hQ
       have hSol := EncodedTable.recoverRoot_sound M hM level prepared.1 ι₀ prepared.2 width cap hR
       have hWork := B.sparseExtract_le front.1.data.labels Q (sparseSolutionLengths hSol)
+      change (recoverWithWork B.preparedAccess ι₀ front.1.data.labels Q).2 ≤ 712 * x ^ 6 at hWork
       dsimp only
       change front.2 + ran.2 + 8 * (32 * x ^ 2) +
         (recoverWithWork B.preparedAccess ι₀ front.1.data.labels Q).2 + 4 * (32 * x ^ 2) ≤
@@ -155,6 +156,7 @@ private theorem runSparse_pathLengths (M : CountingMachine) (hM : M.Exact)
   intro path hm
   obtain ⟨j, rfl⟩ := List.mem_iff_get.mp hm
   let i : Fin k := Fin.cast paths.length_toList j
+  rw [List.get_eq_getElem, Vector.getElem_toList]
   change (paths.get i).length ≤ n
   have hVertices := (hSolution.1 i).1.2.length_le_card
   simp only [MGraph.verts, List.length_cons, List.length_map, Fintype.card_fin] at hVertices

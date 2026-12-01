@@ -142,12 +142,12 @@ def countingFirstFailure := firstFailure
       if fits start then countingFirstFailure fits fuel (start + 1) else some start := rfl
 
 theorem selectCountingLevel_eq_firstFailure (boundedK : ℕ → ℕ → Option ℕ) (cutoff : ℕ) :
-    selectCountingLevel boundedK cutoff = do
+    selectCountingLevel boundedK cutoff = (do
       let first ← countingFirstFailure (fun j => (boundedK j cutoff).any (fun K => K ^ 32 ≤ cutoff))
         (cutoff + 1) 0
       match first with
       | 0 => none
-      | j + 1 => some j := rfl
+      | j + 1 => some j) := rfl
 
 private theorem level_index_le (K : ℕ → ℕ) (hK : 2 ≤ K 0)
     (hstep : ∀ j, K j < K (j + 1)) (j : ℕ) : j + 2 ≤ K j := by

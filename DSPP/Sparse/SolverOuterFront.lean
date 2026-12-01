@@ -45,6 +45,7 @@ theorem sparseOuterFrontWithWork_le (M : CountingMachine) :
     (B.sparseOuterFrontWithWork M).2 ≤ 30000 * B.preparedSizeBound ^ 8 + (solverSetupWithWork M K₀).2 := by
   let x := B.preparedSizeBound
   have hP := B.preparedBitData_polynomial
+  change B.preparedBitData.2 ≤ 12000 * x ^ 8 at hP
   have hC := B.sparseCachesWithWork_le
   have h2 : x ^ 2 ≤ x ^ 8 := Nat.pow_le_pow_right B.preparationDimensions_le.1 (by decide)
   unfold sparseOuterFrontWithWork
@@ -52,9 +53,10 @@ theorem sparseOuterFrontWithWork_le (M : CountingMachine) :
   split
   · have hCache : (B.sparseCachesWithWork B.preparedBitData.1 B.preparedBitData_result).2 ≤ 17000 * x ^ 8 := by
       simpa only [B.preparedBitData_result] using hC
-    change B.preparedBitData.2 + _ + (solverSetupWithWork M K₀).2 + 16 * (32 * x ^ 2) ≤ _
+    change B.preparedBitData.2 + _ + (solverSetupWithWork M K₀).2 + 16 * (32 * x ^ 2) ≤
+      30000 * x ^ 8 + (solverSetupWithWork M K₀).2
     omega
-  · change B.preparedBitData.2 + 16 * (32 * x ^ 2) ≤ _
+  · change B.preparedBitData.2 + 16 * (32 * x ^ 2) ≤ 30000 * x ^ 8 + (solverSetupWithWork M K₀).2
     omega
 
 end DSPP.Logarithmic.Preprocess.IndexedBinaryInput

@@ -149,6 +149,14 @@ private def wireDemandTest (field n : ℕ) (i : DemandRecord) : PreparedBitRun B
   (demandFits n i, (ArithmeticStep.compare i.1 n).bitWork +
     (ArithmeticStep.compare i.2 n).bitWork + 8 * field)
 
+private theorem wireArcs_result (field n : ℕ) (xs : List ArcRecord) :
+    (preparedAll (wireArcTest field n) field xs).1 = xs.all (arcFits n) :=
+  preparedAll_result _ _ _
+
+private theorem wireDemands_result (field n : ℕ) (xs : List DemandRecord) :
+    (preparedAll (wireDemandTest field n) field xs).1 = xs.all (demandFits n) :=
+  preparedAll_result _ _ _
+
 private def wireDecodeFields (field : ℕ) (w : GraphWire)
     (ha : w.2.2.1.length = w.1.2.1) (hd : w.2.2.2.length = w.1.2.2)
     (hv : w.2.2.1.all (arcFits w.1.1) = true) (ht : w.2.2.2.all (demandFits w.1.1) = true) :
@@ -163,8 +171,8 @@ private def wireDecodeFields (field : ℕ) (w : GraphWire)
     simp only [d, wireRead_result]
     exact of_decide_eq_true (List.all_eq_true.mp ht _ (List.get_mem _ _))
   (graphWireFields (fun e => (a e).1) (fun i => (d i).1) hArc hDemand,
-    4 * (∑ e : Fin w.1.2.1, (a e).2 + 8 * field) +
-      2 * (∑ i : Fin w.1.2.2, (d i).2 + 8 * field) + 24 * field)
+    4 * (∑ e : Fin w.1.2.1, ((a e).2 + 8 * field)) +
+      2 * (∑ i : Fin w.1.2.2, ((d i).2 + 8 * field)) + 24 * field)
 
 private theorem wireDecodeFields_result (field : ℕ) (w : GraphWire)
     (ha : w.2.2.1.length = w.1.2.1) (hd : w.2.2.2.length = w.1.2.2)
@@ -199,7 +207,7 @@ def decodeGraphWireWithWork (field : ℕ) (w : GraphWire) :
           if ht : demands.1 = true then
             let result := wireDecodeFields field w
               ((wireLength_result ..).symm.trans ha) ((wireLength_result ..).symm.trans hd)
-              ((preparedAll_result ..).symm.trans hv) ((preparedAll_result ..).symm.trans ht)
+              ((wireArcs_result ..).symm.trans hv) ((wireDemands_result ..).symm.trans ht)
             (some result.1, dCheck + result.2)
           else (none, dCheck)
         else (none, aCheck)
@@ -211,12 +219,13 @@ theorem decodeGraphWireWithWork_result (field : ℕ) (w : GraphWire) :
     (decodeGraphWireWithWork field w).1 = fromGraphWire w := by
   unfold decodeGraphWireWithWork fromGraphWire
   dsimp only
-  simp only [wireLength_result, preparedAll_result, wireArcTest, wireDemandTest]
+  simp only [wireLength_result, wireArcs_result, wireDemands_result]
   split <;> try rfl
   split <;> try rfl
   split <;> try rfl
   split <;> try rfl
   split <;> try rfl
+  dsimp only
   rw [wireDecodeFields_result]
 
 private theorem wireLen_element {α : Type} [Enc α] (xs : List α) {v : α} (hv : v ∈ xs) :
@@ -239,9 +248,9 @@ private theorem wireAll_work_on {α : Type} (p : α → PreparedBitRun Bool)
     have hHead := h a (by simp)
     have hTail := ih (fun b hb => h b (List.mem_cons_of_mem _ hb))
     have hPad := Nat.zero_le (xs.length * (cap + 3 * field))
-    unfold preparedAll
-    rw [List.length_cons, Nat.succ_mul]
-    dsimp only
+    simp only [preparedAll, List.length_cons]
+    rw [show (xs.length + 1) * (cap + 3 * field) =
+      xs.length * (cap + 3 * field) + (cap + 3 * field) by ring]
     split <;> omega
 
 private theorem wireDecodeFields_work (field L : ℕ) (w : GraphWire)
@@ -267,8 +276,10 @@ private theorem wireDecodeFields_work (field L : ℕ) (w : GraphWire)
     _ ≤ 4 * (L * (5 * L * field + 8 * field)) + 2 * (L * (5 * L * field + 8 * field)) +
           24 * field := by
       gcongr
-      · exact hS _ _ (ha ▸ hA) (fun j => hRead _ hA _)
-      · exact hS _ _ (hd ▸ hD) (fun j => hRead _ hD _)
+      · exact hS _ (fun j => (wireRead field w.2.2.1 (Fin.cast ha.symm j)).2 + 8 * field)
+          (ha ▸ hA) (fun j => hRead _ hA _)
+      · exact hS _ (fun j => (wireRead field w.2.2.2 (Fin.cast hd.symm j)).2 + 8 * field)
+          (hd ▸ hD) (fun j => hRead _ hD _)
     _ = _ := by ring
 
 /-- Every header field, list record, counter and address of the wire decoder
@@ -310,12 +321,15 @@ theorem decodeGraphWireWithWork_le (w : GraphWire) :
   have hArcs : (preparedAll (wireArcTest f n) f arcs).2 + 4 * f ≤ (19 * L + 5) * f := by
     have hw := wireAll_work_on (wireArcTest f n) f arcs (16 * f) (by
       intro e he
+      obtain ⟨u, v, p, q⟩ := e
       have h := (wireLen_element _ he).trans ha
       simp only [len_pair] at h
-      have h₁ := hCompare (hSize e.1 (by omega)) (hSize n hn)
-      have h₂ := hCompare (hSize e.2.1 (by omega)) (hSize n hn)
-      have h₃ := hCompare (show (0 : ℕ).size ≤ L by simp) (hSize e.2.2.1 (by omega))
-      have h₄ := hCompare (show (0 : ℕ).size ≤ L by simp) (hSize e.2.2.2 (by omega))
+      have h₁ := hCompare (hSize u (by omega)) (hSize n hn)
+      have h₂ := hCompare (hSize v (by omega)) (hSize n hn)
+      have h₃ := hCompare (show (0 : ℕ).size ≤ L by simp) (hSize p (by omega))
+      have h₄ := hCompare (show (0 : ℕ).size ≤ L by simp) (hSize q (by omega))
+      change (ArithmeticStep.compare (0 : ℤ) p).bitWork ≤ f at h₃
+      change (ArithmeticStep.compare (0 : ℤ) q).bitWork ≤ f at h₄
       unfold wireArcTest
       dsimp only
       omega)
@@ -326,10 +340,11 @@ theorem decodeGraphWireWithWork_le (w : GraphWire) :
   have hDemands : (preparedAll (wireDemandTest f n) f demands).2 + 4 * f ≤ (13 * L + 5) * f := by
     have hw := wireAll_work_on (wireDemandTest f n) f demands (10 * f) (by
       intro d hMem
+      obtain ⟨u, v⟩ := d
       have h := (wireLen_element _ hMem).trans hd
       simp only [len_pair] at h
-      have h₁ := hCompare (hSize d.1 (by omega)) (hSize n hn)
-      have h₂ := hCompare (hSize d.2 (by omega)) (hSize n hn)
+      have h₁ := hCompare (hSize u (by omega)) (hSize n hn)
+      have h₂ := hCompare (hSize v (by omega)) (hSize n hn)
       unfold wireDemandTest
       dsimp only
       omega)

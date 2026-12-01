@@ -97,7 +97,7 @@ theorem recoverWithWork_le (field : Nat) (index : Vertex (Fin N) p ≃ Fin n)
   simp only [recoverWithWork, Vector.get_ofFn, ← List.ofFn_eq_map, List.sum_ofFn]
   calc
     _ ≤ ∑ _i : Fin p, (4 * field + n * c) := Finset.sum_le_sum (fun i _ => h i)
-    _ = _ := by simp
+    _ = _ := by simp [c]
 
 theorem recoverWithWork_length (field : Nat) (index : Vertex (Fin N) p ≃ Fin n)
     (labels : ArcScan.Table (Arc (Fin m) p) n) (Q : Fin (pairCount p) → List (Vertex (Fin N) p))
@@ -127,6 +127,7 @@ theorem sparseSolutionLengths {G : Instance (Vertex (Fin N) p) (pairCount p)}
     ∀ i, (Q i).length ≤ preparedDimension N p := by
   intro i
   have hcard := (Fintype.card_congr (normalizedIndex N p)).trans (Fintype.card_fin _)
+  change (Q i).length ≤ N + (pairCount p + pairCount p)
   rw [← hcard]
   exact ((h.1 i).1.2).length_le_card
 
@@ -144,8 +145,8 @@ theorem sparseExtract_le (labels : preparedLabelTable N m p)
   have h3 : x ^ 3 ≤ x ^ 6 := Nat.pow_le_pow_right hx (by decide)
   have h4 : x ^ 4 ≤ x ^ 6 := Nat.pow_le_pow_right hx (by decide)
   have hSize : (N₀ * N₀).size + 1 ≤ 2 * x ^ 2 := by
-    have h := (preparedSize_le (N₀ * N₀)).trans (Nat.mul_le_mul hn hn)
-    rw [← pow_two] at h
+    have h : (N₀ * N₀).size ≤ x ^ 2 :=
+      ((preparedSize_le (N₀ * N₀)).trans (Nat.mul_le_mul hn hn)).trans_eq (pow_two x).symm
     omega
   calc
     _ ≤ p * (4 * B.preparedAccess + N₀ * (2 * ((N₀ * N₀).size + 1) ^ 2 + 18 * B.preparedAccess)) :=
@@ -205,9 +206,9 @@ private theorem wirePathsWithWork_le {n m : ℕ} (field bound : ℕ) (paths : Li
       have h := h path (by simp)
       omega)
     have hTail := ih (fun path hp => h path (List.mem_cons_of_mem _ hp))
-    simp only [wirePathsWithWork, (wirePathWithWork_spec field path).2, List.length_cons, Nat.succ_mul]
-    have he : (8 * bound + 6) * field = (8 * bound + 1) * field + 5 * field := by ring
-    rw [he]
+    simp only [wirePathsWithWork, (wirePathWithWork_spec field path).2, List.length_cons]
+    rw [show (paths.length + 1) * ((8 * bound + 6) * field) =
+      paths.length * ((8 * bound + 6) * field) + (8 * bound + 1) * field + 5 * field by ring]
     omega
 
 theorem witnessWireWithWork_le (field bound : ℕ) (paths : Vector (List (Fin m × Fin N)) p)

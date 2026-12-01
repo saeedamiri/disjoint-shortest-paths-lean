@@ -46,7 +46,7 @@ private def harmonicFraction (ctx : ℕ) : ℕ → PreparedBitRun (ℕ × ℕ)
 
 private theorem harmonicFraction_pos (ctx j : ℕ) : 0 < (harmonicFraction ctx j).1.2 := by
   induction j with
-  | zero => decide
+  | zero => simp [harmonicFraction]
   | succ j ih =>
     change 0 < (harmonicFraction ctx j).1.2 * (j + 1)
     exact Nat.mul_pos ih (Nat.succ_pos j)
@@ -75,8 +75,8 @@ private def setupHeight (ctx k : ℕ) : PreparedBitRun ℕ :=
 private theorem setupHeight_result (ctx k : ℕ) : (setupHeight ctx k).1 = heightFloor k := by
   let r := harmonicFraction ctx k
   change r.1.1 / r.1.2 = ⌊harmonic k⌋₊
-  rw [← harmonicFraction_result ctx k, ← Int.floor_toNat, Rat.floor_natCast_div_natCast]
-  simp
+  rw [← harmonicFraction_result ctx k, ← Int.floor_toNat, Rat.floor_natCast_div_natCast,
+    Int.ofNat_ediv_ofNat] <;> rfl
 
 /-- Search the candidates below the height from largest to smallest. Every
 tested square and comparison is charged, including the first accepted one. -/
@@ -115,7 +115,7 @@ private def setupLog (ctx : ℕ) (a : ℕ) : PreparedBitRun ℕ :=
     (next.1, test + half.2 + old.2 + next.2)
   else (0, test)
 termination_by a
-decreasing_by exact Nat.log2_terminates a h
+decreasing_by apply Nat.log2_terminates; assumption
 
 private theorem setupLog_result (ctx a : ℕ) : (setupLog ctx a).1 = a.log2 := by
   rw [setupLog, Nat.log2_def a]
@@ -124,7 +124,7 @@ private theorem setupLog_result (ctx a : ℕ) : (setupLog ctx a).1 = a.log2 := b
     exact congrArg (· + 1) (setupLog_result ctx (a / 2))
   · rfl
 termination_by a
-decreasing_by exact Nat.log2_terminates a h
+decreasing_by apply Nat.log2_terminates; assumption
 
 private def setupLevelExponent (ctx seed : ℕ) : ℕ → PreparedBitRun ℕ
   | 0 => (seed, 8 * (ctx.size + seed.size + 1))
@@ -194,7 +194,12 @@ private theorem setupLevel_result (ctx Mseed k : ℕ) :
   rw [selectCountingLevel_eq_firstFailure]
   dsimp only [setupAdd]
   simp only [setupFirstFailure_result, setupLog_result, setupLevelTest_result]
-  split <;> rfl
+  set chosen := countingFirstFailure
+    (fun j => (boundedCountingLevel Mseed j (heightFloor k)).any (fun base => base ^ 32 ≤ heightFloor k))
+    (heightFloor k + 1) 0
+  cases chosen with
+  | none => rfl
+  | some j => cases j <;> rfl
 
 /-- The joint parameter setup evaluates the harmonic floor once, then
 computes the width, crossing cap and selected level. Its work depends only

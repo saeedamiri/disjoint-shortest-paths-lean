@@ -1,5 +1,4 @@
 import DSPP.Sparse.SolverOuterDriver
-import DSPP.Sparse.SolverOuterRoot
 
 namespace DSPP.Logarithmic.Preprocess.IndexedBinaryInput
 
@@ -40,8 +39,6 @@ private def recoveredLabels : Option WitnessWire :=
 #print axioms decodeGraphWireWithWork_le
 #print axioms sparseOuterFrontWithWork_result
 #print axioms sparseOuterFrontWithWork_le
-#print axioms EncodedTable.recoverEntryWithOuterWork_result
-#print axioms EncodedTable.readyStageWithWork_le
 #print axioms runSparseWireWithOuterWork_result
 #print axioms runSparseWireWithOuterWork_le
 

@@ -59,13 +59,10 @@ theorem preparedPayloadWidth :
     (∀ a i, ((actualPrepared I).data.coordinate a i).natAbs.size + 1 ≤ 2 * x ^ 2) ∧
     (∀ e : Arc (Fin m) k, (augmentedNatWeight I.weights I.weights.denominatorProduct e).size + 1 ≤ 2 * x ^ 2) := by
   let x := I.preparedSizeBound
-  obtain ⟨hx, hN, hm, hk, hq, hn, _⟩ := I.preparationDimensions_le
+  obtain ⟨hx, hN, hm, hk, hq, hn⟩ := I.preparationDimensions_le
   have hn' : n₀ ≤ x := by change n₀ + 1 ≤ x at hn; omega
   have hxs : x ≤ x ^ 2 := by rw [pow_two]; exact Nat.le_mul_of_pos_right _ (by omega)
-  have hc : coordinateBits I.weights n₀ k + 2 ≤ x := by
-    have h := I.centeredPrecision_le
-    change coordinateBits I.weights n₀ k + 2 ≤ 45 * I.explicitInputBits ^ 2 at h
-    exact h.trans (by unfold x preparedSizeBound; omega)
+  have hc : coordinateBits I.weights n₀ k + 2 ≤ x := I.preparedPrecision_le
   refine ⟨?_, ?_, ?_, ?_⟩
   · have hsize := (preparedSize_le (n₀ * n₀)).trans (Nat.mul_le_mul hn' hn')
     have hsize' : (n₀ * n₀).size ≤ x ^ 2 := hsize.trans (by rw [pow_two])
@@ -119,7 +116,7 @@ private theorem preparedScanStep_polynomial (a : preparedLabelTable N m k) (e : 
 private theorem preparedScan_polynomial :
     (I.preparedScan I.weights.denominatorProduct).2 ≤ 6000 * I.preparedSizeBound ^ 5 := by
   let x := I.preparedSizeBound
-  obtain ⟨hx, _, hm, hk, _, hn, _⟩ := I.preparationDimensions_le
+  obtain ⟨hx, _, hm, hk, _, hn⟩ := I.preparationDimensions_le
   have hn' : n₀ ≤ x := by change n₀ + 1 ≤ x at hn; omega
   have hl : (augmentedArcList (k := k) (List.finRange m)).length ≤ 3 * x := by
     rw [length_augmentedArcList, List.length_finRange]
@@ -299,10 +296,7 @@ private theorem preparedPosition_polynomial :
   have hx : 1 ≤ x := I.preparationDimensions_le.1
   have hn : n₀ ≤ x := (Nat.le_succ _).trans I.preparationDimensions_le.2.2.2.2.2
   have hq : q₀ ≤ x := (Nat.le_add_right _ _).trans I.preparationDimensions_le.2.2.2.2.1
-  have hc : coordinateBits I.weights n₀ k + 2 ≤ x := by
-    have h := I.centeredPrecision_le
-    change coordinateBits I.weights n₀ k + 2 ≤ 45 * I.explicitInputBits ^ 2 at h
-    exact h.trans (by unfold x preparedSizeBound; omega)
+  have hc : coordinateBits I.weights n₀ k + 2 ≤ x := I.preparedPrecision_le
   have hbits :
       max (I.weights.numeratorBits + I.weights.denominatorBits + (n₀ - 1).size)
         (coordinateBits I.weights n₀ k + (q₀).size) + 2 ≤ 4 * x := by

@@ -98,7 +98,7 @@ private theorem findWithWork_work {α : Type*} (field cap : ℕ) (test : α → 
   | cons a xs ih =>
     have hh := h a (by simp)
     have ht := ih (fun b hb => h b (List.mem_cons_of_mem _ hb))
-    simp only [findWithWork, List.length_cons, Nat.succ_mul]
+    simp only [findWithWork, List.length_cons, Nat.add_mul, Nat.one_mul]
     split <;> omega
 
 inductive ReplayPaths (V : Type*) (k : ℕ) where
@@ -525,7 +525,7 @@ private theorem filterMapWithWork_work {α β : Type*} (field cap : ℕ) (run : 
   | cons a xs ih =>
     have hh := h a (by simp)
     have ht := ih (fun a ha => h a (List.mem_cons_of_mem _ ha))
-    simp only [filterMapWithWork, List.length_cons, Nat.succ_mul]
+    simp only [filterMapWithWork, List.length_cons, Nat.add_mul, Nat.one_mul]
     omega
 
 def childSortBudget (field vertices arity : ℕ) : ℕ :=

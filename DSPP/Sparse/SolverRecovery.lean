@@ -137,6 +137,20 @@ def selectReplay (M : CountingMachine) (level : Option ℕ) (input : TableInput 
     let code ← traceJoin M level input index trie ds children width sparseLimit
     return .join ds children code
 
+theorem selectReplay_choice (M : CountingMachine) (level : Option ℕ) (input : TableInput G)
+    (index : V ≃ Fin n) (T : Comparisons V k) (width sparseLimit : ℕ) (U : Finset V)
+    (D : Finset (Demand V k)) :
+    selectReplay M level input index T width sparseLimit U D =
+    let trie := stages M level input index T width sparseLimit U.card
+    let splits := orderedSplits input T U
+    ((demandLists input width U).find? fun ds => decide (ds.toFinset = D) &&
+      entryOn M level input index width sparseLimit trie U splits ds).bind fun ds =>
+      if ds.all (fun d => decide (d.2.1 = d.2.2)) then some (.leaf fun d => [d.2.1])
+      else (splits.find? fun cs => decide (cs.card ≤ 2 * k + 1) &&
+        tryJoin M level input index trie ds cs width sparseLimit).bind fun cs =>
+        (traceJoin M level input index trie ds cs width sparseLimit).bind fun code =>
+          some (.join ds cs code) := rfl
+
 def replayChildKey (ds : List (Demand V k)) (code : List (ArcDemand V k)) (A : Finset V) :
     Finset (Demand V k) := (childPieces A (allChains code ds)).toFinset
 

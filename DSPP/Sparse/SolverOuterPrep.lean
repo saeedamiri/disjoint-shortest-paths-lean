@@ -163,6 +163,7 @@ theorem sparseCachesWithWork_result (p : BinaryPrepared (Fin m) N₀ k) (hp : p 
     (B.sparseCachesWithWork p hp).1 = ((B.preparedTableForInput p hp).cacheTests ι₀,
       cacheComparisons (cappedComparisons p.data.table ι₀ source sink) ι₀) := by
   simp only [sparseCachesWithWork, cachedSparseTable_result, cachedComparisons_result]
+  rfl
 
 private theorem compare_le_preparedAccess {a b : ℤ}
     (ha : ArithmeticStep.wordSize a ≤ 2 * B.preparedSizeBound ^ 2)
@@ -201,6 +202,7 @@ private theorem classCell_le (u v : Fin N₀) :
       have hu := B.preparedPayloadWidth.2.2.1 u i
       have hv := B.preparedPayloadWidth.2.2.1 v i
       have h := B.compare_le_preparedAccess hu hv
+      change (ArithmeticStep.compare (p.coordinate u i) (p.coordinate v i)).bitWork ≤ B.preparedAccess at h
       dsimp only
       omega)
   rw [List.length_finRange] at hc
@@ -244,8 +246,9 @@ private theorem capCell_width (j : Fin K₀) (u : Fin N₀) :
   have hx := Nat.one_le_pow 2 B.preparedSizeBound B.preparationDimensions_le.1
   have hD := B.distanceDefault_width s t 0 (by simp; omega)
   have hc := Nat.size_le_size (min_le_right ((getDistance B.preparedForInput.data.table s u).getD d) d)
+  change d.size + 1 ≤ 2 * B.preparedSizeBound ^ 2 at hD
   change (min ((getDistance B.preparedForInput.data.table s u).getD d) d).size + 1 ≤ _
-  omega
+  exact (Nat.add_le_add_right hc 1).trans hD
 
 private theorem capCell_le (j : Fin K₀) (u : Fin N₀) :
     (B.capCell B.preparedForInput.data.table j u).2 ≤ 21 * B.preparedAccess := by
@@ -311,6 +314,10 @@ theorem sparseCachesWithWork_le :
   have he := B.edgeCache_le
   have hs := B.classCache_le
   have hc := B.comparisonCache_le
+  change (B.preparedOrder B.preparedForInput).2 ≤ 12000 * x ^ 8 at ho
+  change (B.cachedEdge B.preparedForInput.data).2 ≤ 864 * x ^ 5 at he
+  change (B.cachedClass B.preparedForInput.data).2 ≤ 1120 * x ^ 5 at hs
+  change (B.cachedComparisons B.preparedForInput.data.table).2 ≤ 1888 * x ^ 5 at hc
   unfold sparseCachesWithWork cachedSparseTable
   change (B.preparedOrder B.preparedForInput).2 + (B.cachedEdge B.preparedForInput.data).2 +
     (B.cachedClass B.preparedForInput.data).2 + 12 * (32 * x ^ 2) +
