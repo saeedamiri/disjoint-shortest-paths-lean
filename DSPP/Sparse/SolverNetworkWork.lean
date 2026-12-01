@@ -130,8 +130,8 @@ end EncodedGroupPlan
 namespace PreparedQueries
 
 theorem counted_run_bounds {n k c x a : ℕ} (M : CountingMachine) (j : ℕ)
-    (e : ℕ → ℝ) (R : ℝ) (C₀ C₁ degree : ℕ) (hM : M.Counted e R C₀ C₁ degree)
-    (Q : PreparedQueries n k c x a (M.groups j)) (b encodingBits : ℕ) (hf : Q.plan.Fits Q.factors b)
+    (e : ℕ → ℝ) (R : ℝ) (C₀ C₁ : ℕ) (hM : M.Counted e R C₀ C₁)
+    (Q : PreparedQueries n k c x a (M.groups j)) (b : ℕ) (hf : Q.plan.Fits Q.factors b)
     (hv : (Q.plan.countingJoin Q.width Q.factors).network.Valid Q.budget 1) :
     let N := (Q.plan.countingJoin Q.width Q.factors).network
     let K := M.level j
@@ -140,17 +140,15 @@ theorem counted_run_bounds {n k c x a : ℕ} (M : CountingMachine) (j : ℕ)
     let price := EncodedGroupPlan.pricedQueryBound g P b Q.width
     let lam := CountingMachine.labelBits K g P N.totalCapacity
     let outWidth := CountingMachine.cliqueBits K g P 1
-    let clique := CountingMachine.cliqueBound (e j) K C₀ lam outWidth
+    let clique : ℝ := CountingMachine.cliqueCeiling (e j) K C₀ lam outWidth
     let out := Q.run M j b
     (out.operations : ℝ) ≤ ((K : ℝ) ^ g + clique * (2 : ℝ) ^ (2 * (g : ℝ) * P / K) * price) *
       ((g : ℝ) * (P + 1)) ^ C₁ ∧
-    (out.stateSize : ℝ) ≤ clique + ((g : ℝ) * (P + 1) + (2 * K).size + 1) ^ C₁ ∧
-    out.bitSteps ≤ degree * (out.operations + 1) *
-      ((CountingMachineInput.ofNetwork j P 1 N).bits + encodingBits + price + out.stateSize + 1) ^ degree := by
+    (out.stateSize : ℝ) ≤ clique + ((g : ℝ) * (P + 1) + (2 * K).size + 1) ^ C₁ := by
   let g := M.groups j
   let N := (Q.plan.countingJoin Q.width Q.factors).network
   let price := EncodedGroupPlan.pricedQueryBound g Q.budget b Q.width
-  exact hM.work j Q.budget 1 price encodingBits N (Q.wire b) hv (Q.wire_value b)
+  exact hM.work j Q.budget 1 price N (Q.wire b) hv (Q.wire_value b)
     (EncodedGroupPlan.pricedQueryBound_pos _ _ _ _)
     (fun w hw => EncodedGroupPlan.wireQueryAnswer_work_valid hf Q.width hv w hw)
 
