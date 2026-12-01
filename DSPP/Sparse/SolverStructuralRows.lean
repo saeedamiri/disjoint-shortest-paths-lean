@@ -22,7 +22,10 @@ theorem sameListSetRun_result [DecidableEq α] (field cost : ℕ) (as bs : List 
   have hr : (sameListSetRun field cost as bs).1 =
       (as.all (fun a => decide (a ∈ bs)) && bs.all (fun b => decide (b ∈ as))) := by
     unfold sameListSetRun
-    split <;> simp_all only [allRun_result, memRun_result, Bool.true_and, Bool.false_and]
+    dsimp only
+    cases h : (allRun field (fun a => memRun field cost a bs) as).1 <;>
+      simp_all only [allRun_result, memRun_result, Bool.false_eq_true, Bool.false_and, Bool.true_and,
+        ↓reduceIte]
   apply Bool.eq_iff_iff.mpr
   simp only [hr, Bool.and_eq_true,
     List.all_eq_true, decide_eq_true_eq]
@@ -47,7 +50,11 @@ theorem sameListSetRun_work [DecidableEq α] (field cost : ℕ) (as bs : List α
         W * (W * (cost + 3 * field) + 5 * field) + field := by
     refine (allRun_work field (ys.length * (cost + 3 * field) + 2 * field) _ xs
       (fun a _ => memRun_work field cost a ys)).trans ?_
-    gcongr
+    apply Nat.add_le_add_right
+    apply Nat.mul_le_mul hx
+    calc
+      _ = ys.length * (cost + 3 * field) + 5 * field := by ring
+      _ ≤ _ := Nat.add_le_add_right (Nat.mul_le_mul_right _ hy) _
   have h₁ := scan as bs ha hb
   have h₂ := scan bs as hb ha
   unfold sameListSetRun
@@ -131,12 +138,22 @@ private def rowAllowedRun (field : ℕ) (U : Finset V) (ds : List (Demand V k)) 
     (allowed.1, distinct.2 + allowed.2 + field)
   else (false, distinct.2 + field)
 
+omit [Fintype V] in
 private theorem rowAllowedRun_result (field : ℕ) (U : Finset V) (ds : List (Demand V k)) :
     (rowAllowedRun field U ds).1 =
       (decide ds.Nodup && ds.all fun d => decide (d.2.1 ∈ U ∧ d.2.2 ∈ U)) := by
-  by_cases h : ds.Nodup <;>
-    simp [rowAllowedRun, nodupRun_result, h, decide_and]
+  have hMem (d : Demand V k) : (decide (d.2.1 ∈ U) && decide (d.2.2 ∈ U)) =
+      decide (d.2.1 ∈ U ∧ d.2.2 ∈ U) := Bool.eq_iff_iff.mpr (by simp)
+  unfold rowAllowedRun
+  dsimp only
+  rw [nodupRun_result]
+  by_cases h : ds.Nodup
+  · rw [decide_eq_true h]
+    simp only [↓reduceIte, Bool.true_and, allRun_result, memFinsetRun_result, hMem]
+  · rw [decide_eq_false h]
+    simp only [Bool.false_eq_true, ↓reduceIte, Bool.false_and]
 
+omit [Fintype V] in
 private theorem rowAllowedRun_work (field : ℕ) (U : Finset V) (ds : List (Demand V k)) {W : ℕ}
     (h : ds.length ≤ W) :
     (rowAllowedRun field U ds).2 ≤
@@ -186,7 +203,7 @@ def demandListsBudget (field vertices roles width : ℕ) : ℕ :=
   let R := (A + 1) ^ width
   alphabetWork field vertices roles +
     16 * field * ((width + 1) * R + width * A) +
-    R * (14 * field * (width + 1) ^ 2 + width * (8 * field * vertices + 12 * field) + 8 * field) + field +
+    (R * (14 * field * (width + 1) ^ 2 + width * (8 * field * vertices + 12 * field) + 8 * field) + field) +
     (R + 1) ^ 2 * (2 * width * (width * (8 * field + 3 * field) + 5 * field) + 9 * field)
 
 theorem demandListsRun_work (field width : ℕ) (input : TableInput G) (U : Finset V) :
@@ -226,7 +243,8 @@ theorem demandListsRun_work (field width : ℕ) (input : TableInput G) (U : Fins
             8 * field := by ring
           _ ≤ _ := by gcongr)) _)
   have hd := hRows.trans (Nat.mul_le_mul (Nat.pow_le_pow_left (Nat.add_le_add_right hG 1) _)
-    (show 2 * width * (width * (8 * field + 3 * field) + 5 * field) + 3 * field + 6 * field ≤ _ by omega))
+    (show 2 * width * (width * (8 * field + 3 * field) + 5 * field) + 3 * field + 6 * field ≤
+      2 * width * (width * (8 * field + 3 * field) + 5 * field) + 9 * field by omega))
   exact Nat.add_le_add (Nat.add_le_add (Nat.add_le_add le_rfl hTuple) hfg) hd
 
 variable {n : ℕ}
@@ -243,6 +261,7 @@ def keyRun (field : ℕ) (index : V ≃ Fin n) (U : Finset V) (ds : List (Demand
   (mask.1 ++ demands.1, 8 * field * (n + 1) + alphabetWork field n k +
     mask.2 + encoded.2 + demands.2 + 5 * field * (n + 1))
 
+omit [Fintype V] in
 @[simp] theorem keyRun_result (field : ℕ) (index : V ≃ Fin n) (U : Finset V)
     (ds : List (Demand V k)) : (keyRun field index U ds).1 = EncodedTable.key index U ds := by
   simp [keyRun, EncodedTable.key, EncodedFactors.rowKey, EncodedTable.mask,
@@ -273,12 +292,11 @@ theorem keyRun_work (field : ℕ) (index : V ≃ Fin n) (U : Finset V) (ds : Lis
         (Nat.add_le_add_right (Nat.mul_le_mul_right _ he) _)
   simp only [List.length_finRange] at hMask
   simp only [EncodedFactors.length_demandAlphabet] at hDemands
-  unfold keyRun keyBudget
-  dsimp only
-  change 8 * field * (n + 1) + _ + _ + encoded.2 + _ + 5 * field * (n + 1) ≤ _
-  rw [show 13 * field * (n + 1) = 8 * field * (n + 1) + 5 * field * (n + 1) by ring]
-  change encoded.2 ≤ _ at hEncoded
-  omega
+  refine (Nat.add_le_add_right (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add
+    (le_rfl : 8 * field * (n + 1) + alphabetWork field n k ≤ _) hMask) hEncoded) hDemands)
+      (5 * field * (n + 1))).trans_eq ?_
+  unfold keyBudget
+  ring
 
 /-- Count each newly allocated trie node along the persistent insertion path.
     The untouched branch stays shared. -/
@@ -327,7 +345,7 @@ omit [Fintype V] in
     (insertRowsRun field index trie rows).1 = EncodedTable.insertRows index trie rows := by
   induction rows with
   | nil => rfl
-  | cons row rows ih => rcases row with ⟨U, ds⟩; simp [insertRowsRun, EncodedTable.insertRows, ih]
+  | cons row rows ih => rcases row with ⟨U, ds⟩; simp [insertRowsRun, EncodedTable.insertRows, ih, keyRun_result]
 
 theorem insertRowsRun_work (field : ℕ) (index : V ≃ Fin n) (trie : EncodedRowTrie)
     (rows : List (Finset V × List (Demand V k))) {width : ℕ}
@@ -341,7 +359,8 @@ theorem insertRowsRun_work (field : ℕ) (index : V ≃ Fin n) (trie : EncodedRo
     have hRow := keyRun_work field index U ds (h (U, ds) (by simp))
     have hTail := ih (fun row hm => h row (by simp [hm]))
     simp only [insertRowsRun, insertRun_work, keyRun_result, EncodedTable.key,
-      EncodedFactors.length_rowKey, List.length_cons, Nat.succ_mul]
+      EncodedFactors.length_rowKey, List.length_cons]
+    rw [Nat.succ_mul rows.length (keyBudget field n k width + (n + k * n * n + 1) * (8 * field) + 6 * field)]
     omega
 
 end DSPP.Sparse.Structural

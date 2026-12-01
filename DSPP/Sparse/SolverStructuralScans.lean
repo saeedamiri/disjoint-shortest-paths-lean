@@ -31,7 +31,8 @@ theorem mapRun_work (field cap : ℕ) (f : α → Run β) (xs : List α)
   | cons a xs ih =>
     have ha := h a (by simp)
     have ht := ih (fun b hb => h b (by simp [hb]))
-    simp only [mapRun, List.length_cons, Nat.succ_mul]
+    simp only [mapRun, List.length_cons]
+    rw [Nat.succ_mul xs.length (cap + 5 * field)]
     omega
 
 def filterRun (field : ℕ) (test : α → Run Bool) : List α → Run (List α)
@@ -56,7 +57,8 @@ theorem filterRun_work (field cap : ℕ) (test : α → Run Bool) (xs : List α)
   | cons a xs ih =>
     have ha := h a (by simp)
     have ht := ih (fun b hb => h b (by simp [hb]))
-    simp only [filterRun, List.length_cons, Nat.succ_mul]
+    simp only [filterRun, List.length_cons]
+    rw [Nat.succ_mul xs.length (cap + 6 * field)]
     omega
 
 def allRun (field : ℕ) (test : α → Run Bool) : List α → Run Bool
@@ -82,7 +84,8 @@ theorem allRun_work (field cap : ℕ) (test : α → Run Bool) (xs : List α)
   | cons a xs ih =>
     have ha := h a (by simp)
     have ht := ih (fun b hb => h b (by simp [hb]))
-    simp only [allRun, List.length_cons, Nat.succ_mul]
+    simp only [allRun, List.length_cons]
+    rw [Nat.succ_mul xs.length (cap + 3 * field)]
     split <;> omega
 
 def anyRun (field : ℕ) (test : α → Run Bool) (xs : List α) : Run Bool :=
@@ -100,7 +103,7 @@ theorem anyRun_work (field cap : ℕ) (test : α → Run Bool) (xs : List α)
     (h : ∀ a ∈ xs, (test a).2 ≤ cap) :
     (anyRun field test xs).2 ≤ xs.length * (cap + 3 * field) + 2 * field := by
   have hw := allRun_work field cap (fun a => (!(test a).1, (test a).2)) xs h
-  unfold anyRun
+  change (allRun field (fun a => (!(test a).1, (test a).2)) xs).2 + field ≤ _
   omega
 
 def memRun [DecidableEq α] (field cost : ℕ) (a : α) (xs : List α) : Run Bool :=
@@ -109,7 +112,8 @@ def memRun [DecidableEq α] (field cost : ℕ) (a : α) (xs : List α) : Run Boo
 @[simp] theorem memRun_result [DecidableEq α] (field cost : ℕ) (a : α) (xs : List α) :
     (memRun field cost a xs).1 = decide (a ∈ xs) := by
   apply Bool.eq_iff_iff.mpr
-  simp [memRun, List.any_eq_true, eq_comm]
+  simp only [memRun, anyRun_result, List.any_eq_true, decide_eq_true_eq]
+  exact ⟨fun ⟨b, hb, he⟩ => he.symm ▸ hb, fun h => ⟨a, h, rfl⟩⟩
 
 theorem memRun_work [DecidableEq α] (field cost : ℕ) (a : α) (xs : List α) :
     (memRun field cost a xs).2 ≤ xs.length * (cost + 3 * field) + 2 * field :=

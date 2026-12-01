@@ -4,6 +4,12 @@ namespace DSPP.Sparse.Structural
 
 open Logarithmic
 
+theorem product_length {α β : Type*} (as : List α) (bs : List β) :
+    (as.product bs).length = as.length * bs.length := List.length_product as bs
+
+private theorem product_mem {α β : Type*} {as : List α} {bs : List β} {a : α} {b : β} :
+    (a, b) ∈ as.product bs ↔ a ∈ as ∧ b ∈ bs := List.mem_product
+
 private def vectorRun {α : Type*} (field : ℕ) (as : List α) :
     (k : ℕ) → Run (List (Fin k → α))
   | 0 => ([Fin.elim0], 8 * field)
@@ -16,7 +22,7 @@ private theorem vectorRun_length {α : Type*} (field : ℕ) (as : List α) (k : 
     (vectorRun field as k).1.length = as.length ^ k := by
   induction k with
   | zero => rfl
-  | succ k ih => simp [vectorRun, ih, pow_succ, Nat.mul_comm]
+  | succ k ih => simp [vectorRun, product_length, ih, pow_succ, Nat.mul_comm]
 
 private theorem vectorRun_work {α : Type*} (field : ℕ) (as : List α) (k : ℕ)
     (h : 0 < as.length) :
@@ -31,7 +37,7 @@ private theorem vectorRun_work {α : Type*} (field : ℕ) (as : List α) (k : �
     have hstep : (k + 1) * (as.length + as.length ^ k + 1) ≤
         (k + 1) * (as.length + as.length ^ (k + 1) + 1) := by gcongr
     have hv := ih.trans (Nat.mul_le_mul_left _ hstep)
-    simp only [vectorRun, List.length_map, List.length_product, vectorRun_length]
+    simp only [vectorRun, List.length_map, product_length, vectorRun_length]
     rw [show as.length * as.length ^ k = as.length ^ (k + 1) by rw [pow_succ, Nat.mul_comm]]
     refine (Nat.add_le_add_right hv _).trans_eq ?_
     ring
@@ -43,8 +49,8 @@ private theorem vectorRun_complete {α : Type*} (field : ℕ) (as : List α)
     have : f = Fin.elim0 := funext (fun i => Fin.elim0 i)
     simp [vectorRun, this]
   | succ k ih =>
-    simp only [vectorRun, List.mem_map, List.mem_product]
-    exact ⟨(f 0, Fin.tail f), ⟨h _, ih _⟩, Fin.cons_self_tail f⟩
+    simp only [vectorRun, List.mem_map]
+    exact ⟨(f 0, Fin.tail f), product_mem.mpr ⟨h _, ih _⟩, Fin.cons_self_tail f⟩
 
 variable {V : Type*} {k : ℕ}
 
@@ -60,7 +66,7 @@ def boxDescriptionsRun (field : ℕ) (vs : List V) (k : ℕ) : Run (List (BoxDes
 
 theorem boxDescriptionsRun_length (field : ℕ) (vs : List V) (k : ℕ) :
     (boxDescriptionsRun field vs k).1.length = ((vs.length + 2) ^ k) ^ 2 := by
-  simp [boxDescriptionsRun, vectorRun_length, pow_two, Nat.add_assoc]
+  simp [boxDescriptionsRun, product_length, vectorRun_length, pow_two, Nat.add_assoc]
 
 theorem boxDescriptionsRun_complete (field : ℕ) (vs : List V) (hv : ∀ v, v ∈ vs)
     (D : BoxDescription V k) : D ∈ (boxDescriptionsRun field vs k).1 := by
@@ -85,12 +91,12 @@ def cellDescriptionsRun (field : ℕ) (vs : List V) (k : ℕ) : Run (List (CellD
 theorem cellDescriptionsRun_length (field : ℕ) (vs : List V) (k : ℕ) :
     (cellDescriptionsRun field vs k).1.length =
       ((vs.length + 2) ^ k) ^ 2 * (((vs.length + 2) ^ k) ^ 2 + 1) := by
-  simp [cellDescriptionsRun, boxDescriptionsRun_length]
+  simp [cellDescriptionsRun, product_length, boxDescriptionsRun_length]
 
 theorem cellDescriptionsRun_complete (field : ℕ) (vs : List V) (hv : ∀ v, v ∈ vs)
     (D : CellDescription V k) : D ∈ (cellDescriptionsRun field vs k).1 := by
   have h (B : BoxDescription V k) := boxDescriptionsRun_complete field vs hv B
-  rcases D with ⟨D, _ | E⟩ <;> simp [cellDescriptionsRun, List.mem_product, h]
+  rcases D with ⟨D, _ | E⟩ <;> simp [cellDescriptionsRun, product_mem, h]
 
 theorem boxDescriptionsRun_work (field : ℕ) (vs : List V) (k : ℕ) :
     (boxDescriptionsRun field vs k).2 ≤
@@ -98,7 +104,7 @@ theorem boxDescriptionsRun_work (field : ℕ) (vs : List V) (k : ℕ) :
   let sides : List (SideIndex V) := none :: some none :: vs.map (some ∘ some)
   let a := (vs.length + 2) ^ k
   let b := vs.length + 3
-  have ha : 1 ≤ a := by unfold a; positivity
+  have ha : 1 ≤ a := Nat.one_le_pow _ _ (by omega)
   have hb : 1 ≤ b := by unfold b; omega
   have ha₂ : a ≤ a ^ 2 := by rw [pow_two]; exact Nat.le_mul_of_pos_left _ ha
   have hp : a ^ 2 ≤ (k + 1) * b * a ^ 2 := by
@@ -109,17 +115,19 @@ theorem boxDescriptionsRun_work (field : ℕ) (vs : List V) (k : ℕ) :
   have h₂ : (k + 1) * (vs.length + 2 + a + 1) ≤ 2 * ((k + 1) * b * a ^ 2) := by
     have hba := Nat.le_mul_of_pos_right b (show 0 < a ^ 2 by positivity)
     have hab := Nat.le_mul_of_pos_left (a ^ 2) hb
+    have hba' : vs.length + 2 + 1 ≤ b * a ^ 2 := hba
+    have hab' : a ≤ b * a ^ 2 := ha₂.trans hab
     refine (Nat.mul_le_mul_left (k + 1) (show vs.length + 2 + a + 1 ≤
-      b * a ^ 2 + b * a ^ 2 by unfold b at hba ⊢; omega)).trans_eq (by ring)
+      b * a ^ 2 + b * a ^ 2 by omega)).trans_eq (by ring)
   have h₃ : a + a ^ 2 + 1 ≤ 3 * ((k + 1) * b * a ^ 2) := by omega
   have hw := vectorRun_work field sides k (by simp [sides])
   simp only [sides, List.length_cons, List.length_map] at hw
   change (vectorRun field sides k).2 ≤ 32 * field * ((k + 1) * (vs.length + 2 + a + 1)) at hw
-  simp only [boxDescriptionsRun, List.length_product, vectorRun_length, List.length_cons,
+  simp only [boxDescriptionsRun, product_length, vectorRun_length, List.length_cons,
     List.length_map]
   change 16 * field * (vs.length + 2) + (vectorRun field sides k).2 +
     32 * field * (a + a * a + 1) ≤ 256 * field * ((k + 1) * b * a ^ 2)
-  rw [← pow_two]
+  rw [← pow_two a]
   have hm₁ := Nat.mul_le_mul_left (16 * field) h₁
   have hm₂ := hw.trans (Nat.mul_le_mul_left (32 * field) h₂)
   have hm₃ := Nat.mul_le_mul_left (32 * field) h₃
@@ -144,7 +152,7 @@ theorem cellDescriptionsRun_work (field : ℕ) (vs : List V) (k : ℕ) :
     (cellDescriptionsRun field vs k).2 ≤ cellDescriptionsBudget field vs.length k := by
   have h := boxDescriptionsRun_work field vs k
   simp only [cellDescriptionsRun, cellDescriptionsBudget, boxDescriptionsRun_length,
-    List.length_product, List.length_cons, List.length_map]
+    product_length, List.length_cons, List.length_map]
   exact Nat.add_le_add_right (Nat.add_le_add_right h _) _
 
 variable [Fintype V] [DecidableEq V]
@@ -161,6 +169,7 @@ private def sideRun (field : ℕ) (T : V → Bool) (a : SideIndex V) : Run Bool 
   | some none => (false, 3 * field)
   | some (some bound) => (T bound, 12 * field)
 
+omit [Fintype V] in
 private theorem sideRun_result (field : ℕ) (T : V → Bool) (a : SideIndex V) :
     (sideRun field T a).1 = sideTest T a := by rcases a with (_ | _ | _) <;> rfl
 
@@ -176,6 +185,7 @@ private theorem boxTestRun_result (field : ℕ) (T : Comparisons V k) (B : BoxDe
     (boxTestRun field T B v).1 = T.boxTest B v := by
   simp only [boxTestRun, allRun_result, sideRun_result, Comparisons.boxTest, Comparisons.lower, Comparisons.upper]
 
+omit [Fintype V] in
 private theorem boxTestRun_work (field : ℕ) (T : Comparisons V k) (B : BoxDescription V k) (v : V) :
     (boxTestRun field T B v).2 ≤
       k * (27 * field + 12 * field * (k + 1)) + field + 8 * field * (k + 1) := by
@@ -252,10 +262,12 @@ def sameFinsetRun (field cost : ℕ) (a b : Finset V) : Run Bool :=
   let m := max a.card b.card
   (decide (a = b), 2 * m * (m * (cost + 3 * field) + 5 * field) + 3 * field)
 
+omit [Fintype V] in
 @[simp] theorem sameFinsetRun_result (field cost : ℕ) (a b : Finset V) :
     (sameFinsetRun field cost a b).1 = decide (a = b) := by
   rfl
 
+omit [Fintype V] in
 theorem sameFinsetRun_work (field cost : ℕ) (a b : Finset V) {cap : ℕ}
     (ha : a.card ≤ cap) (hb : b.card ≤ cap) :
     (sameFinsetRun field cost a b).2 ≤
@@ -264,11 +276,12 @@ theorem sameFinsetRun_work (field cost : ℕ) (a b : Finset V) {cap : ℕ}
   simp only [sameFinsetRun]
   gcongr
 
+omit [Fintype V] in
 theorem sameFinsetRun_on_lists (field cost : ℕ) (as bs : List V) (ha : as.Nodup) (hb : bs.Nodup) :
-    (sameListSetRun field cost as bs).1 = (sameFinsetRun field cost ⟨↑as, ha⟩ ⟨↑bs, hb⟩).1 ∧
-      (sameListSetRun field cost as bs).2 ≤ (sameFinsetRun field cost ⟨↑as, ha⟩ ⟨↑bs, hb⟩).2 := by
+    (sameListSetRun field cost as bs).1 = (sameFinsetRun field cost (setOfNodup as ha) (setOfNodup bs hb)).1 ∧
+      (sameListSetRun field cost as bs).2 ≤ (sameFinsetRun field cost (setOfNodup as ha) (setOfNodup bs hb)).2 := by
   constructor
-  · rw [sameFinsetRun_result, sameListSetRun_result, List.toFinset_eq ha, List.toFinset_eq hb]
+  · rw [sameFinsetRun_result, sameListSetRun_result, setOfNodup, setOfNodup, List.toFinset_eq ha, List.toFinset_eq hb]
   · exact sameListSetRun_work field cost as bs (le_max_left _ _) (le_max_right _ _)
 
 def dedupSetRun {α : Type*} [DecidableEq α] (field : ℕ) (eq : α → α → Run Bool)
