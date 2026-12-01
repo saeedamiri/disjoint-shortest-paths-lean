@@ -239,6 +239,12 @@ def stagesBudget (field N k width m cap : ℕ) : ℕ :=
   orderedCellsBudget field N k +
     (m * stageBudget field N k width (rowSlots N k 0) cap + field) + 3 * field
 
+theorem stagesBudget_entry (field N k width m cap : ℕ) :
+    stagesBudget field N k width m cap = stagesBudget field N k width m 0 +
+      m * rowSlots N k 0 * rowsPerCell N k width * cap := by
+  simp only [stagesBudget, stageBudget, stageRowsBudget, cellRowBudget]
+  ring
+
 theorem stagesRun_work (field : ℕ) (input : TableInput G) (index : V ≃ Fin n) (T : Comparisons V k)
     (width : ℕ) (entry : EntryRun V k) (m cap : ℕ)
     (h : ∀ trie U, U ∈ orderedCells input T → ∀ ds ∈ demandLists input width U,
