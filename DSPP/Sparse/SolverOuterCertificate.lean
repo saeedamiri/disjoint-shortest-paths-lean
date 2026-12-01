@@ -37,10 +37,8 @@ theorem measuredReadyExponent_le_indexed (M : CountingMachine) (R : ℝ)
     (k C₀ C₁ degree preparation : ℕ) :
     EncodedTable.measuredReadyExponent M R k C₀ C₁ degree preparation ≤
       indexedBitExponent M R k C₀ C₁ degree preparation := by
-  have h : (3 : ℝ) ≤ structuralExponent k (solverWidth k) := by
-    unfold structuralExponent
-    push_cast
-    positivity
+  have h0 : 3 ≤ structuralExponent k (solverWidth k) := by unfold structuralExponent; omega
+  have h : (3 : ℝ) ≤ structuralExponent k (solverWidth k) := by exact_mod_cast h0
   unfold EncodedTable.measuredReadyExponent indexedBitExponent
   rw [← structural_add_localBitExponent]
   push_cast
@@ -100,7 +98,8 @@ theorem measuredSparseWire_le_manuscript (M : CountingMachine) (e : ℕ → ℝ)
   have hMan : 0 ≤ manuscriptExponent K := by
     have h := sparseExponent_le_manuscript K
     linarith
-  have hP : 1 ≤ P := Real.one_le_rpow (by positivity) (by positivity)
+  have hBase : (1 : ℝ) ≤ (n : ℝ) + 2 := by linarith [Nat.cast_nonneg (α := ℝ) n]
+  have hP : 1 ≤ P := Real.one_le_rpow hBase (by positivity)
   have hSetup : ((solverSetupWithWork M K).2 : ℝ) ≤ (solverSetupWithWork M K).2 * P := by
     simpa only [mul_one] using mul_le_mul_of_nonneg_left hP
       (Nat.cast_nonneg (solverSetupWithWork M K).2 : 0 ≤ ((solverSetupWithWork M K).2 : ℝ))

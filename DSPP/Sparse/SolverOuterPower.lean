@@ -569,7 +569,8 @@ theorem roundedBitBudget_add_one_le (M : CountingMachine) (R : ℝ)
   let A := localBitCoefficient M k C₁ degree
   let X := (N : ℝ) + 2
   let eta := localBitExponent M R k C₀ C₁ degree preparation
-  have hPow : 1 ≤ X ^ eta := Real.one_le_rpow (by unfold X; positivity)
+  have hX : 1 ≤ X := by unfold X; linarith [Nat.cast_nonneg (α := ℝ) N]
+  have hPow : 1 ≤ X ^ eta := Real.one_le_rpow hX
     (localBitExponent_nonnegative M R k C₀ C₁ degree preparation)
   have h := (Nat.ceil_lt_add_one (by positivity : 0 ≤ (A : ℝ) * X ^ eta)).le
   change (⌈(A : ℝ) * X ^ eta⌉₊ : ℝ) + 1 ≤ ((A : ℝ) + 2) * X ^ eta
@@ -596,8 +597,8 @@ theorem measuredReadyBudget_real (M : CountingMachine) (R : ℝ)
   refine h.trans ((mul_le_mul_of_nonneg_left (roundedBitBudget_add_one_le M R N k C₀ C₁ degree preparation)
     (by positivity : 0 ≤ (C : ℝ) * X ^ E)).trans_eq ?_)
   unfold measuredReadyExponent
-  push_cast
   rw [Real.rpow_add (by positivity : 0 < (N : ℝ) + 2), Real.rpow_natCast]
+  push_cast
   unfold C X E w s
   ring
 

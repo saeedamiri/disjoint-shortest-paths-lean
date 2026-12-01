@@ -171,20 +171,23 @@ theorem preparedArcAddress_work (e : Arc (Fin m) k) :
 
 /-- Run one insertion of the dense label scan. The second scaling and the
 weight comparison occur only for a collision. As in the scan, a tie keeps
-the label already installed. An address is recomputed on the write branch
-to also cover the two key calls in the source insertion. -/
+the label already installed. Recompute the address on the write branch
+to cover both key calls. Charge a complete read and copy of the label
+buffer when writing so the bound also applies to a shared array. -/
 def preparedScanStep (denom : Nat) (table : preparedLabelTable N m k) (e : Arc (Fin m) k) :
     PreparedBitRun (preparedLabelTable N m k) :=
   let q := I.preparedArcAddress e
   let front := q.2 + 5 * I.preparedAccess
+  let write := q.2 + 2 * I.preparedAccess +
+    4 * (preparedDimension N k * preparedDimension N k) * I.preparedAccess
   match ArcScan.get table q.1 with
-  | none => (ArcScan.set table q.1 e, front + q.2 + 2 * I.preparedAccess)
+  | none => (ArcScan.set table q.1 e, front + write)
   | some d =>
     let ew := scaleArithmetic I.weights denom e
     let dw := scaleArithmetic I.weights denom d
     let cw := preparedArithmeticWork ew.2 + preparedArithmeticWork dw.2 +
       (ArithmeticStep.compare ew.1 dw.1).bitWork + 6 * I.preparedAccess
-    if ew.1 < dw.1 then (ArcScan.set table q.1 e, front + cw + q.2 + 2 * I.preparedAccess)
+    if ew.1 < dw.1 then (ArcScan.set table q.1 e, front + cw + write)
     else (table, front + cw)
 
 theorem preparedScanStep_result (denom : Nat) (table : preparedLabelTable N m k)
@@ -212,7 +215,8 @@ theorem preparedScanStep_work (table : preparedLabelTable N m k) (e : Arc (Fin m
     (I.preparedScanStep I.weights.denominatorProduct table e).2 ≤
       4 * ((preparedDimension N k * preparedDimension N k).size + 1) ^ 2 +
         4 * (I.weights.numeratorBits + I.weights.denominatorBits + 2) ^ 2 +
-        (I.weights.numeratorBits + I.weights.denominatorBits + 2) + 33 * I.preparedAccess := by
+        (I.weights.numeratorBits + I.weights.denominatorBits + 2) + 33 * I.preparedAccess +
+        4 * (preparedDimension N k * preparedDimension N k) * I.preparedAccess := by
   have hq := I.preparedArcAddress_work e
   have he := scaleArithmetic_bitWork I.weights e
   unfold preparedScanStep

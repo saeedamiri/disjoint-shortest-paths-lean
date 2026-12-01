@@ -51,6 +51,20 @@ private theorem harmonicFraction_pos (ctx j : ℕ) : 0 < (harmonicFraction ctx j
     change 0 < (harmonicFraction ctx j).1.2 * (j + 1)
     exact Nat.mul_pos ih (Nat.succ_pos j)
 
+private theorem harmonicFraction_upper (ctx j : ℕ) :
+    (harmonicFraction ctx j).1.1 ≤ j * (harmonicFraction ctx j).1.2 := by
+  induction j with
+  | zero => rfl
+  | succ j ih =>
+    let a := (harmonicFraction ctx j).1.1
+    let b := (harmonicFraction ctx j).1.2
+    change a * (j + 1) + b ≤ (j + 1) * (b * (j + 1))
+    have h := Nat.mul_le_mul_right (j + 1) ih
+    have hDen := Nat.le_mul_of_pos_right b (Nat.succ_pos j)
+    calc
+      _ ≤ j * b * (j + 1) + b * (j + 1) := Nat.add_le_add h hDen
+      _ = _ := by ring
+
 private theorem harmonicFraction_result (ctx j : ℕ) :
     ((harmonicFraction ctx j).1.1 : ℚ) / (harmonicFraction ctx j).1.2 = harmonic j := by
   induction j with
@@ -77,6 +91,11 @@ private theorem setupHeight_result (ctx k : ℕ) : (setupHeight ctx k).1 = heigh
   change r.1.1 / r.1.2 = ⌊harmonic k⌋₊
   rw [← harmonicFraction_result ctx k, ← Int.floor_toNat, Rat.floor_natCast_div_natCast,
     Int.ofNat_ediv_ofNat] <;> rfl
+
+theorem heightFloor_le_roles (k : ℕ) : heightFloor k ≤ k := by
+  rw [← setupHeight_result (k + 1) k]
+  unfold setupHeight setupDiv
+  exact Nat.div_le_of_le_mul ((harmonicFraction_upper (k + 1) k).trans_eq (Nat.mul_comm _ _))
 
 /-- Search the candidates below the height from largest to smallest. Every
 tested square and comparison is charged, including the first accepted one. -/
@@ -202,11 +221,13 @@ private theorem setupLevel_result (ctx Mseed k : ℕ) :
   | some j => cases j <;> rfl
 
 /-- The joint parameter setup evaluates the harmonic floor once, then
-computes the width, crossing cap and selected level. Its work depends only
-on the number of demands and the fixed counting seed. -/
+computes the width, crossing cap and selected level. The local stack context
+also covers the search inside a test. Heights are at most the number of
+demands, exponentiation by two is guarded by the logarithm of the height,
+and the final power inside a test has fixed exponent. -/
 def solverSetupWithWork (M : CountingMachine) (k : ℕ) :
     PreparedBitRun (Option ℕ × ℕ × ℕ) :=
-  let ctx := k + M.seed + 2
+  let ctx := 4 * k + M.seed + 64
   let h := setupHeight ctx k
   let root := setupSqrtPrefix ctx h.1 h.1
   let level := setupLevel ctx M.seed h.1
@@ -217,7 +238,9 @@ def solverSetupWithWork (M : CountingMachine) (k : ℕ) :
   let c' := setupAdd ctx h.1 1
   let cap := setupMul ctx c.1 c'.1
   ((level.1, width.1, cap.1), h.2 + root.2 + level.2 + w.2 + w'.2 + width.2 + c.2 + c'.2 +
-    cap.2 + setupStep ctx (.add k M.seed (k + M.seed)) + setupStep ctx (.add (k + M.seed : ℕ) 2 ctx))
+    cap.2 + setupStep ctx (.multiply 4 k (4 * k : ℕ)) +
+    setupStep ctx (.add (4 * k : ℕ) M.seed (4 * k + M.seed : ℕ)) +
+    setupStep ctx (.add (4 * k + M.seed : ℕ) 64 ctx))
 
 theorem solverSetupWithWork_result (M : CountingMachine) (k : ℕ) :
     (solverSetupWithWork M k).1 = (selectedLevel M k, solverWidth k, solverCrossings k) := by

@@ -96,7 +96,7 @@ private theorem scaleWidth_le :
   omega
 
 private theorem preparedScanStep_polynomial (a : preparedLabelTable N m k) (e : Arc (Fin m) k) :
-    (I.preparedScanStep I.weights.denominatorProduct a e).2 ≤ 1100 * I.preparedSizeBound ^ 4 := by
+    (I.preparedScanStep I.weights.denominatorProduct a e).2 ≤ 1300 * I.preparedSizeBound ^ 4 := by
   let x := I.preparedSizeBound
   have hx : 1 ≤ x := I.preparationDimensions_le.1
   have h2 : x ≤ x ^ 2 := by rw [pow_two]; exact Nat.le_mul_of_pos_right _ (by omega)
@@ -105,13 +105,15 @@ private theorem preparedScanStep_polynomial (a : preparedLabelTable N m k) (e : 
     exact Nat.le_mul_of_pos_right _ (by positivity)
   have ha := I.preparedPayloadWidth.1
   have hb := I.scaleWidth_le
+  have hn : n₀ ≤ x := (Nat.le_succ _).trans I.preparationDimensions_le.2.2.2.2.2
   calc
-    _ ≤ 4 * (2 * x ^ 2) ^ 2 + 4 * (2 * x) ^ 2 + 2 * x + 33 * (32 * x ^ 2) := by
+    _ ≤ 4 * (2 * x ^ 2) ^ 2 + 4 * (2 * x) ^ 2 + 2 * x + 33 * (32 * x ^ 2) +
+        4 * (x * x) * (32 * x ^ 2) := by
       apply (I.preparedScanStep_work a e).trans
       unfold preparedAccess
       gcongr
-    _ = 16 * x ^ 4 + 1072 * x ^ 2 + 2 * x := by ring
-    _ ≤ _ := by change _ ≤ 1100 * x ^ 4; omega
+    _ = 144 * x ^ 4 + 1072 * x ^ 2 + 2 * x := by ring
+    _ ≤ _ := by change _ ≤ 1300 * x ^ 4; omega
 
 private theorem preparedScan_polynomial :
     (I.preparedScan I.weights.denominatorProduct).2 ≤ 6000 * I.preparedSizeBound ^ 5 := by
@@ -132,14 +134,14 @@ private theorem preparedScan_polynomial :
     rw [← pow_two]
     omega
   calc
-    _ ≤ (3 * x) * (1100 * x ^ 4) + (8 * (3 * x) + x * x + 12) * (32 * x ^ 2) := by
+    _ ≤ (3 * x) * (1300 * x ^ 4) + (8 * (3 * x) + x * x + 12) * (32 * x ^ 2) := by
       unfold preparedScan preparedScanAt preparedAccess
       dsimp only
       gcongr
       exact (preparedRunFold_work _ _ _ _ I.preparedScanStep_polynomial).trans
         (Nat.mul_le_mul_right _ hl)
-    _ ≤ (3 * x) * (1100 * x ^ 4) + (37 * x ^ 2) * (32 * x ^ 2) := by gcongr
-    _ = 3300 * x ^ 5 + 1184 * x ^ 4 := by ring
+    _ ≤ (3 * x) * (1300 * x ^ 4) + (37 * x ^ 2) * (32 * x ^ 2) := by gcongr
+    _ = 3900 * x ^ 5 + 1184 * x ^ 4 := by ring
     _ ≤ _ := by change _ ≤ 6000 * x ^ 5; omega
 
 private theorem preparedDenominator_polynomial :

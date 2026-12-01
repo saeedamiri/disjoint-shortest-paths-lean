@@ -35,6 +35,15 @@ private def recoveredLabels : Option WitnessWire :=
 
 #guard recoveredLabels == some [[(0, 1)]]
 
+private def labelCopyCharged : Bool :=
+  match (decodeGraphWireWithWork (graphWireFieldWork shortWire) shortWire).1 with
+  | none => false
+  | some B =>
+    let updated := B.preparedScanStep B.weights.denominatorProduct ArcScan.empty (.inl 0)
+    decide (4 * (preparedDimension 2 1 * preparedDimension 2 1) * B.preparedAccess ≤ updated.2)
+
+#guard labelCopyCharged
+
 #print axioms decodeGraphWireWithWork_result
 #print axioms decodeGraphWireWithWork_le
 #print axioms sparseOuterFrontWithWork_result
