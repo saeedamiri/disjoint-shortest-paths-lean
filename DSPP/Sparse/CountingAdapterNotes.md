@@ -15,7 +15,7 @@ would leave the result unavailable to Lean's evaluator. The executable family
 can instead take finite natural constants and construct the piece machine
 from `halfF`, `valOf`, `algOf`, `halfShift` and `assumeAlg`. The proof that
 fixed constants work starts at `GeneralPieces.exists_par_half2` with
-`AppHalfPieces.pieceFacts`. `ClauseBound.Gen.of_par_realizes` verifies the
+`AppHalfPieces.pieceFacts`. `GeneralPieces.of_par_realizes` verifies the
 named `halfF` and its `valOf`. `PiecesCounted.fromPadded` uses that family with
 the exponent increased by one. `PiecesCounted.mayAssume` clips the capacities
 to `2 * lam` and increases the exponent by two. With the resulting exponent
@@ -46,15 +46,21 @@ larger fixed power supplies the local state bound.
 
 ## Replay and remaining certificates
 
-`CountingAdapterRun` is an intermediate source until Lean replays it. The
-runtime branch that halts needs an upper bound on the number of transitions,
-supplied by the grouping theorem with each query priced at one. Use the same
-theorem with the provider's price bound for the operation count. The fuel can
-be computed from a wider integer budget using `e ≤ 1` and `K ≥ 2`. The fuel
-counter is binary, and its bit length, initialization, and decrements must be
-included in the simulation. The per-step encoding cost follows from
-`groupingPoly`, `PolyT` and `Carried`. Its application requires proof that
-answered query and answer encodings are bounded, that their provider is the
-finite one used by the solver, and that retention of the encoded input and
-suspended state fits the polynomial simulation budget. A size formula for
-the Lean result alone does not establish a finite-tape run.
+`CountingAdapterRun`, `CountingAdapterNumbers`, `CountingAdapterNetwork`,
+`CountingAdapterGrouping`, `CountingAdapterPieces`, `CountingAdapterCosts`,
+and `CountingAdapter` are intermediate source until Lean replays them. The
+grouping proof uses one certificate with every query at unit price to justify
+fuel and another with the provider's price bound to limit counted operations.
+The binary fuel uses the wider integer budget from `e ≤ 1` and `K ≥ 2`.
+The bit simulation must include its construction and decrement, and also the
+construction of the normalized input and decoding of the exact result.
+
+`CountingAdapterCosts` connects the solver callback to all four priced wire
+forms and derives finite-alphabet bounds for queries, answers and state words.
+Its fragment certificates give common polynomial bounds for the pinned
+transition functions. The `CountingMachine` wrapper still needs the actual
+tape composition to supply `TapeMeter`, including provider dispatch with the
+encoded child records and suspended clique state. The wrapper's `Exact`
+statement is independent of that meter. `Counted` remains open until the
+composed simulation certifies the meter. No numeral parameters or final
+runtime bound have been audited.

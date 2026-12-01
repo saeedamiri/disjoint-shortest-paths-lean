@@ -89,7 +89,7 @@ theorem drive_within {α : Type} {M : QueryMachine CountingQuery.Wire ℤ α ℤ
   obtain ⟨own, L, hRun, hTime⟩ := h
   obtain ⟨fuelOwn, fuelL, hFuelRun, hFuelCost⟩ := hfuel
   have hLength : fuelOwn + fuelL.length ≤ fuel := by
-    simpa [QueryMachine.unitCost, List.map_const, List.sum_replicate] using hFuelCost
+    simpa [QueryMachine.unitCost, List.map_const', List.sum_replicate_nat] using hFuelCost
   obtain ⟨p, hp, _, hs, hb⟩ := drive_reaches hFuelRun bound hBound fuel {} hLength
     (Nat.zero_le _) (Nat.zero_le _)
   have hEnough : own + L.length ≤ T := by
@@ -138,5 +138,27 @@ theorem drive_within {α : Type} {M : QueryMachine CountingQuery.Wire ℤ α ℤ
     rw [heq]
     dsimp at ht'
     omega, hs, hb⟩
+
+/-- Pricing can change the counters but it does not change any query, state
+transition, fuel decision, or returned value. -/
+theorem drive_value_congr {α : Type} (M : QueryMachine CountingQuery.Wire ℤ α ℤ)
+    {wire wire' : WireProvider} (h : ∀ q, (wire q).1 = (wire' q).1) (fuel : ℕ) (s : M.σ)
+    (p p' : Profile) : (drive M wire fuel s p).map Prod.fst = (drive M wire' fuel s p').map Prod.fst := by
+  induction fuel generalizing s p p' with
+  | zero => cases ho : M.out s <;> simp [drive, ho]
+  | succ fuel ih =>
+    cases ho : M.out s with
+    | some v => simp [drive, ho]
+    | none =>
+      cases ha : M.ask s with
+      | none => simpa [drive, ho, ha] using ih (M.step s) _ _
+      | some q =>
+        rcases hq : wire q with ⟨answer, cost⟩
+        rcases hq' : wire' q with ⟨answer', cost'⟩
+        have he : answer = answer' := by simpa [hq, hq'] using h q
+        subst answer'
+        cases answer with
+        | none => simp [drive, ho, ha, hq, hq']
+        | some a => simpa [drive, ho, ha, hq, hq'] using ih (M.resume s a) _ _
 
 end DSPP.Sparse.CountingAdapter

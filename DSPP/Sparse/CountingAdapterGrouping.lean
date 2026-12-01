@@ -111,6 +111,14 @@ def execute (seed C₀ C₁ : ℕ) (E : QueryMachine TableQuery ℤ CliqueInput 
     (bitsOut K (inG input) (inP input) (inB input)) C₀ C₁
   drive G wire n (G.init input) {}
 
+theorem execute_value_congr (seed C₀ C₁ : ℕ) (E : QueryMachine TableQuery ℤ CliqueInput ℤ)
+    (I : CountingMachineInput) {wire wire' : WireProvider} (h : ∀ q, (wire q).1 = (wire' q).1) :
+    (execute seed C₀ C₁ E I wire).map Prod.fst = (execute seed C₀ C₁ E I wire').map Prod.fst := by
+  unfold execute
+  cases hK : boundedCountingLevel seed I.level I.lengths.length with
+  | none => rfl
+  | some K => exact drive_value_congr (groupingProgram seed E) h _ _ _ _
+
 theorem exists_execute_bounds (seed C₀ : ℕ) (E : QueryMachine TableQuery ℤ CliqueInput ℤ)
     {e : ℕ → ℝ} (hl : CliqueLevels.Levels (Levels.Gen.K seed) e C₀)
     (hs : CliqueLevels.Solves E (Levels.Gen.K seed) e C₀) :
@@ -195,8 +203,7 @@ theorem exists_execute_bounds (seed C₀ : ℕ) (E : QueryMachine TableQuery ℤ
   have hFuel : T₁ ≤ n := by
     apply Nat.cast_le.mp (α := ℝ)
     apply hT₁.trans
-    push_cast
-    rw [Nat.cast_one, mul_one]
+    simp only [Nat.cast_one, mul_one]
     apply le_trans _ (operationBudget_le_fuel (hl.e_le j) K g P B lam width C₀ C₁ (by omega))
     gcongr
   obtain ⟨T, hRun, hT⟩ := hGroup queryBound hq
@@ -208,7 +215,9 @@ theorem exists_execute_bounds (seed C₀ : ℕ) (E : QueryMachine TableQuery ℤ
       rfl)
   refine ⟨p, ?_, ?_, ?_, hquery⟩
   · have hLevel : boundedCountingLevel seed I.level I.lengths.length = some K := by
-      simp [I, CountingMachineInput.ofNetwork, boundedCountingLevel_spec, ← K, ← g, hKg]
+      have hInputLength : I.lengths.length = g := by simp [I, CountingMachineInput.ofNetwork, g, K]
+      change boundedCountingLevel seed j I.lengths.length = some K
+      rw [hInputLength, boundedCountingLevel_spec, if_pos hKg]
     have hL : labelLength input = lam ∧ bitsOut K g P B = width := by
       rw [hInput]
       have h := labelLengthIsL 1 (2 * K) K g (pinnedNetwork N) P B (by omega) hFraction hK0 hIs
