@@ -32,34 +32,80 @@ The entry points live in its `eth/proof` directory.
 | `rates/ExplicitCost/GroupingPoly.lean` | `ExplicitCost.groupingPoly` |
 | `rates/GeneralPieces/Num/PartA.lean` | `GeneralPieces.PartA.K_lt_le` |
 
-The textual transitive import closure of these entry points has 627 files and
-142 distinct imports outside the project. Compile that closure in its library
-roots with the existing Mathlib package paths and direct Lean output in a
-private build directory. The source link in Nguyen's reference [8] identifies
-the repository. Its pinned source archive has SHA-256
+The textual transitive import closure of these entry points has 633 files and
+141 distinct imports outside the pinned project. The scan includes `import all`
+edges. The Lean 4.36 overlays for `ClauseBound.Part.Lower` and
+`ToTuring.Lib.Nat1b` explicitly import `Mathlib.Analysis.PSeries` and
+`Mathlib.Data.Nat.Bitwise`, bringing the replay's external import count to 143.
+The source link in Nguyen's
+reference [8] identifies the repository. Save the pinned source archive as
+`.counting/source.tar.gz`. Its SHA-256 is
 `1da67a2aff7f59a1b1489d1b18ff1079671dc70c11d9dfa93c39988fafa421ac`.
-Extract its `eth` subtree, preserve its license and notice, and keep the
-source unchanged. The local Lean 4.36 build uses Mathlib revision
-`fc4f59e577feb1a4956671bc04ac18aaaf8cd842`. An initial replay stopped at the
-5 GB free-space floor. The next replay compiled eight modules and hit the
-changed `MvPowerSeries.pderiv` argument in `GeneralPieces.GenF.PDeriv`.
-The runner checks that source file's SHA-256, then creates a local copy with
-its twenty `pderiv A` calls written `pderiv (R := A)`. The patched module and
-its two local imports compile on Lean 4.36. The next full replay verified nine
-modules and stopped on another call to the older API in
-`GeneralPieces.GenF.Coeff`. The full build and the axiom audit of the five
-upstream theorems are pending.
-
-The local runner uses `.upstream-counting/eth/proof` for read-only sources,
-`.counting/lib` for their compiled objects, and `lake env` for the package
-paths. It checks free space before each module. From this worktree, the
-replay and subsequent audit use the following commands, with `leanBin`
-pointing to the Lean 4.36 `bin` directory.
+Extract its `eth` subtree once, including `LICENSE` and `NOTICE`.
 
 ```powershell
-python "$env:USERPROFILE/agent-skills/cycle-router/heavy_slot.py" run --need-gb 3 --name sparse-counting --log .heavy/counting.log -- python .counting/build.py
-python .counting/build.py --env "$leanBin/lean.exe" .counting/Audit.lean
+$Rev = '16a5ce41304fcdaea4e0be7c132e1c361dc26da5'
+$Archive = (Resolve-Path .counting/source.tar.gz).Path
+(Get-FileHash $Archive -Algorithm SHA256).Hash.ToLower()
+New-Item .upstream-counting -ItemType Directory -Force | Out-Null
+tar -xf $Archive -C .upstream-counting --strip-components 1 "formal-math-$Rev/eth"
 ```
+
+The runner checks the archive digest and the extracted Lean sources, license
+and notice against the archive. It adapts uses of `MvPowerSeries.pderiv` in
+`GeneralPieces.GenF` to the Lean 4.36 Mathlib API by supplying the ring as the
+named argument `R`. The nine input files have individual digest and match
+count guards. The two-hypothesis product bounds are now named
+`Finset.prod_le_prod₀` and `Finset.prod_le_one₀`. The exponential rewrite
+uses `Real.exp_nat_mul` at one. Multivariate polynomial coefficients now take
+the polynomial before the index. The affected statements and proofs use dot
+notation and specialize the zero-coefficient identity to a single index where
+needed. `ToTuring.Closure.Cases` qualifies `TM.code` to resolve its name in
+tactic arguments. The list proofs normalize Boolean conditionals in induction
+hypotheses. The arithmetic, decoder, and certificate proofs invoke existing
+polynomial-time combinators directly where tactic elaboration fails. The
+layer-cardinality proofs use congruence to close the filter equalities.
+`ExplicitCost.SameRuns` supplies the input and run arguments to
+`Mirrors.runs` explicitly. The runner guards these edits by source digest
+and match count. The modified copies go in `.counting/port`.
+
+Use the Lean 4.36.0 Elan toolchain at
+`611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9` and a precompiled
+`.lake/packages` junction with Mathlib
+`fc4f59e577feb1a4956671bc04ac18aaaf8cd842`. The runner verifies package
+revisions from the Lake manifest with lazy fetching disabled and reads paths
+directly from the precompiled libraries. It compiles each upstream module in
+its own library root and puts all outputs in `.counting/lib`. Cache keys
+include the compiler and options, package revisions, source bytes and local
+import keys. The closure replay ends with the five axiom checks in
+`.counting/Audit.lean`.
+
+```powershell
+python .counting/build.py --check-source
+python .counting/test_build.py -q
+$CountingSlot = "$env:USERPROFILE/agent-skills/cycle-router/heavy_slot.py"
+python -X utf8 $CountingSlot run --need-gb 8 --floor-gb 4 --max-wait-min 0 --name sparse-counting-replay --log .heavy/counting-replay.log -- python .counting/build.py --time-limit 10700
+python -X utf8 $CountingSlot run --need-gb 8 --floor-gb 4 --max-wait-min 0 --name sparse-counting-replay --log .heavy/counting-replay-audit.log -- python .counting/build.py --audit --time-limit 300
+```
+
+Run the full replay in an exclusive window with one Lean process at a time.
+Before launching each compiler command, the runner requires a watchdog
+heartbeat under two minutes old and more than 5 GiB of free disk space.
+Each module has a fifteen-minute limit. A Windows job stops descendants
+when the runner exits, including when the slot wrapper terminates it.
+Set `--time-limit` to fit the exclusive window. If the limit is reached,
+repeat the replay in the next window to reuse the private build keys. Use
+`--audit` to repeat the five checks against a complete cache, or `--only`
+followed by module names for a focused replay. For bridge checks, use
+`python .counting/build.py --env <Lean 4.36 executable> <file>`.
+
+The source check verified all 1,047 Lean inputs, the license and the notice.
+Six runner regressions passed. The final replay reused 562 checked modules and
+compiled the remaining 71, for 633 of 633 modules and zero failures. A second
+run validated all 633 build keys and repeated the audit. On both runs, each
+of the five endpoints above reported exactly `propext`, `Classical.choice`,
+and `Quot.sound`. The logs are `.heavy/counting-replay.log` and
+`.heavy/counting-replay-audit.log` in the replay worktree.
 
 To map `CountingNetwork` to the upstream network, take the settings from
 `CountingNetwork.settings`, the sizes from its metadata, and the query answers
